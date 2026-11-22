@@ -84,8 +84,9 @@ Item {
             bot: b
             command: d.command || ""
             why: d.description || ""
-            origin: b ? b.name + (b.model ? " · " + b.model : "") : ""
+            origin: b ? b.name + (b.model ? " · " + b.model : "") + (d.origin && d.origin.tool ? " · " + d.origin.tool : "") : ""
             timeout: d.timeout || 0
+            allowed: d.answerable || []
             onAnswered: choice => { isl.link.approve(choice, d); isl.next(); }
         }
     }

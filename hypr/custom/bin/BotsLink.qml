@@ -13,12 +13,12 @@ Item {
     visible: false
 
     property bool up: false
-    property string why: "closed"            // closed (boopis not running) | nohome (never set up) | error
+    property string why: "closed"            // closed (boopis not running) | off (its Local API is off) | nohome (never set up) | error
     property var bots: []
     property string current: ""
     property var threads: ({})               // bot id -> [{id, who, text, done}]
     property var steps: ({})                 // bot id -> [{text, done}] of the turn in progress
-    property var approvals: []               // [{bot, id, command, description, choices, timeout}]
+    property var approvals: []               // [{bot, id, command, description, choices, answerable, timeout, origin, state}]
     readonly property var approval: approvals.length ? approvals[0] : null
     property var rooms: []
     property string lastError: ""
@@ -39,6 +39,7 @@ Item {
     }
     function roomSend(id, text) { _send({ cmd: "roomSend", room: id, text: text }); }
     function refresh() { _send({ cmd: "refresh" }); }
+    onCurrentChanged: if (current) _send({ cmd: "thread", bot: current })   // re-read the thread boopis shows
     readonly property var busyWords: ["working", "thinking", "compute", "speaking", "listening"]
     readonly property bool anyBusy: bots.some(function (b) { return b.attention || busyWords.indexOf(b.reaction) >= 0; })
     readonly property bool anyNeeds: bots.some(function (b) { return b.attention; })
@@ -54,8 +55,8 @@ Item {
             return n;
         });
     }
-    // what a bot is doing, for the stage: {summary, n, of, since}. boopis 0.1.8 will send summary /
-    // stepN / stepOf itself; until then the turn's tool steps stand in ("Running a command", 2 of 2).
+    // what a bot is doing, for the stage: {summary, n, of, since}. summary is the running session's title
+    // ("In paper past" for a room turn); the steps are the tool names boopis's presence carried this turn.
     readonly property var _toolWords: ({ terminal: "Running a command", shell: "Running a command", read_file: "Reading a file",
         write_file: "Writing a file", patch: "Editing a file", search_files: "Searching files", web_search: "Searching the web",
         web_extract: "Reading a page", browser: "Using the browser", vision: "Looking at an image", a2a_forward: "Handing work over",
@@ -100,7 +101,14 @@ Item {
                 case "bot": bl._patchBot(m); break;
                 case "msg": bl._msg(m); break;
                 case "tool": bl._step(m); break;
-                case "approval": bl.approvals = bl.approvals.concat([m]); if (bl.sys.cfg.botsApprovals) bl.card("approval", m); break;
+                case "steps": if (m.clear && bl.steps[m.bot]) { var s = Object.assign({}, bl.steps); delete s[m.bot]; bl.steps = s; } break;
+                case "thread": { var t = Object.assign({}, bl.threads); t[m.bot] = (m.messages || []).map(function (x) { return { id: x.id, who: x.who, text: x.text, done: !!x.done }; }); bl.threads = t; break; }
+                case "approval": {
+                    var seen = bl.approvals.some(function (a) { return a.id === m.id; });
+                    bl.approvals = seen ? bl.approvals.map(function (a) { return a.id === m.id ? m : a; }) : bl.approvals.concat([m]);
+                    if (!seen && m.state === "pending" && bl.sys.cfg.botsApprovals) bl.card("approval", m);
+                    break;
+                }
                 case "settled": bl.approvals = bl.approvals.filter(function (a) { return a.id !== m.id; }); break;
                 case "notify": if (bl.sys.cfg.botsCards && !(bl.sys.expanded && bl.sys.page === "bots")) bl.card("reply", m); break;
                 case "error": console.warn("bots:", m.cmd, m.detail); bl.lastError = (m.cmd || "") + ": " + (m.detail || ""); break;

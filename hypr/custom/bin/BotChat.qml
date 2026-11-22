@@ -173,8 +173,9 @@ Item {
                     bot: ch.bot
                     command: ch.pending ? ch.pending.command : ""
                     why: ch.pending ? ch.pending.description : ""
-                    origin: ch.bot ? ch.bot.name + (ch.bot.model ? " · " + ch.bot.model : "") : ""
+                    origin: ch.bot ? ch.bot.name + (ch.bot.model ? " · " + ch.bot.model : "") + (ch.pending && ch.pending.origin && ch.pending.origin.tool ? " · " + ch.pending.origin.tool : "") : ""
                     timeout: ch.pending ? ch.pending.timeout : 0
+                    allowed: ch.pending && ch.pending.answerable ? ch.pending.answerable : []
                     onAnswered: choice => ch.link.approve(choice, ch.pending)
                 }
                 // while it works: its orb and a word, like the pixel Claude under Claude's steps

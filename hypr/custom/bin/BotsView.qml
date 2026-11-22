@@ -172,7 +172,7 @@ Item {
                        key: v.bot ? v.bot.id : ""; text: v.bot ? v.bot.name : "" }
         Item { width: 1; height: 4 }
         BotSlideText { id: caption; sys: v.sys; width: parent.width - 40; anchors.horizontalCenter: parent.horizontalCenter
-                       dir: v.dir; px: v.t.tLabel; key: v.bot ? v.bot.id : ""; opacity: 1 - v.ap
+                       marquee: true; dir: v.dir; px: v.t.tLabel; key: v.bot ? v.bot.id : ""; opacity: 1 - v.ap
                        color: v.bot && v.bot.attention ? v.t.accentText : v.mode === "working" ? Qt.rgba(1, 1, 1, 0.85) : v.t.muted
                        text: v.lineFor(v.bot) }
         Item { width: 1; height: 16 }

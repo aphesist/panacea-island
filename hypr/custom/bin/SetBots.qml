@@ -34,6 +34,7 @@ ColumnLayout {
             text: page.bl.up ? "Connected to boopis: " + page.bl.bots.length + (page.bl.bots.length === 1 ? " bot" : " bots")
                                + (page.bl.rooms.length ? ", " + page.bl.rooms.length + (page.bl.rooms.length === 1 ? " team room." : " team rooms.") : ".")
                 : page.bl.why === "nohome" ? "boopis isn't set up on this computer yet."
+                : page.bl.why === "off" ? "boopis is running, but its Local API is off. Turn it on in boopis: Settings, Local API."
                 : page.bl.why === "error" ? "boopis answered, but the island couldn't read it. It retries on its own."
                 : "boopis isn't running. The island finds it as soon as it opens."
         }
@@ -64,11 +65,11 @@ ColumnLayout {
             sys: page.sys
             label: "Collapsed island"
             value: page.sys.cfg.botsPill || "busy"
-            options: [{ id: "busy", text: "While a bot works" }, { id: "needs", text: "Only when one needs you" }, { id: "off", text: "Never" }]
+            options: [{ id: "open", text: "While boopis runs" }, { id: "busy", text: "While a bot works" }, { id: "needs", text: "Only when one needs you" }, { id: "off", text: "Never" }]
             onPicked: id => page.set("botsPill", id)
         }
         Note {
-            text: "The collapsed island shows the bot that matters most, and the busy ones as small orbs. Keys for any shortcut: qs -p ~/.config/panacea ipc call pill bots (also botsNext, botsPrev, botsSay <text>, botsApprove once|session|deny)."
+            text: "The collapsed island shows the bot that matters most, and the busy ones as small orbs. Keys for any shortcut: qs -p ~/.config/panacea ipc call pill bots (also botsNext, botsPrev, botsSay <text>, botsApprove once|deny)."
         }
     }
 

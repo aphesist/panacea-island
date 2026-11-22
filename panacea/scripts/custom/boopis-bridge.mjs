@@ -1,37 +1,41 @@
 #!/usr/bin/env node
-// Panacea <-> boopis bots bridge. Run by the
-// island (BotsLink.qml) while Settings > Bots is on. No dependencies: Node's own net and WebSocket.
+// Panacea <-> boopis bots bridge. Run by the island (BotsLink.qml) while Settings > Bots is on.
+// No dependencies: Node's own http, net and WebSocket.
 //
-// boopis runs an unmodified Hermes gateway per engine home (<boopis data>/engine, a bot's home is
-// engine/profiles/<name>). Like boopis's own host this bridge:
-//   1. asks the gateway's control socket (<home>/gateway.sock, one JSON line in, one out) for
-//      `identify` and a single-use `session-ticket` for the profile;
-//   2. opens ws://127.0.0.1:<port>/api/ws with the subprotocols
-//      "hermes-gateway-v1" and "hermes-gateway-ticket.<ticket>", and no Origin;
-//   3. speaks hermes-gateway-v1 JSON-RPC: runtime.describe, client.capabilities, then
-//      profiles.list (roster), plugin.boopis.bots.read (looks), groups.* (team rooms) on the user's
-//      link, and session.create / prompt.submit / approval.respond / session.interrupt on each
-//      bot's own link (the engine binds a ticket to one profile).
-// It never starts the engine: if no gateway answers it reports {"t":"link","up":false,"why":"closed"}.
+// Two ways into boopis (docs/LOCAL-API.md in boopis, 0.1.9+):
+//   1. the LOCAL API, boopis's loopback endpoint for other clients (Settings > Local API in boopis,
+//      off by default): <app data>/client-endpoint ({url}) and <app data>/client-token (bearer,
+//      0600, new at every boopis start). It gives the roster with looks, every bot's presence
+//      (the app, cron runs, room turns), notifications, the approvals inbox (answer once|deny),
+//      a bot's conversation as the app shows it (read + follow), say into it, rooms + say into a
+//      room. One Server-Sent Events stream keeps it current.
+//   2. the engine's GATEWAY (control socket <engine>/gateway.sock -> single-use ticket -> WebSocket)
+//      for what the endpoint does not carry: a room's log and state (groups.log / groups.state /
+//      groups.changed, also last activity from each bot's newest room message), what a running session is about
+//      (session.active_list title) and Stop (session.interrupt), on the bot's own link.
+// The token and tickets never leave this process: not on stdout, not in a log, not in an argv.
 //
 // stdout, one JSON object per line (what BotsLink.qml reads):
-//   {"t":"link","up":false,"why":"closed"|"nohome"|"incompatible"|"error","detail":...}
-//   {"t":"bots","bots":[{id,name,role,model,shape,color,reaction,word,attention,last}]}
+//   {"t":"link","up":false,"why":"closed"|"off"|"nohome"|"error","detail":...}
+//   {"t":"bots","bots":[{id,name,role,model,shape,color,reaction,word,attention,activity,source,since,summary,last,lastAt}]}
 //   {"t":"bot","id",...changed fields}                        state of one bot changed
-//   {"t":"msg","bot","id","who":"you"|<bot>,"text","done"}    a thread message (done:false = streaming)
-//   {"t":"tool","bot","name","done"}                          a tool step of the turn in progress
-//   {"t":"approval","bot","id","command","description","choices","timeout"}
-//   {"t":"settled","bot","id"}
+//   {"t":"thread","bot","session","messages":[{id,who,text,done,at}]}   a bot's conversation, read
+//   {"t":"msg","bot","id","who":"you"|<bot>,"text","done","at"}         a thread message (done:false = streaming)
+//   {"t":"tool","bot","name","done"}  {"t":"steps","bot","clear":true}  the tool steps of the turn in progress
+//   {"t":"approval","bot","id","command","description","choices","answerable","timeout","origin","state"}
+//   {"t":"settled","bot","id","by"}
 //   {"t":"rooms","rooms":[{id,name,members}]}  {"t":"roomlog","room","events":[{who,text,seq}]}
-//   {"t":"roomstate","room","working":[ids]}
-//   {"t":"notify","bot","title","body"}                       a reply finished while the island wasn't open on it
+//   {"t":"roomstate","room","working":[ids],"round","waiting"}
+//   {"t":"notify","bot","kind","title","body","at","room"}      a reply / cron run / error to show
+//   {"t":"error","cmd","code","detail"}                        a refused call, in boopis's own words
 // stdin, one JSON object per line:
-//   {"cmd":"send","bot","text"}  {"cmd":"approve","bot","id","choice":"once|session|always|deny"}
-//   {"cmd":"interrupt","bot"}    {"cmd":"thread","bot"}  (the bot's latest session as messages)
+//   {"cmd":"send","bot","text"}  {"cmd":"approve","bot","id","choice":"once|deny"}
+//   {"cmd":"interrupt","bot"}    {"cmd":"thread","bot"}  {"cmd":"room","room"}
 //   {"cmd":"roomSend","room","text"}  {"cmd":"refresh"}
+import { request } from "node:http";
 import { createConnection } from "node:net";
 import { createInterface } from "node:readline";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -40,16 +44,69 @@ const ROOT = join(DATA, "engine");
 const out = o => process.stdout.write(JSON.stringify(o) + "\n");
 const REACT = { idle: "", listening: "listening", thinking: "thinking", working: "working", compute: "running",
                 speaking: "replying", needs: "needs you", done: "done", error: "failed", sleeping: "asleep" };
-// boopis's default look for a bot with none saved (apps/desktop/ui/src/data/looks.ts lookFor)
-const SWATCHES = ["#efece6", "#a6a6ab", "#1c1c24", "#c4834a", "#f23b5a", "#f5a337", "#2fd26a", "#4fc9a8", "#3b82f6", "#6d5cf0", "#9b5cf6", "#f472b6"];
-const SHAPES = ["circle", "squircle", "soft", "wide", "tall", "bean", "drop", "ghost", "triangle", "hexagon", "diamond", "cloud", "clover", "flower", "star"];
-function lookFor(name) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return { color: SWATCHES[h % SWATCHES.length], shape: SHAPES[(h >>> 8) % SHAPES.length] };
-}
+const BUSY = new Set(["listening", "thinking", "working", "compute", "speaking", "needs"]);
+const hidden = name => name === "default" || name.startsWith("archived--");
 
-// ---- the control socket ---------------------------------------------------------------------
+// a time from boopis (unix seconds, ms or ISO) as ms, 0 if none
+function toMs(v) {
+  if (v == null || v === "") return 0;
+  if (typeof v === "number") return v < 1e12 ? Math.round(v * 1000) : v;
+  const n = Date.parse(v); return isNaN(n) ? 0 : n;
+}
+const firstLine = (s, n = 200) => String(s || "").split("\n").map(x => x.trim()).find(Boolean)?.slice(0, n) || "";
+
+// ---- the conversation each bot is talked to in ------------------------------------------------------
+// boopis 0.1.9 resolves session "latest" from profiles.list's canonical_session / last_session, which the
+// engine leaves out for named profiles (B23): every say "latest" would start a new conversation and reading
+// "latest" is always no_conversation. So the island remembers the stored id say answered with, per bot.
+const STATE = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "panacea-island", "boopis-threads.json");
+let threadOf = {};
+try { threadOf = JSON.parse(readFileSync(STATE, "utf8")) || {}; } catch {}
+function saveThreads() {
+  try { mkdirSync(join(STATE, ".."), { recursive: true }); writeFileSync(STATE + ".tmp", JSON.stringify(threadOf)); renameSync(STATE + ".tmp", STATE); } catch {}
+}
+function remember(bot, sid) { if (sid && threadOf[bot] !== sid) { threadOf[bot] = sid; saveThreads(); } }
+function forget(bot) { if (threadOf[bot]) { delete threadOf[bot]; saveThreads(); } }
+
+// ---- the local API ------------------------------------------------------------------------------
+let api = null;                  // {host, port, token}
+function readApi() {
+  const ep = JSON.parse(readFileSync(join(DATA, "client-endpoint"), "utf8"));
+  const tf = join(DATA, "client-token");
+  if (statSync(tf).mode & 0o077) throw Object.assign(new Error("the token file is readable by others"), { code: "token_mode" });
+  const token = readFileSync(tf, "utf8").trim();
+  const u = new URL(ep.url);
+  if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") throw new Error("not a loopback endpoint");
+  return { host: u.hostname, port: Number(u.port), token };
+}
+class ApiError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+function http(method, path, body) {
+  return new Promise((resolve, reject) => {
+    if (!api) return reject(new ApiError(0, "no_endpoint", "boopis's local API is not on"));
+    const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const headers = { Authorization: "Bearer " + api.token, Connection: "close" };
+    if (data) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = data.length; }
+    const req = request({ host: api.host, port: api.port, method, path, headers, timeout: 15000 }, res => {
+      let buf = "";
+      res.setEncoding("utf8");
+      res.on("data", d => buf += d);
+      res.on("end", () => {
+        let j = null; try { j = JSON.parse(buf); } catch {}
+        if (res.statusCode === 200 && j && !j.error) resolve(j);
+        else reject(new ApiError(res.statusCode, j?.error?.code || "http_" + res.statusCode, j?.error?.message || "boopis answered " + res.statusCode));
+      });
+    });
+    req.on("timeout", () => req.destroy(new ApiError(0, "timeout", "boopis did not answer in time")));
+    req.on("error", e => reject(e instanceof ApiError ? e : new ApiError(0, e.code || "network", String(e.message || e))));
+    if (data) req.write(data);
+    req.end();
+  });
+}
+const get = p => http("GET", p);
+const post = (p, b) => http("POST", p, b);
+const enc = encodeURIComponent;
+
+// ---- the gateway (control socket -> ticket -> WebSocket) ------------------------------------------
 function control(home, req) {
   return new Promise((resolve, reject) => {
     const sock = createConnection(join(home, "gateway.sock"));
@@ -68,20 +125,20 @@ function control(home, req) {
   });
 }
 async function dial(home) {
-  const id = await control(home, { verb: "identify" });
+  // one gateway serves every profile (gateway.multiplex_profiles): its socket is the root home's, and a
+  // profile's link is a ticket bound to that profile (served_profiles), see LOCAL-API.md
+  const id = await control(ROOT, { verb: "identify" });
   if (id.state !== "ready") throw new Error("gateway " + id.state);
   const served = id.served_profiles || [];
-  const p = served.find(s => s.home === home) || (served.length === 1 ? served[0] : null);
+  const p = served.find(s => s.home === home) || (home === ROOT && served.length === 1 ? served[0] : null);
   if (!p) throw new Error("the gateway does not serve " + home);
-  const r = await control(home, { verb: "session-ticket", params: { profile_id: p.profile_id, instance_id: id.instance_id, purpose: "interactive" } });
+  const r = await control(ROOT, { verb: "session-ticket", params: { profile_id: p.profile_id, instance_id: id.instance_id, purpose: "interactive" } });
   const url = id.api_origin.replace(/^http/, "ws").replace(/\/$/, "") + "/api/ws";
   if (!/^ws:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)) throw new Error("not a loopback gateway");
-  return { url, protocols: ["hermes-gateway-v1", "hermes-gateway-ticket." + r.ticket], describe: id };
+  return { url, protocols: ["hermes-gateway-v1", "hermes-gateway-ticket." + r.ticket] };
 }
-
-// ---- one link (JSON-RPC over the gateway WebSocket) -------------------------------------------
 class Link {
-  constructor(name, home) { this.name = name; this.home = home; this.ws = null; this.next = 1; this.wait = new Map(); this.onEvent = () => {}; }
+  constructor(home) { this.home = home; this.ws = null; this.next = 1; this.wait = new Map(); this.onEvent = () => {}; this.onClose = null; }
   async open() {
     const d = await dial(this.home);
     await new Promise((ok, bad) => {
@@ -92,7 +149,6 @@ class Link {
       ws.onmessage = ev => this.frame(ev.data);
     });
     await this.call("runtime.describe", {});
-    await this.call("client.capabilities", { server_requests: true }).catch(() => {});
     return this;
   }
   frame(raw) {
@@ -101,9 +157,8 @@ class Link {
       const w = this.wait.get(f.id); this.wait.delete(f.id);
       f.error ? w.bad(Object.assign(new Error(f.error.message), { code: f.error.code })) : w.ok(f.result);
     } else if (f.method === "event" && f.params) this.onEvent(f.params);
-    else if (f.method && f.id !== undefined) {            // a server request (clarify, secret, sudo...): not ours to answer here
+    else if (f.method && f.id !== undefined && this.ws)     // a server request (clarify, secret, sudo...): not ours to answer
       this.ws.send(JSON.stringify({ jsonrpc: "2.0", id: f.id, error: { code: -32601, message: "the island does not answer " + f.method } }));
-    }
   }
   call(method, params) {
     return new Promise((ok, bad) => {
@@ -111,156 +166,318 @@ class Link {
       const id = this.next++;
       this.wait.set(id, { ok, bad });
       this.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
-      setTimeout(() => { if (this.wait.delete(id)) bad(new Error("timeout: " + method)); }, 30000);
+      setTimeout(() => { if (this.wait.delete(id)) bad(new Error("timeout: " + method)); }, 20000);
     });
   }
 }
+let user = null;                 // the root profile's link: room logs and state
+const botLinks = new Map();      // bot -> Promise<Link>: active_list, interrupt
+async function userLink() {
+  if (user && user.ws) return user;
+  const l = await new Link(ROOT).open();
+  l.onClose = () => { if (user === l) user = null; };
+  // groups.changed {room_ids?}: the rooms whose log or status moved (none named: every room)
+  l.onEvent = ev => { if (ev.type === "groups.changed") for (const r of ev.payload?.room_ids || Object.keys(roomNames)) roomSoon(r); };
+  return (user = l);
+}
+function botLink(id) {
+  let p = botLinks.get(id);
+  if (!p) {
+    p = new Link(join(ROOT, "profiles", id)).open().then(l => { l.onClose = () => botLinks.delete(id); return l; });
+    p.catch(() => botLinks.delete(id));
+    botLinks.set(id, p);
+  }
+  return p;
+}
 
-// ---- state ------------------------------------------------------------------------------------
-const bots = new Map();          // id -> {id,name,role,model,shape,color,reaction,word,attention,last}
-const chats = new Map();         // id -> {link, session, running, approvals:Map(prompt->gen), gen}
-let user = null, rooms = [];
+// ---- state ----------------------------------------------------------------------------------------
+const bots = new Map();          // id -> the bot row BotsLink.qml reads
+const pending = new Map();       // approval id -> state
+let roomNames = {}, openRoom = "";
 
 function setBot(id, patch) {
   const b = bots.get(id); if (!b) return;
   const changed = {};
   for (const k of Object.keys(patch)) if (b[k] !== patch[k]) { b[k] = patch[k]; changed[k] = patch[k]; }
-  if (patch.reaction !== undefined) changed.word = b.word = b.attention ? "needs you" : REACT[b.reaction] ?? "";
   if (Object.keys(changed).length) out({ t: "bot", id, ...changed });
 }
 
-async function roster() {
-  const listed = await user.call("profiles.list", { include_sessions: true });
-  let looks = {};
+function presenceFields(p, prev) {
+  const state = p.state || "idle";
+  const f = { reaction: state, word: REACT[state] ?? "", attention: state === "needs", activity: p.activity || "",
+              source: p.source || "", session: p.session_id || "" };
+  if (BUSY.has(state) && !(prev && BUSY.has(prev.reaction))) f.since = p.at || Date.now();
+  if (!BUSY.has(state) && state !== "done") f.summary = "";
+  return f;
+}
+
+// what a running turn is about: the live session's title (or the prompt) from the bot's own link
+async function summarize(id) {
+  const b = bots.get(id); if (!b || !BUSY.has(b.reaction)) return;
   try {
-    const r = await user.call("plugin.boopis.bots.read", {});
-    for (const b of r.bots || []) if (b.record && b.record.look) looks[b.name] = b.record.look;
+    const l = await botLink(id);
+    const r = await l.call("session.active_list", {});
+    const rows = (r.sessions || []).filter(s => s.status !== "idle");
+    const row = rows.find(s => b.session && (s.id === b.session || s.session_key === b.session)) || (rows.length === 1 ? rows[0] : null);
+    if (!row) return;
+    let s = String(row.title || "").trim();
+    const g = /^Group:\s*(.+)$/.exec(s);
+    if (g) s = "In " + (roomNames[g[1]] || g[1]);
+    if (!s) s = firstLine(row.preview, 80);
+    if (s && BUSY.has(bots.get(id)?.reaction)) { bots.get(id).task = s; setBot(id, { summary: s }); }
   } catch {}
+}
+
+function onPresence(p) {
+  const id = p.profile, b = bots.get(id);
+  if (!b) return;
+  const prevAct = b.activity, prevState = b.reaction;
+  const f = presenceFields(p, b);
+  setBot(id, f);
+  // the turn's tool steps, from the tool names presence carries while working / compute
+  if (prevAct && prevAct !== f.activity) out({ t: "tool", bot: id, name: prevAct, done: true });
+  if (f.activity && f.activity !== prevAct) out({ t: "tool", bot: id, name: f.activity, done: false });
+  if (!BUSY.has(f.reaction) && f.reaction !== "done") out({ t: "steps", bot: id, clear: true });
+  if (BUSY.has(f.reaction) && (!BUSY.has(prevState) || !b.summary)) summarize(id);
+  if (BUSY.has(prevState) && !BUSY.has(f.reaction)) setBot(id, { lastAt: p.at || Date.now() });
+}
+
+function approvalLine(a) {
+  const asked = toMs(a.asked_at), left = a.timeout_s ? Math.max(0, Math.round(a.timeout_s - (asked ? (Date.now() - asked) / 1000 : 0))) : 0;
+  return { t: "approval", bot: a.profile, id: a.id, command: a.command || "", description: a.description || "",
+           choices: a.choices || [], answerable: a.answerable_with || ["once", "deny"], timeout: left,
+           origin: a.origin || null, state: a.state, session: a.session_id || "" };
+}
+function onApproval(a) {
+  const live = a.state === "pending" || a.state === "answering";
+  if (live) { pending.set(a.id, a.state); out(approvalLine(a)); }
+  else { pending.delete(a.id); out({ t: "settled", bot: a.profile, id: a.id, by: a.answered_by?.surface || a.state }); }
+}
+
+function msgLine(bot, m) {
+  return { t: "msg", bot, id: m.id, who: m.role === "user" ? "you" : bot, text: m.text || "", done: m.state !== "streaming", at: m.at || 0 };
+}
+function onMessage(c) {
+  const bot = c.profile, m = c.message; if (!bot || !m || !bots.has(bot)) return;
+  out(msgLine(bot, m));
+  if (m.state !== "streaming" && m.text) setBot(bot, { last: (m.role === "user" ? "You: " : "") + firstLine(m.text), lastAt: m.at || Date.now() });
+}
+
+function onNotification(n) {
+  if (n.kind === "approval") return;                       // the approval card comes from approvals.changed
+  if (!n.body && n.source === "room") {
+    // boopis 0.1.9 sends a room turn's end with no body and no room (B22): give the room a moment to be
+    // re-read (groups.changed), then show the bot's newest room message
+    const b = bots.get(n.profile), since = b?.lastAt || 0;
+    setTimeout(() => { const x = bots.get(n.profile); if (x && x.lastAt > since - 120000) notify(n, x.last); }, 2500);
+    return;
+  }
+  // a cron run or another program's turn also ends with no body: say what it was about
+  notify(n, n.body || bots.get(n.profile)?.task || "");
+}
+function notify(n, body) {
+  const b = bots.get(n.profile);
+  out({ t: "notify", bot: n.profile, kind: n.kind, title: n.title || (b ? b.name : n.profile), body: body || "", at: n.at || Date.now(),
+        room: n.room_id || "", session: n.session_id || "", source: n.source || "", urgent: !!n.urgent });
+  if (b && n.body) setBot(n.profile, { last: firstLine(n.body), lastAt: n.at || Date.now() });
+}
+
+// ---- snapshots ------------------------------------------------------------------------------------
+let lastEventId = 0;
+async function roster() {
+  const r = await get("/v1/bots");
+  const prev = new Map(bots);
   bots.clear();
-  // profiles.list leaves model empty for named profiles (BUGS in PLAN.md): describe fills it
-  const models = {};
-  await Promise.all((listed.profiles || []).filter(p => !p.is_default && !p.model).map(p =>
-    user.call("profiles.describe", { name: p.name }).then(d => { models[p.name] = d && d.model && (d.model.default || d.model.name) || ""; }).catch(() => {})));
-  for (const p of listed.profiles || []) {
-    if (p.is_default || p.name.startsWith("archived--")) continue;
-    const look = { ...lookFor(p.name), ...(looks[p.name] || {}) };
-    bots.set(p.name, {
-      id: p.name, name: p.display_name || p.name, role: p.description || "", model: p.model || models[p.name] || "",
-      shape: look.shape, color: look.color, reaction: "idle", word: "", attention: false,
-      last: (p.last_session && (p.last_session.preview || p.last_session.title)) || "",
-      lastAt: toMs(p.last_session && (p.last_session.updated_at || p.last_session.last_active || p.last_session.ended_at || p.last_session.started_at))
-    });
+  for (const x of r.bots || []) {
+    if (hidden(x.name)) continue;
+    const old = prev.get(x.name);
+    const row = { id: x.name, name: x.display_name || x.name, role: x.role || "", model: x.model || "", provider: x.provider || "",
+                  shape: x.look?.shape || "circle", color: x.look?.color || "#a6a6ab",
+                  reaction: "idle", word: "", attention: false, activity: "", source: "", session: "", since: 0, summary: old?.summary || "",
+                  last: old?.last || "", lastAt: old?.lastAt || 0 };
+    if (x.presence) Object.assign(row, presenceFields(x.presence, old));
+    if (old && old.since && BUSY.has(row.reaction)) row.since = old.since;
+    bots.set(x.name, row);
   }
+  lastEventId = Math.max(lastEventId, r.last_event_id || 0);
   out({ t: "bots", bots: [...bots.values()] });
+  for (const b of bots.values()) if (BUSY.has(b.reaction)) summarize(b.id);
 }
-
-// a time from boopis (unix seconds, ms or ISO) as ms, 0 if none
-function toMs(v) {
-  if (v == null || v === "") return 0;
-  if (typeof v === "number") return v < 1e12 ? Math.round(v * 1000) : v;
-  const n = Date.parse(v); return isNaN(n) ? 0 : n;
+async function approvals() {
+  const r = await get("/v1/approvals");
+  const now = new Set();
+  for (const a of r.approvals || []) { now.add(a.id); onApproval(a); }
+  for (const [id] of pending) if (!now.has(id)) { pending.delete(id); out({ t: "settled", bot: "", id, by: "gone" }); }
 }
-
-async function chat(id) {
-  let c = chats.get(id);
-  if (c && c.link.ws) return c;
-  const link = await new Link(id, join(ROOT, "profiles", id)).open();
-  c = { link, session: null, running: null, approvals: new Map(), gen: 0 };
-  link.onEvent = ev => onBotEvent(id, c, ev);
-  link.onClose = () => chats.delete(id);
-  chats.set(id, c);
-  return c;
-}
-
-function onBotEvent(id, c, ev) {
-  if (c.session && ev.session_id && ev.session_id !== c.session) return;
-  const p = ev.payload || {};
-  if (typeof ev.execution_generation === "number") c.gen = ev.execution_generation;
-  const msg = () => (c.running ||= { id: "m" + Date.now(), text: "" });
-  switch (ev.type) {
-    case "message.start": msg(); setBot(id, { reaction: "thinking" }); break;
-    case "tool.start": msg(); setBot(id, { reaction: "working" }); out({ t: "tool", bot: id, name: p.name || p.tool_name || "tool", done: false }); break;
-    case "tool.complete": out({ t: "tool", bot: id, name: p.name || p.tool_name || "tool", done: true }); break;
-    case "message.delta": { const r = msg(); r.text += p.text || ""; setBot(id, { reaction: "speaking" }); out({ t: "msg", bot: id, id: r.id, who: id, text: r.text, done: false }); break; }
-    case "message.complete": {
-      const r = msg(), text = typeof p.text === "string" ? p.text : r.text;
-      c.running = null;
-      out({ t: "msg", bot: id, id: r.id, who: id, text, done: true });
-      setBot(id, { reaction: "idle", last: text.split("\n")[0].slice(0, 200), lastAt: Date.now() });
-      out({ t: "notify", bot: id, title: bots.get(id)?.name + " replied", body: text.slice(0, 280) });
-      break;
-    }
-    case "approval.request": {
-      c.approvals.set(p.prompt_id, typeof p.execution_generation === "number" ? p.execution_generation : c.gen);
-      setBot(id, { attention: true, reaction: "needs" });
-      out({ t: "approval", bot: id, id: p.prompt_id, command: p.command || "", description: p.description || "",
-            choices: p.choices || ["once", "session", "always", "deny"], timeout: p.timeout_s || 0 });
-      break;
-    }
-    case "approval.settled": {
-      c.approvals.delete(p.prompt_id);
-      out({ t: "settled", bot: id, id: p.prompt_id });
-      if (!c.approvals.size) setBot(id, { attention: false, reaction: c.running ? "working" : "idle" });
-      break;
-    }
+async function readConversation(bot) {
+  const at = sid => get("/v1/bots/" + enc(bot) + "/conversation?session=" + enc(sid) + "&limit=60");
+  if (threadOf[bot]) {
+    try { return await at(threadOf[bot]); } catch (e) { if (e.code !== "no_such_session" && e.code !== "bad_session") throw e; forget(bot); }
   }
+  return at("latest");
 }
-
-async function send(id, text) {
-  const c = await chat(id);
-  if (!c.session) {
-    const r = await c.link.call("session.create", { source: "panacea-island", close_on_disconnect: false, follow_profile_config: true });
-    c.session = r.session_id || (r.session && r.session.id);
-  }
-  out({ t: "msg", bot: id, id: "u" + Date.now(), who: "you", text, done: true });
-  await c.link.call("prompt.submit", { session_id: c.session, text, submission_id: "island-" + Date.now() });
+async function say(bot, text) {
+  const go = session => post("/v1/bots/" + enc(bot) + "/say", { text, session });
+  let r;
+  try { r = await go(threadOf[bot] || "latest"); }
+  catch (e) { if (!threadOf[bot] || (e.code !== "no_such_session" && e.code !== "bad_session")) throw e; forget(bot); r = await go("latest"); }
+  remember(bot, r?.said?.session_id);
 }
-
-async function rooms_() {
+async function thread(bot) {
   try {
-    const r = await user.call("groups.list", { limit: 100 });
-    rooms = (r.rooms || []).filter(x => !x.disbanded_at);
-    out({ t: "rooms", rooms: rooms.map(x => ({ id: x.room_id, name: x.name, members: x.members.map(m => m.profile || m.member_id) })) });
-  } catch { out({ t: "rooms", rooms: [] }); }
-}
-async function roomLog(room, since) {
-  const r = await user.call("groups.log", { room_id: room, since_seq: since || 0, limit: 200 });
-  out({ t: "roomlog", room, events: (r.events || []).filter(e => e.type === "message.user" || e.type === "message.member")
-        .map(e => ({ seq: e.seq, who: e.type === "message.user" ? "you" : String(e.payload?.member_id ?? ""), text: e.payload?.text ?? "" })) });
-  const st = await user.call("groups.state", { room_id: room }).catch(() => null);
-  const d = st && st.driver_status;
-  out({ t: "roomstate", room, working: d && d.working ? (d.member_activity || []).map(a => a.member_id) : [] });
-}
-
-// ---- start --------------------------------------------------------------------------------------
-async function start() {
-  if (!existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return setTimeout(start, 10000); }
-  try {
-    user = await new Link("", ROOT).open();
+    const r = await readConversation(bot);
+    const messages = (r.messages || []).map(m => { const l = msgLine(bot, m); delete l.t; delete l.bot; return l; });
+    out({ t: "thread", bot, session: r.session_id || "", messages });
+    const last = r.messages && r.messages[r.messages.length - 1];
+    const b = bots.get(bot);
+    if (last && last.text && b && (last.at || 0) >= (b.lastAt || 0))
+      setBot(bot, { last: (last.role === "user" ? "You: " : "") + firstLine(last.text), lastAt: last.at || b.lastAt });
   } catch (e) {
-    out({ t: "link", up: false, why: /ENOENT|ECONNREFUSED|timeout/.test(String(e)) ? "closed" : "error", detail: String(e.message || e) });
+    if (e.code === "no_conversation") out({ t: "thread", bot, session: "", messages: [] });
+    else throw e;
+  }
+}
+async function rooms() {
+  const r = await get("/v1/rooms");
+  roomNames = Object.fromEntries((r.rooms || []).map(x => [x.id, x.name]));
+  out({ t: "rooms", rooms: (r.rooms || []).map(x => ({ id: x.id, name: x.name, members: x.members || [] })) });
+}
+// a room's tail from the gateway (the local API lists rooms but carries no room log). Room events are
+// {seq, kind: "message.user" | "message.member" | ..., payload: {text, member_id}, created_at}
+async function roomTail(room) {
+  const l = await userLink();
+  const st = await l.call("groups.state", { room_id: room });
+  const latest = st?.room?.latest_seq || 0;
+  const r = await l.call("groups.log", { room_id: room, since_seq: Math.max(0, latest - 200), limit: 200 });
+  const events = (r.events || []).filter(e => { const k = e.kind || e.type; return k === "message.user" || k === "message.member"; })
+    .map(e => ({ seq: e.seq, who: (e.kind || e.type) === "message.user" ? "you" : String(e.payload?.member_id ?? e.actor?.profile ?? ""),
+                 text: e.payload?.text ?? "", at: toMs(e.created_at) }));
+  return { events, driver: st?.driver_status || null };
+}
+// last activity: a bot's newest room message counts (named bots have no last_session in the roster)
+function lastFromRoom(room, events) {
+  const name = roomNames[room] || room;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i], b = bots.get(e.who);
+    if (!b || !e.at || e.at <= (b.lastAt || 0)) continue;
+    setBot(e.who, { last: name + ": " + firstLine(e.text), lastAt: e.at });
+  }
+}
+const roomTimers = {};
+function roomSoon(room) {           // groups.changed comes in bursts: read the room once per burst
+  clearTimeout(roomTimers[room]);
+  roomTimers[room] = setTimeout(() => roomLog(room).catch(() => {}), 400);
+}
+async function roomLog(room, emit = room === openRoom) {
+  const { events, driver: d } = await roomTail(room);
+  lastFromRoom(room, events);
+  if (!emit) return;
+  out({ t: "roomlog", room, events });
+  const act = (d?.member_activity || []).filter(a => a.status === "running");
+  out({ t: "roomstate", room, working: d && d.working ? act.map(a => a.member_id) : [],
+        round: act.length ? (act[0].round_index || 0) + 1 : 0, waiting: !!(d && d.blocked) });
+}
+async function snapshot() {
+  await roster();
+  await Promise.all([approvals(), rooms().catch(() => out({ t: "rooms", rooms: [] }))]);
+  for (const id of bots.keys()) await thread(id).catch(() => {});
+  for (const room of Object.keys(roomNames)) await roomLog(room).catch(() => {});
+}
+
+// ---- the event stream -----------------------------------------------------------------------------
+let stream = null;
+function follow() {
+  return new Promise(resolve => {
+    const headers = { Authorization: "Bearer " + api.token, Accept: "text/event-stream" };
+    if (lastEventId) headers["Last-Event-ID"] = String(lastEventId);
+    const req = request({ host: api.host, port: api.port, method: "GET", path: "/v1/events?conversations=1", headers }, res => {
+      if (res.statusCode !== 200) { res.resume(); res.on("end", () => resolve("http_" + res.statusCode)); return; }
+      res.setEncoding("utf8");
+      let buf = "", ev = { event: "", data: "", id: "" };
+      res.on("data", chunk => {
+        buf += chunk;
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).replace(/\r$/, ""); buf = buf.slice(nl + 1);
+          if (line === "") { dispatch(ev); ev = { event: "", data: "", id: "" }; continue; }
+          if (line.startsWith(":")) continue;
+          const c = line.indexOf(":"), k = c < 0 ? line : line.slice(0, c), v = c < 0 ? "" : line.slice(c + 1).replace(/^ /, "");
+          if (k === "data") ev.data += (ev.data ? "\n" : "") + v; else if (k === "event") ev.event = v; else if (k === "id") ev.id = v;
+        }
+      });
+      res.on("end", () => resolve("ended"));
+      res.on("error", () => resolve("ended"));
+    });
+    req.on("error", e => resolve(e.code || "error"));
+    req.end();
+    stream = req;
+  });
+}
+function dispatch(ev) {
+  if (!ev.data) return;
+  let d; try { d = JSON.parse(ev.data); } catch { return; }
+  if (ev.id) lastEventId = Math.max(lastEventId, Number(ev.id) || 0);
+  const type = d.type || ev.event, x = d.data;
+  switch (type) {
+    case "bots.presence": onPresence(x); break;
+    case "bots.changed": roster().catch(() => {}); break;
+    case "conversation.message": onMessage(x); break;
+    case "notifications.new": onNotification(x); break;
+    case "approvals.changed": onApproval(x); break;
+    case "lagged": snapshot().catch(() => {}); break;
+    default: if (ev.event === "lagged") snapshot().catch(() => {});
+  }
+}
+
+// ---- start ----------------------------------------------------------------------------------------
+async function gatewayUp() { try { const id = await control(ROOT, { verb: "identify" }); return id.state === "ready"; } catch { return false; } }
+async function start() {
+  if (!existsSync(DATA) || !existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return setTimeout(start, 10000); }
+  try { api = readApi(); } catch (e) {
+    api = null;
+    out({ t: "link", up: false, why: (await gatewayUp()) ? "off" : "closed", detail: e.code === "token_mode" ? e.message : "no local API" });
     return setTimeout(start, 5000);
   }
-  user.onClose = () => { out({ t: "link", up: false, why: "closed" }); setTimeout(start, 3000); };
-  user.onEvent = ev => { if (ev.type === "groups.changed" && ev.payload?.room_id) roomLog(ev.payload.room_id).catch(() => {}); };
+  try {
+    await get("/v1");
+  } catch (e) {
+    const off = e.status === 401 || e.status === 403;
+    out({ t: "link", up: false, why: off ? "error" : (await gatewayUp()) ? "off" : "closed", detail: e.code });
+    return setTimeout(start, off ? 3000 : 5000);
+  }
   out({ t: "link", up: true });
-  await roster().catch(e => out({ t: "link", up: false, why: "error", detail: String(e.message || e) }));
-  await rooms_();
+  try { await snapshot(); } catch (e) { out({ t: "link", up: false, why: "error", detail: e.code || String(e.message || e) }); return setTimeout(start, 5000); }
+  const why = await follow();          // stays here while the stream is open
+  stream = null;
+  out({ t: "link", up: false, why: "closed", detail: why });
+  setTimeout(start, 2000);             // re-read the address and token (a boopis restart or Rotate makes new ones)
 }
 
+const ERRWORDS = { policy_refused: "Only Allow once or Deny can be answered from the island; grant the rest in boopis." };
 createInterface({ input: process.stdin }).on("line", async line => {
   let c; try { c = JSON.parse(line); } catch { return; }
   try {
-    if (c.cmd === "send") await send(c.bot, c.text);
+    if (c.cmd === "send") await say(c.bot, String(c.text || ""));
     else if (c.cmd === "approve") {
-      const ch = chats.get(c.bot);
-      if (ch) await ch.link.call("approval.respond", { session_id: ch.session, execution_generation: ch.approvals.get(c.id) ?? ch.gen, prompt_id: c.id, choice: c.choice });
+      const r = await post("/v1/approvals/" + enc(c.id), { choice: c.choice });
+      if (r.approval) onApproval(r.approval);
     }
-    else if (c.cmd === "interrupt") { const ch = chats.get(c.bot); if (ch && ch.session) await ch.link.call("session.interrupt", { session_id: ch.session }); }
-    else if (c.cmd === "roomSend") await user.call("groups.send", { room_id: c.room, event_id: "island-" + Date.now(), payload: { thread_id: "main", text: c.text } });
-    else if (c.cmd === "room") await roomLog(c.room);
-    else if (c.cmd === "refresh") { await roster(); await rooms_(); }
-  } catch (e) { out({ t: "error", cmd: c.cmd, detail: String(e.message || e) }); }
+    else if (c.cmd === "interrupt") {
+      const b = bots.get(c.bot);
+      if (!b || !BUSY.has(b.reaction)) throw new ApiError(0, "not_busy", (b ? b.name : c.bot) + " isn't doing anything to stop.");
+      const l = await botLink(c.bot);
+      const r = await l.call("session.active_list", {});
+      const rows = (r.sessions || []).filter(s => s.status !== "idle" && (!b.session || s.id === b.session || s.session_key === b.session));
+      if (!rows.length) throw new ApiError(0, "no_session", "boopis has no running turn of " + b.name + " to stop.");
+      for (const s of rows) await l.call("session.interrupt", { session_id: s.id });
+    }
+    else if (c.cmd === "thread") await thread(c.bot);
+    else if (c.cmd === "room") { openRoom = c.room; await roomLog(c.room); }
+    else if (c.cmd === "roomSend") await post("/v1/rooms/" + enc(c.room) + "/say", { text: String(c.text || "") });
+    else if (c.cmd === "refresh") await snapshot();
+  } catch (e) {
+    out({ t: "error", cmd: c.cmd, bot: c.bot || "", code: e.code || "", detail: ERRWORDS[e.code] || String(e.message || e) });
+  }
 }).on("close", () => process.exit(0));
 
 start();
