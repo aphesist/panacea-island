@@ -65,7 +65,7 @@ ColumnLayout {
             sys: page.sys
             label: "Collapsed island"
             value: page.sys.cfg.botsPill || "busy"
-            options: [{ id: "open", text: "While boopis runs" }, { id: "busy", text: "While a bot works" }, { id: "needs", text: "Only when one needs you" }, { id: "off", text: "Never" }]
+            options: [{ id: "busy", text: "While a bot works" }, { id: "needs", text: "Only when one needs you" }, { id: "off", text: "Never" }]
             onPicked: id => page.set("botsPill", id)
         }
         Note {

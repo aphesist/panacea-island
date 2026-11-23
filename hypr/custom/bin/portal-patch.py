@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v73"
+VERSION = "v74"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -1739,7 +1739,7 @@ SHELL += [
      "            property string discordRing: \"green\"       // green | white\n"
      "            property bool   botsEnabled: true          " + TAG + ": boopis bots on the island\n"
      "            property string botsTab: \"open\"            // open (while boopis runs) | always | off\n"
-     "            property string botsPill: \"busy\"           // open | busy | needs | off: the collapsed island\n"
+     "            property string botsPill: \"busy\"           // busy | needs | off: the collapsed island (never on idle)\n"
      "            property bool   botsCards: true\n"
      "            property bool   botsApprovals: true\n"),
     ("    onDiscordTabShownChanged: if (!discordTabShown && page === \"discord\") page = \"main\"\n",
@@ -1752,7 +1752,7 @@ SHELL += [
      "    onBotsTabShownChanged: if (!botsTabShown && page === \"bots\") page = \"main\"\n"
      "    property bool botsCardOpen: false     // BotsIsland holds a card\n"
      "    readonly property bool botsPillShown: cfg.botsEnabled && cfg.botsPill !== \"off\" && botsLink.up\n"
-     "        && (botsCardOpen || cfg.botsPill === \"open\" || (cfg.botsPill === \"needs\" ? botsLink.anyNeeds : botsLink.anyBusy))\n"
+     "        && (botsCardOpen || (cfg.botsPill === \"needs\" ? botsLink.anyNeeds : botsLink.anyBusy))\n"
      "        && mpvPid <= 0 && !zenBarShown && !expanded && !settingsMode && !pillSide && !pillHidden && !wallsOpen\n"
      "        && !toastActive && !osdActive && !btToastActive && !wifiToastActive && !acToastActive\n"
      "        && !recPickActive && !voxActive && !fileOverIsland\n"
