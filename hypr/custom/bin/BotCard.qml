@@ -13,6 +13,7 @@ Rectangle {
     property string body: ""
     property int lines: 3
     property bool replying: false
+    property bool ping: false                  // an @mention of you in a room: red edge, "to you"
     signal opened()
     signal closed()
     signal replied(string text)
@@ -21,6 +22,7 @@ Rectangle {
     implicitHeight: col.implicitHeight + 28
     radius: t.rSurface
     color: ma.containsMouse ? t.veil(0.1) : t.surface
+    border.width: ping ? 1 : 0; border.color: Qt.rgba(0.843, 0.098, 0.129, 0.6)
     Behavior on color { ColorAnimation { duration: c.t.dFast } }
 
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: c.opened() }
@@ -42,7 +44,8 @@ Rectangle {
             spacing: 6
             Rectangle { visible: !!(c.bot && c.bot.attention); anchors.verticalCenter: parent.verticalCenter
                         width: 6; height: 6; radius: 3; color: c.t.accent }
-            PkText { sys: c.sys; role: "caption"; text: (c.bot ? c.bot.name : "") + "  ·  " + c.time }
+            PkText { sys: c.sys; role: "caption"; text: (c.bot ? c.bot.name : "") + (c.ping ? "  ·  to you" : "") + "  ·  " + c.time
+                  color: c.ping ? "#ff4d55" : c.t.muted }
         }
         PkText { sys: c.sys; role: "emph"; width: parent.width; text: c.title; visible: text !== ""; elide: Text.ElideRight }
         Text { width: parent.width; visible: c.body !== ""; text: c.body; color: c.t.soft; wrapMode: Text.Wrap

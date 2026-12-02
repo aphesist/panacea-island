@@ -420,6 +420,7 @@ Item {
                 { icon: "arrow-circle-down", label: "Updates", on: false, dot: view.updates > 0, show: true, act: () => view.sys.togglePage("updates") },
                 { icon: "sun-dim", label: "Night", on: view.sys.nightLight, dot: false, show: view.sys.nightAvailable, act: () => view.sys.toggleNightLight() },
                 { icon: "coffee", label: "Awake", on: view.sys.keepAwake, dot: false, show: true, act: () => { view.sys.keepAwake = !view.sys.keepAwake; } },
+                { icon: "cursor-click", label: "Keep focus", on: view.sys.keepFocus === true, dot: false, show: view.sys.toggleKeepFocus !== undefined, act: () => view.sys.toggleKeepFocus() },
                 { icon: "note-pencil", label: "Editor", on: false, dot: false, show: true, act: () => view.sys.editorOpen("") },
                 { icon: "calculator", label: "Calc", on: false, dot: false, show: true, act: () => view.sys.togglePage("calc") },
                 { icon: "selection", label: "Screen", on: false, dot: false, show: true, act: () => view.sys.togglePage("screen") },

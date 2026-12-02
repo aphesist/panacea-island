@@ -41,11 +41,13 @@ Item {
     onBotIdChanged: if (botId) link.current = botId
     Component.onCompleted: {
         sys.botsChatOpen = true;
+        sys.holdOpen = true;                     // the island takes the keyboard while a chat box is open
         if (sys.botsDraft) { box.text = sys.botsDraft; sys.botsDraft = ""; }   // talk mode on the stage: the dictated text, not sent
         box.input.forceActiveFocus();
         box.input.cursorPosition = box.text.length;
     }
-    Component.onDestruction: sys.botsChatOpen = false
+    Component.onDestruction: { sys.botsChatOpen = false; if (sys.page === "bots") sys.holdOpen = false; }
+    onVisibleChanged: if (visible) { sys.holdOpen = true; box.input.forceActiveFocus(); }
     // the orb the Bots tab's flying hero lands on: the big one while nothing's been said, else the header's
     readonly property Item hero: thread.length === 0 && !busy ? emptyOrb : headOrb
     property bool heroHidden: false

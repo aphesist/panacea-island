@@ -27,6 +27,13 @@ say "Island views, the Pk design kit and the patcher (hypr/custom)"
 while IFS= read -r f; do put "${f#$HERE/}" "$CFG/${f#$HERE/}"; done < <(find "$HERE/hypr/custom/bin" "$HERE/hypr/custom/ui" -type f)
 [ -e "$CFG/hypr/custom/startup-apps.json" ] || put hypr/custom/startup-apps.json "$CFG/hypr/custom/startup-apps.json"   # your list, never overwritten
 
+say "Keep focus: typing into the island without taking focus from the app (Hyprland side + KeyRelay)"
+put hypr/custom/island-type.lua "$CFG/hypr/custom/island-type.lua"
+grep -q 'custom.island-type' "$CFG/hypr/custom/init.lua" 2>/dev/null \
+    || echo 'require("custom.island-type")   -- typing into the island with Keep focus on (inert until the shell arms it)' >> "$CFG/hypr/custom/init.lua"
+bash "$HERE/keyrelay/install.sh" >/dev/null 2>&1 && echo "  KeyRelay built" \
+    || echo "  KeyRelay not built (needs cmake, qt6-declarative, libxkbcommon): Keep focus works, typing into the island doesn't"
+
 say "Icon fonts (Phosphor, MIT)"
 for f in "$HERE"/fonts/phosphor/*; do put "${f#$HERE/}" "$DATA/fonts/phosphor/$(basename "$f")"; done
 fc-cache -f "$DATA/fonts" >/dev/null 2>&1 || true

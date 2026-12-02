@@ -35,6 +35,7 @@ FocusScope {
         sub = s;
         if (from === "view" && s !== "view") takeoff();
         else if (s === "view" && from !== "view" && !flying) {         // home: from the chat's orb
+            flightRev++;
             hero.jump();
             if (dstOrb) { hero.adoptFrame(dstOrb.frameSnapshot()); hero.adoptLife(dstOrb.lifeSnapshot()); }
             flying = true;
@@ -46,8 +47,14 @@ FocusScope {
         var i = 0;
         for (var k = 0; k < link.bots.length; k++) if (link.bots[k].id === link.current) i = k;
         view.idx = i;
+        if (sys.botsOpenRoom) { away = "team"; sub = "team"; fly.snap(); openRoomSoon.restart(); }   // a ping card: straight into the room, no flight
         if (sys.botsOpenChat) { var c = sys.botsOpenChat; sys.botsOpenChat = ""; chatId = c; link.current = c; away = "chat"; sub = "chat"; fly.snap(); }
     }
+    Connections { target: pg.sys; function onBotsRoomAsked(id) { if (pg.sub !== "team") pg.go("team"); openRoomSoon.restart(); } }
+    Timer { id: openRoomSoon; interval: 50; property int tries: 0
+            onTriggered: { var r = pg.sys.botsOpenRoom; if (!r) return;
+                           if (!pg.team.item) { if (++tries < 40) restart(); else { tries = 0; pg.sys.botsOpenRoom = ""; } return; }
+                           tries = 0; pg.sys.botsOpenRoom = ""; pg.team.item.open(r); } }
     Connections { target: pg.sys; function onBotsStepped(d) { if (pg.sub === "view") pg.view.cycle(d); } }
     // talk mode: dictation on the stage (no box there) opens the bot's chat with the text in it, not sent
     Connections {
@@ -74,7 +81,11 @@ FocusScope {
     readonly property Item awayItem: away === "chat" ? chat.item : team.item
     readonly property Item dstOrb: awayItem && awayItem.hero ? awayItem.hero : null
     property bool flying: false
+    // bumped at takeoff so the hero re-measures both ends before its first frame (mapToItem isn't
+    // reactive: the first flight drew one frame at the rect taken before the page was laid out)
+    property int flightRev: 0
     function takeoff() {
+        flightRev++;
         var src = view.stageOrb;
         hero.jump();                                   // the bot being opened, before its first frame
         hero.adoptFrame(src.frameSnapshot());
@@ -90,6 +101,11 @@ FocusScope {
         }
     }
     onPChanged: if (flying && Math.abs(fly.to - p) < 0.002 && Math.abs(fly.velocity) < 0.05) land()
+    // a flight that never settles (the page reloaded or changed mid-air) must not leave the orb hanging
+    Timer { interval: 1500; running: pg.flying; onTriggered: pg.land() }
+    // back on the stage: the kept teams page returns to its list (a room left open would linger)
+    onSubChanged: if (sub === "view") teamReset.restart()
+    Timer { id: teamReset; interval: 700; onTriggered: if (pg.sub === "view" && pg.team.item) pg.team.item.roomId = "" }
     function rectOf(it) { return it ? it.mapToItem(pg, 0, 0, it.width, it.height) : Qt.rect(0, 0, 0, 0); }
 
     BotsView {
@@ -118,8 +134,10 @@ FocusScope {
     }
     Loader {
         id: team
-        active: pg.ready && (pg.sub === "team" || (pg.away === "team" && pg.p > 0.001))
-        visible: active
+        // built once the tab is ready and kept (hidden): the first trip to the teams no longer stalls
+        // while the list and its orbs are made, so the stage orb takes off on time like every later trip
+        active: pg.ready
+        visible: pg.sub === "team" || (pg.away === "team" && pg.p > 0.001)
         opacity: pg.away === "team" ? pg.fadeIn : 0
         transform: Translate { y: 14 * (1 - pg.fadeIn) }
         width: pg.width
@@ -131,8 +149,8 @@ FocusScope {
     BotOrb {
         id: hero
         readonly property var b: pg.link.bot(pg.link.current)
-        readonly property rect ra: { pg.p; return pg.rectOf(view.stageOrb); }
-        readonly property rect rb: { pg.p; if (pg.dstOrb) return pg.rectOf(pg.dstOrb);
+        readonly property rect ra: { pg.p; pg.flightRev; pg.width; pg.height; return pg.rectOf(view.stageOrb); }
+        readonly property rect rb: { pg.p; pg.flightRev; pg.width; pg.height; if (pg.dstOrb) return pg.rectOf(pg.dstOrb);
                                     var s = team.item ? team.item.heroSpot : Qt.point(0, 15);
                                     return Qt.rect(team.x + s.x, team.y + s.y, 20, 20); }
         readonly property real k: pg.p

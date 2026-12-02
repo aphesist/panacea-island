@@ -83,6 +83,53 @@ Settings → Motion → *Activity glow*.
 
 <img src="docs/img/glow.gif" width="680" alt="The collapsed island with a thin glow running along its edge">
 
+### Notch or Dynamic island
+
+Settings → Island → *Style*. **Notch** (the default) is Panacea's island: glued to the top edge,
+flared into it. **Dynamic island** floats below the edge as a pure black pill, rounded in every
+state, with no outline or shadow. Its options:
+
+- *Gap from the top*: steps of 5 px, which land on whole device pixels at scale 1.6. Default 10.
+- *Pill height*: default 40.
+- *Corner radius when open*: default 32.
+- *Dynamic island motion* (on by default): a little overshoot, the pill stretching sideways
+  before it drops, content blurring and scaling in.
+- *Split left and right*: see below.
+
+*Windows leave room* (both styles) keeps windows below the collapsed island. In the floating style
+that means the gap plus the pill. Turn it off and windows run to the top edge, under the island.
+A strip from the screen edge down to the floating pill hovers and clicks like the pill, so throwing
+the pointer at the top still opens it.
+
+**Split.** Live activities belong to one side of the screen. Media, mpv, a recording and a Discord
+call sit on the left (you); bots sit on the right (the agents). With *Side of an activity: Its
+window* (the default), an activity whose app has a window on this screen's desktop follows that
+window's side instead. When both sides have one, the island divides like a cell: a waist pinches
+in the middle, the halves stretch apart and let go. When the island opens, or one side goes quiet,
+the halves merge back. Several activities on one side take turns in that half, with dots to say
+how many. Clicking a half opens its page. Floating style only: the notch stays one piece.
+
+### Keep focus: the island as an overlay
+
+Home → Quick actions → **Keep focus**. The island stops taking the keyboard, so using it never
+pulls focus from the app you're in: the caret keeps blinking in the app's text box while you
+click around the island, and the open island becomes an overlay. Only the island takes the
+pointer; the app around it still scrolls and clicks. Clicking outside no longer closes it, so
+the top-right row gets a close button.
+
+To type into the island, **hold Left Ctrl** and type: the keys go to the island and the app gets
+none of them, not even Ctrl shortcuts. Let go and you're typing in the app again. **Double-tap
+Ctrl** to latch (type without holding); Esc, Enter or another tap ends it. A small tag under the
+island says when keys are going to it. Accents, dead keys and Shift work with your layout. The
+island's own Ctrl shortcuts become **Ctrl+Alt+key**. **Ctrl+Esc** closes the island. The key is a
+choice in Settings → Island: Left Ctrl, Right Ctrl, Caps Lock or Menu.
+
+How: `hypr/custom/island-type.lua` uses Hyprland's Lua key event and an `island` submap that
+swallows keys only while you hold the key. `keyrelay/` is a small Qt module (KeyRelay) that types
+them into the island as real key presses. `keyrelay/focus-test.html` is a test page showing
+whether a browser window still has focus and what keys it gets. If anything sticks:
+Super+Shift+Esc.
+
 ### Task manager
 
 <img src="docs/img/tasks.gif" width="820" alt="The task manager: the process tree with app icons, the Performance tab with CPU chart and thread bars, the Services list">

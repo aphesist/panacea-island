@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v74"
+VERSION = "v85"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -1757,6 +1757,7 @@ SHELL += [
      "        && !toastActive && !osdActive && !btToastActive && !wifiToastActive && !acToastActive\n"
      "        && !recPickActive && !voxActive && !fileOverIsland\n"
      "    property string botsOpenChat: \"\"     // BotsPage opens this bot's chat when it loads\n"
+     "    property string botsOpenRoom: \"\"     // BotsPage opens this room (BotTeam) when it loads: a ping card\n"
      "    property bool botsChatOpen: false     // a bot's or a room's chat is on screen: dictation goes into it\n"
      "    property string botsDraft: \"\"        // talk mode on the stage: the dictated text, waiting in the bot's chat box\n"
      "    signal botsStepped(int d)\n"
@@ -1765,6 +1766,8 @@ SHELL += [
      "        botsOpenChat = chat ? id : \"\";\n"
      "        if (page !== \"bots\" || !expanded) togglePage(\"bots\");\n"
      "    }\n"
+     "    function botsOpenRoomNow(id) { botsOpenRoom = id; if (page !== \"bots\" || !expanded) togglePage(\"bots\"); else botsRoomAsked(id); }\n"
+     "    signal botsRoomAsked(string id)\n"
      "    function openSettingsPage(id) {\n"
      "        settingsTab = ({ bots: " + str(_settings_index("bots")) + " })[id] || 0;\n"
      "        if (page !== \"settings\" || !expanded) togglePage(\"settings\");\n"
@@ -1846,6 +1849,435 @@ SHELL += [
 ]
 
 
+# ---- Floating island (v80): Settings > Island > Style: Notch | Dynamic island. The default stays
+# "notch" (nothing changes until it's switched). Floating: the island hangs `floatGap` below the edge
+# (multiples of 5: whole device pixels at scale 1.6), every corner min(h/2, floatRadius), no flares,
+# no outline or shadow (pure black, by choice), its own pill height (floatH, 40). Windows keep their
+# 10 px below it: the exclusive zone is pillH + 5 + the gap (this also fixes the base non-notch mode,
+# which reserved 43 px however far the island dropped); "Windows leave room" off (pillOverlay) lets
+# them run under it. A reach strip from the edge down to the pill hovers and clicks like the pill.
+# Dynamic island motion (floatMotion): bounce >= 0.24, the height trails the width (x1.15), a slight
+# squash from the width spring's velocity, content blurs and scales in.
+# Split (floatSplit): live activities (mpv, MPRIS media, recording, Discord call, bots) belong to the
+# left or right half of the screen: by where their window sits on this screen's desktop (floatSides
+# "window", from the same hyprctl clients poll as Zen-only mode), else a fixed home (media, mpv,
+# recording, call: left - you; bots: right - the agents). With both sides busy the island divides like
+# a cell (IslandHalf.qml in each half: islandTwin is born inside the pill's right end, a waist
+# (islandNeck) pinches, the halves stretch apart and let go); several activities in one half take turns.
+SHELL += [
+    ("            property bool   wsCorner: false     " + TAG + ": workspace dots in the screen's top-left corner\n",
+     "            property bool   wsCorner: false     " + TAG + ": workspace dots in the screen's top-left corner\n"
+     "            property string islandStyle: \"notch\"   " + TAG + ": notch | floating (Dynamic island)\n"
+     "            property int    floatGap: 10\n"
+     "            property int    floatH: 40\n"
+     "            property int    floatRadius: 32\n"
+     "            property bool   floatMotion: true\n"
+     "            property bool   floatSplit: true\n"
+     "            property string floatSides: \"window\"   // window | fixed\n"),
+    ("        islandGap: 12, islandRadius: 0,\n",
+     "        islandGap: 12, islandRadius: 0,\n"
+     "        islandStyle: \"notch\", floatGap: 10, floatH: 40, floatRadius: 32, floatMotion: true, floatSplit: true, floatSides: \"window\",   " + TAG + "\n"),
+    ("    readonly property int pillH: cfg.pillH      // высота свёрнутой пилюли\n",
+     "    readonly property int pillH: floating ? cfg.floatH : cfg.pillH   " + TAG + ": the floating pill has its own height\n"
+     "    // " + TAG + ": the island's style (Settings > Island > Style)\n"
+     "    readonly property bool floating: cfg.islandStyle === \"floating\"\n"
+     "    readonly property bool notchOn: cfg.notchMode && !floating\n"
+     "    readonly property bool floatFx: floating && cfg.floatMotion && !noMotion\n"
+     "    readonly property real islBounce: floatFx ? Math.max(animBounce, 0.24) : animBounce\n"
+     "    // the split: which half of the screen each live activity belongs to\n"
+     "    property var winSide: ({})     // window class / initialClass (lowercase) and \"pid:<n>\" -> left | right, this screen's desktop\n"
+     "    readonly property var splitActs: {\n"
+     "        var a = [];\n"
+     "        if (mpvPid > 0) a.push({ kind: \"mpv\", key: \"pid:\" + mpvPid, home: \"left\" });\n"
+     "        else if (mediaActive && player && player.isPlaying)\n"
+     "            a.push({ kind: \"media\", key: String(player.desktopEntry || player.identity || \"\").toLowerCase(), home: \"left\" });\n"
+     "        if (recActive) a.push({ kind: \"rec\", key: \"\", home: \"left\" });\n"
+     "        if (cfg.discordEnabled && discordVoice.inCall) a.push({ kind: \"voice\", key: \"vesktop\", home: \"left\" });\n"
+     "        if (cfg.botsEnabled && cfg.botsPill !== \"off\" && botsLink.up && (cfg.botsPill === \"needs\" ? botsLink.anyNeeds : botsLink.anyBusy))\n"
+     "            a.push({ kind: \"bots\", key: \"boopis\", home: \"right\" });\n"
+     "        return a;\n"
+     "    }\n"
+     "    function splitSideOf(x) { return (cfg.floatSides !== \"fixed\" && x.key && winSide[x.key]) ? winSide[x.key] : x.home; }\n"
+     "    readonly property var splitLeft: splitActs.filter(function (x) { return root.splitSideOf(x) === \"left\"; })\n"
+     "    readonly property var splitRight: splitActs.filter(function (x) { return root.splitSideOf(x) === \"right\"; })\n"
+     "    readonly property bool splitOn: floating && cfg.floatSplit && !pillSide && splitLeft.length > 0 && splitRight.length > 0\n"
+     "        && !expanded && !settingsMode && !pillHidden && !wallsOpen && !zenBarShown && !botsCardOpen\n"
+     "        && !toastActive && !osdActive && !btToastActive && !wifiToastActive && !acToastActive\n"
+     "        && !recPickActive && !voxActive && !fileOverIsland && !pillDragging\n"
+     "    property real twinTargetW: 160\n"),
+    ("    readonly property int cornerR: cfg.notchMode ? cfg.notchFlare : 0\n",
+     "    // " + TAG + ": the flares belong to the notch; they melt away when the island floats\n"
+     "    property real cornerRv: notchOn ? cfg.notchFlare : 0\n"
+     "    Behavior on cornerRv { NumberAnimation { duration: root.animMs; easing.type: Easing.InOutCubic } }\n"
+     "    readonly property int cornerR: Math.round(cornerRv)\n"),
+    ("        readonly property real freeGap: root.cfg.notchMode ? 0 : root.cfg.islandGap\n",
+     "        readonly property real freeGap: root.floating ? root.cfg.floatGap : root.cfg.notchMode ? 0 : root.cfg.islandGap   " + TAG + "\n"),
+    ("        readonly property real edgeR: (root.settingsMode || !root.cfg.notchMode)\n",
+     "        readonly property real floatR: Math.min(targetHH / 2, root.cfg.floatRadius > 0 ? root.cfg.floatRadius : 32)   " + TAG + ": floating: every corner, capped by the height\n"
+     "        readonly property real edgeR: root.floating ? floatR : (root.settingsMode || !root.cfg.notchMode)\n"),
+    ("        readonly property real freeR: (root.settingsMode || (root.expanded && !root.cfg.pillKeepVisible))\n",
+     "        readonly property real freeR: root.floating ? floatR : (root.settingsMode || (root.expanded && !root.cfg.pillKeepVisible))\n"),
+    ("                   ? 0 : pillH + gap\n",
+     "                   ? 0 : pillH + gap + capsule.freeGap   " + TAG + ": below a floating island too\n"),
+    ("PkMorph { id: morphH; to: capsule.targetHH; ms: root.animMs;",
+     "PkMorph { id: morphH; to: capsule.targetHH; ms: root.floatFx ? Math.round(root.animMs * 1.15) : root.animMs;"),
+    ("bounce: root.animBounce; still: root.noMotion }", "bounce: root.islBounce; still: root.noMotion }", "all"),
+    ("        width: morphW.value   " + TAG + ": morphing (PkMorph)\n",
+     "        width: morphW.value + 4 * squash   " + TAG + ": morphing (PkMorph); squash: Dynamic island motion\n"
+     "        readonly property real squash: root.floatFx ? Math.min(1, Math.abs(morphW.velocity) / 2600) : 0\n"),
+    ("        height: morphH.value   " + TAG + "\n",
+     "        height: morphH.value - 3 * squash   " + TAG + "\n"),
+    ("        anchors.verticalCenter:   root.pillSide ? parent.verticalCenter : undefined\n\n        // у кромки",
+     "        anchors.verticalCenter:   root.pillSide ? parent.verticalCenter : undefined\n"
+     "        anchors.horizontalCenterOffset: root.pillSide ? 0 : splitShift.value   " + TAG + ": the split re-centres the pair\n\n        // у кромки"),
+    ("                : root.botsPillShown ? capsule.evenUp(botsIslandItem.implicitWidth)   " + TAG + ": bots\n",
+     "                : root.splitOn ? capsule.evenUp(leftHalf.implicitWidth)   " + TAG + ": the split's left half\n"
+     "                : root.botsPillShown ? capsule.evenUp(botsIslandItem.implicitWidth)   " + TAG + ": bots\n"),
+    ("? toastCapsule.implicitHeight + 24 : root.botsPillShown ? botsIslandItem.implicitHeight",
+     "? toastCapsule.implicitHeight + 24 : root.splitOn ? leftHalf.implicitHeight : root.botsPillShown ? botsIslandItem.implicitHeight"),
+    ("        attached: root.pillAtTop && !root.pillSide && root.cornersOn && !root.settingsMode\n",
+     "        attached: root.pillAtTop && !root.pillSide && root.cornersOn && !root.settingsMode && root.notchOn   " + TAG + "\n"),
+    ("    implicitHeight: root.pillH\n    color: \"transparent\"\n    exclusionMode: ExclusionMode.Ignore\n",
+     "    implicitHeight: root.pillH + 2 * (root.floating ? capsule.freeGap : 0)   " + TAG + ": level with a floating pill too\n"
+     "    color: \"transparent\"\n    exclusionMode: ExclusionMode.Ignore\n"),
+    # hover: the reach strip and the right half count as the island; a split doesn't open on hover
+    ("                if (!capsuleHover.hovered || root.launcherOpen",
+     "                if (!(capsuleHover.hovered || reachHover.hovered) || root.splitOn || root.launcherOpen"),
+    ("                if (capsuleHover.hovered || hoverPadHover.hovered\n",
+     "                if (capsuleHover.hovered || reachHover.hovered || twinHover.hovered || hoverPadHover.hovered\n"),
+    # input: the strip and the right half are part of the island's region
+    ("            item: hoverPad.active ? hoverPad : null\n            intersection: Intersection.Combine\n        }\n",
+     "            item: hoverPad.active ? hoverPad : null\n            intersection: Intersection.Combine\n        }\n"
+     "        Region { item: reachStrip.active ? reachStrip : null; intersection: Intersection.Combine }   " + TAG + "\n"
+     "        Region { item: islandTwin.visible ? islandTwin : null; intersection: Intersection.Combine }\n"),
+    # which side each window is on (this screen's desktop), from the Zen-only poll
+    ("        root.mpvPid = mpid;\n",
+     "        root.mpvPid = mpid;\n"
+     "        // " + TAG + ": the floating island's split: the side of the screen each window sits on (the\n"
+     "        // most recently focused window of a class wins)\n"
+     "        var sides = {};\n"
+     "        if (mon && mon.activeWorkspace) {\n"
+     "            var mid = mon.x + mon.width / (mon.scale || 1) / 2;\n"
+     "            var onWs = cl.filter(function (c) { return c.mapped && !c.hidden && c.at && c.size && c.workspace\n"
+     "                                                       && c.monitor === mon.id && c.workspace.id === mon.activeWorkspace.id; });\n"
+     "            onWs.sort(function (a, b) { return (b.focusHistoryID || 0) - (a.focusHistoryID || 0); });\n"
+     "            onWs.forEach(function (c) {\n"
+     "                var sd = c.at[0] + c.size[0] / 2 < mid ? \"left\" : \"right\";\n"
+     "                sides[String(c[\"class\"] || \"\").toLowerCase()] = sd;\n"
+     "                sides[String(c.initialClass || \"\").toLowerCase()] = sd;\n"
+     "                sides[\"pid:\" + c.pid] = sd;\n"
+     "            });\n"
+     "        }\n"
+     "        if (JSON.stringify(sides) !== JSON.stringify(root.winSide)) root.winSide = sides;\n"),
+    # Dynamic island motion: the collapsed views and the open page blur and scale in
+    ("            id: nothingCapsule\n",
+     "            id: nothingCapsule\n" + "".join(
+     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
+                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
+                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - nothingCapsule.opacity }"))),
+    ("            id: mpvBarItem\n",
+     "            id: mpvBarItem\n" + "".join(
+     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
+                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
+                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - mpvBarItem.opacity }"))),
+    ("            id: botsIslandItem\n",
+     "            id: botsIslandItem\n" + "".join(
+     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
+                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
+                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - botsIslandItem.opacity }"))),
+    ("            id: zenBarItem\n",
+     "            id: zenBarItem\n" + "".join(
+     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
+                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
+                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - zenBarItem.opacity }"))),
+    ("            readonly property real room: parent ? Math.pow(Math.max(0, Math.min(1, (parent.width - width - 4) / 24)), 2) : 0\n",
+     "            readonly property real room: parent ? Math.pow(Math.max(0, Math.min(1, root.floatFx ? (parent.width - width + 156) / 160   " + TAG + ": floating: the page grows in with the shape\n"
+     "                                                                         : (parent.width - width - 4) / 24)), 2) : 0\n"),
+    ("                NumberAnimation { duration: root.expanded ? root.animFast : 90; easing.type: Easing.OutCubic }\n",
+     "                NumberAnimation { duration: root.expanded ? root.animFast : root.floatFx ? 220 : 90; easing.type: root.floatFx && !root.expanded ? Easing.InOutCubic : Easing.OutCubic }   " + TAG + "\n"),
+    ("            id: contentLoader\n",
+     "            id: contentLoader\n" + "".join(
+     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.92 + 0.08 * opacity : 1   " + TAG + ": Dynamic island motion",
+                                       "transformOrigin: Item.Top",
+                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
+                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - contentLoader.opacity }"))),
+    # the split's right half, the waist between the halves, the reach strip; then the capsule
+    ("    Rectangle {\n        id: capsule\n",
+     "    // " + TAG + ": the floating island's split (mitosis). The capsule is the left half; islandTwin,\n"
+     "    // budding from its right end cap, is the right half. islandNeck is the waist while they're close:\n"
+     "    // drawn under both (same black), from the centre of one end cap to the other, its middle\n"
+     "    // pinching from full height to nothing as the gap opens (merging runs it backwards).\n"
+     "    Shape {\n"
+     "        id: islandNeck\n"
+     "        readonly property real h: Math.min(capsule.height, islandTwin.height)\n"
+     "        readonly property real p: Math.max(0, Math.min(1, (twinGap.value + h) / (h + 6)))   // 0 one piece .. 1 apart\n"
+     "        visible: islandTwin.visible && p > 0 && p < 1\n"
+     "        preferredRendererType: Shape.CurveRenderer\n"
+     "        readonly property real x0: capsule.x + capsule.width - h / 2 + root.dragDX\n"
+     "        readonly property real x1: islandTwin.x + h / 2 + root.dragDX\n"
+     "        readonly property real xm: (x0 + x1) / 2\n"
+     "        readonly property real cy: capsule.y + root.dragDY + h / 2\n"
+     "        readonly property real ea: h / 2 * (1 - Math.pow(p, 3))      // where it meets the end caps\n"
+     "        readonly property real wh: h / 2 * Math.pow(1 - p, 1.6)       // the waist\n"
+     "        ShapePath {\n"
+     "            fillColor: root.colBg; strokeColor: \"transparent\"\n"
+     "            startX: islandNeck.x0; startY: islandNeck.cy - islandNeck.ea\n"
+     "            PathCubic { x: islandNeck.xm; y: islandNeck.cy - islandNeck.wh\n"
+     "                        control1X: (islandNeck.x0 + islandNeck.xm) / 2; control1Y: islandNeck.cy - islandNeck.ea\n"
+     "                        control2X: (islandNeck.x0 + islandNeck.xm) / 2; control2Y: islandNeck.cy - islandNeck.wh }\n"
+     "            PathCubic { x: islandNeck.x1; y: islandNeck.cy - islandNeck.ea\n"
+     "                        control1X: (islandNeck.xm + islandNeck.x1) / 2; control1Y: islandNeck.cy - islandNeck.wh\n"
+     "                        control2X: (islandNeck.xm + islandNeck.x1) / 2; control2Y: islandNeck.cy - islandNeck.ea }\n"
+     "            PathLine { x: islandNeck.x1; y: islandNeck.cy + islandNeck.ea }\n"
+     "            PathCubic { x: islandNeck.xm; y: islandNeck.cy + islandNeck.wh\n"
+     "                        control1X: (islandNeck.xm + islandNeck.x1) / 2; control1Y: islandNeck.cy + islandNeck.ea\n"
+     "                        control2X: (islandNeck.xm + islandNeck.x1) / 2; control2Y: islandNeck.cy + islandNeck.wh }\n"
+     "            PathCubic { x: islandNeck.x0; y: islandNeck.cy + islandNeck.ea\n"
+     "                        control1X: (islandNeck.x0 + islandNeck.xm) / 2; control1Y: islandNeck.cy + islandNeck.wh\n"
+     "                        control2X: (islandNeck.x0 + islandNeck.xm) / 2; control2Y: islandNeck.cy + islandNeck.ea }\n"
+     "        }\n"
+     "    }\n"
+     "    Item {\n"
+     "        id: islandTwin\n"
+     "        Binding { target: root; property: \"twinTargetW\"; when: root.splitOn; restoreMode: Binding.RestoreNone\n"
+     "                  value: capsule.evenUp(Math.max(root.pillH * 2, rightHalf.implicitWidth)) }\n"
+     "        PkMorph { id: twinMorphW; to: root.splitOn ? root.twinTargetW : root.pillH; ms: root.animMs; bounce: root.islBounce; still: root.noMotion }\n"
+     "        // it buds: a circle exactly over the pill's right end cap (gap -h, width h) grows to its width\n"
+     "        // while the gap opens to 8, so the whole move is the pinch, the waist, the stretch, the let-go\n"
+     "        PkMorph { id: twinGap; to: root.splitOn ? 8 : -root.pillH; ms: Math.round(root.animMs * 1.3); bounce: root.islBounce; still: root.noMotion }\n"
+     "        PkMorph { id: splitShift; to: root.splitOn ? -(root.twinTargetW + 8) / 2 : 0; ms: root.animMs; bounce: root.islBounce; still: root.noMotion }\n"
+     "        x: capsule.x + capsule.width + twinGap.value\n"
+     "        y: root.pillAtBottom ? capsule.y + capsule.height - height : capsule.y\n"
+     "        width: twinMorphW.value\n"
+     "        height: root.pillH\n"
+     "        visible: root.floating && !root.pillSide && capsule.visible && (root.splitOn || twinGap.value > 0.5 - root.pillH)\n"
+     "        transform: Translate { x: root.dragDX; y: root.dragDY }\n"
+     "        Rectangle { anchors.fill: parent; radius: height / 2; color: root.colBg }\n"
+     "        HoverHandler { id: twinHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }\n"
+     "        IslandHalf {\n"
+     "            id: rightHalf\n"
+     "            sys: root\n"
+     "            acts: root.floating && root.cfg.floatSplit ? root.splitRight : []\n"
+     "            live: root.splitOn || islandTwin.visible\n"
+     "            width: parent.width; height: parent.height\n"
+     "            clip: true\n"
+     "            opacity: Math.max(0, Math.min(1, twinGap.value / 8))\n"
+     "        }\n"
+     "    }\n"
+     "    // " + TAG + ": floating: the strip from the screen edge down to the pill hovers and clicks like the\n"
+     "    // pill (the notch reaches the edge; this keeps \"throw the pointer at the top\" working)\n"
+     "    Item {\n"
+     "        id: reachStrip\n"
+     "        readonly property bool active: root.floating && !root.pillSide && !root.settingsMode && !root.pillHidden\n"
+     "                                       && capsule.visible && capsule.freeGap > 0\n"
+     "        visible: active\n"
+     "        x: capsule.x + root.dragDX\n"
+     "        width: islandTwin.visible ? islandTwin.x + islandTwin.width - capsule.x : capsule.width\n"
+     "        y: root.pillAtTop ? 0 : capsule.y + capsule.height + root.dragDY\n"
+     "        height: root.pillAtTop ? Math.max(0, capsule.y + root.dragDY) : Math.max(0, parent.height - y)\n"
+     "        HoverHandler {\n"
+     "            id: reachHover\n"
+     "            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad\n"
+     "            onHoveredChanged: {\n"
+     "                if (hovered) { collapseTimer.stop(); rearmTimer.stop(); if (root.hoverExpandArmed) expandTimer.restart(); }\n"
+     "                else if (!capsuleHover.hovered) { expandTimer.stop(); collapseTimer.restart(); rearmTimer.restart(); }\n"
+     "            }\n"
+     "        }\n"
+     "        MouseArea {\n"
+     "            anchors.fill: parent\n"
+     "            cursorShape: Qt.PointingHandCursor\n"
+     "            onClicked: if (!root.expanded && !root.splitOn && !root.mpvShown && !root.zenBarShown && !root.botsPillShown) capsule.openPanel()\n"
+     "        }\n"
+     "    }\n\n"
+     "    Rectangle {\n        id: capsule\n"),
+]
+# the left half: over the capsule's own content while split (the capsule is that half's shape)
+SHELL += [
+    ("        // --- курсор отслеживаем поверх всего содержимого\n",
+     "        // " + TAG + ": the split's left half, over the island's own content while it's divided\n"
+     "        Rectangle {\n"
+     "            id: leftCover\n"
+     "            anchors.fill: parent\n"
+     "            z: 700\n"
+     "            color: root.colBg\n"
+     "            // its own corners: the capsule clips to a rectangle, so a square cover would square the pill\n"
+     "            topLeftRadius: capsule.topLeftRadius; topRightRadius: capsule.topRightRadius\n"
+     "            bottomLeftRadius: capsule.bottomLeftRadius; bottomRightRadius: capsule.bottomRightRadius\n"
+     "            // comes once the island is nearly pill-sized, so a closing page fades out on its own first\n"
+     "            opacity: root.splitOn && capsule.height < root.pillH + 12 ? 1 : 0\n"
+     "            visible: opacity > 0.01\n"
+     "            Behavior on opacity { NumberAnimation { duration: root.animFast; easing.type: Easing.OutCubic } }\n"
+     "            MouseArea { anchors.fill: parent; onClicked: {} }   // the island's own click stays underneath\n"
+     "            IslandHalf { id: leftHalf; sys: root; acts: root.floating && root.cfg.floatSplit ? root.splitLeft : []; live: root.splitOn || leftCover.visible; width: parent.width; height: parent.height }\n"
+     "        }\n\n"
+     "        // --- курсор отслеживаем поверх всего содержимого\n"),
+]
+ISLAND_SETTINGS += [
+    ("    readonly property bool notch: page.sys.cfg.notchMode\n",
+     "    readonly property bool floating: page.sys.cfg.islandStyle === \"floating\"   " + TAG + "\n"
+     "    readonly property bool notch: page.sys.cfg.notchMode && !floating\n"),
+    ("""        SetToggle {
+            sys: page.sys
+            label: page.sys.tr("Режим выреза")
+            sub: page.sys.tr("Остров прилегает к кромке экрана и растекается по ней вогнутыми уголками. Выключить — станет отдельной капсулой с отступом от кромки.")
+            on: page.notch
+            onToggled: value => { page.sys.cfg.notchMode = value; page.sys.saveCfg(); }
+        }
+""", """        // """ + TAG + """: the island's style
+        SetSelect {
+            sys: page.sys
+            label: "Style"
+            options: [{ id: "notch", text: "Notch" }, { id: "floating", text: "Dynamic island" }]
+            value: page.floating ? "floating" : "notch"
+            onPicked: id => { page.sys.cfg.islandStyle = id; if (id === "notch") page.sys.cfg.notchMode = true; page.sys.saveCfg(); }
+        }
+        SetSlider {
+            sys: page.sys
+            visible: page.floating
+            label: "Gap from the top"
+            from: 0; to: 30; step: 5
+            value: page.sys.cfg.floatGap
+            suffix: "px"
+            onMoved: v => { page.sys.cfg.floatGap = Math.round(v / 5) * 5; page.sys.saveCfg(); }
+        }
+        SetSlider {
+            sys: page.sys
+            visible: page.floating
+            label: "Pill height"
+            from: 30; to: 60; step: 5
+            value: page.sys.cfg.floatH
+            suffix: "px"
+            onMoved: v => { page.sys.cfg.floatH = Math.round(v / 5) * 5; page.sys.saveCfg(); }
+        }
+        SetSlider {
+            sys: page.sys
+            visible: page.floating
+            label: "Corner radius when open"
+            from: 16; to: 48; step: 1
+            value: page.sys.cfg.floatRadius
+            suffix: "px"
+            onMoved: v => { page.sys.cfg.floatRadius = v; page.sys.saveCfg(); }
+        }
+""" + _toggle("Dynamic island motion", "A little overshoot, the pill stretching sideways before it drops, content blurring and scaling in.", "floatMotion").replace("        SetToggle {\n", "        SetToggle {\n            visible: page.floating\n", 1) + """
+""" + _toggle("Split left and right", "With live activities on both sides of the screen (media, a call or recording on one side, bots on the other) the island divides into two pills.", "floatSplit").replace("        SetToggle {\n", "        SetToggle {\n            visible: page.floating\n", 1) + """
+        SetSelect {
+            sys: page.sys
+            visible: page.floating && page.sys.cfg.floatSplit
+            label: "Side of an activity"
+            options: [{ id: "window", text: "Its window" }, { id: "fixed", text: "Fixed" }]
+            value: page.sys.cfg.floatSides === "fixed" ? "fixed" : "window"
+            onPicked: id => { page.sys.cfg.floatSides = id; page.sys.saveCfg(); }
+        }
+"""),
+    ("""            label: page.sys.tr("Режим оверлея (Floating)")
+            sub: page.sys.tr("Остров парит поверх окон без резервирования верхней строки: окна приложений не сжимаются и не прыгают при открытии или скрытии.")
+            on: page.sys.cfg.pillOverlay
+            onToggled: value => { page.sys.cfg.pillOverlay = value; page.sys.saveCfg(); }
+""", """            label: "Windows leave room"   // """ + TAG + """
+            sub: "Windows start below the collapsed island. Off: they run to the top edge and the island sits over them."
+            on: !page.sys.cfg.pillOverlay
+            onToggled: value => { page.sys.cfg.pillOverlay = !value; page.sys.saveCfg(); }
+"""),
+    ("            enabled: !page.notch\n", "            enabled: !page.notch && !page.floating\n", "all"),
+]
+
+# "Keep focus" (a tile in Home's quick actions): the island never takes the keyboard, so
+# clicking it leaves the window below focused. Typing into the island comes in a later step
+# (a Hyprland submap forwarding keys); until then, with this on, the island is mouse-only.
+SHELL += [
+    ('            property string discordTab: "call"         // call | open | off\n',
+     '            property string discordTab: "call"         // call | open | off\n'
+     '            property bool   islandKeepFocus: false     ' + TAG + ': the island never takes the keyboard\n'),
+    ("    property bool keepAwake: false\n",
+     "    property bool keepAwake: false\n"
+     "    readonly property bool keepFocus: cfg.islandKeepFocus === true   " + TAG + "\n"
+     "    function toggleKeepFocus() { cfg.islandKeepFocus = !cfg.islandKeepFocus; saveCfg(); }\n"),
+    ("    WlrLayershell.keyboardFocus: root.holdOpen && !root.chatFilePickerOpen ? WlrKeyboardFocus.Exclusive\n",
+     "    WlrLayershell.keyboardFocus: root.holdOpen && !root.chatFilePickerOpen && !root.keepFocus ? WlrKeyboardFocus.Exclusive\n"),
+]
+
+# typing into the island with Keep focus on: hold the route key (Left Ctrl by default) and
+# type, double-tap it to latch. ~/.config/hypr/custom/island-type.lua forwards the keys;
+# ~/.local/lib/panacea-keys/IslandKeys.qml (KeyRelay, keyrelay/ in the repo) types them in.
+# Loaded by a Loader from its own folder: if the native module can't load, only this is off.
+SHELL += [
+    ('            property bool   islandKeepFocus: false     ' + TAG + ': the island never takes the keyboard\n',
+     '            property bool   islandKeepFocus: false     ' + TAG + ': the island never takes the keyboard\n'
+     '            property string islandTypeKey: "Control_L" ' + TAG + ': hold to type into the island (Keep focus on)\n'),
+    ("    WlrLayershell.keyboardFocus: root.holdOpen && !root.chatFilePickerOpen && !root.keepFocus ? WlrKeyboardFocus.Exclusive\n"
+     "                                              : WlrKeyboardFocus.None\n",
+     "    WlrLayershell.keyboardFocus: root.holdOpen && !root.chatFilePickerOpen && !root.keepFocus ? WlrKeyboardFocus.Exclusive\n"
+     "                                              : WlrKeyboardFocus.None\n"
+     "    // " + TAG + ": typing into the island while Keep focus is on (IslandKeys.qml)\n"
+     "    Loader {\n"
+     "        id: islandKeys\n"
+     "        active: root.keepFocus\n"
+     "        source: \"file://\" + Quickshell.env(\"HOME\") + \"/.local/lib/panacea-keys/IslandKeys.qml\"\n"
+     "        onLoaded: { item.sys = root; item.target = capsule; }\n"
+     "    }\n"
+     "    // while it routes: a small tag hanging under the island (it never covers the chat box)\n"
+     "    Rectangle {\n"
+     "        id: typeTag\n"
+     "        parent: (root.cfg.pillKeepVisible && root.expanded && !root.settingsMode) ? detachedPanel : capsule\n"
+     "        readonly property bool on: !!islandKeys.item && islandKeys.item.routing\n"
+     "        readonly property bool latched: !!islandKeys.item && islandKeys.item.latched\n"
+     "        anchors.horizontalCenter: parent.horizontalCenter\n"
+     "        y: parent.height + 8\n"
+     "        z: 90; height: 24; radius: 12; width: typeRow.implicitWidth + 20\n"
+     "        color: \"#000000\"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)\n"
+     "        opacity: on ? 1 : 0; visible: opacity > 0.01\n"
+     "        Behavior on opacity { NumberAnimation { duration: root.noMotion ? 0 : 140 } }\n"
+     "        Row {\n"
+     "            id: typeRow; anchors.centerIn: parent; spacing: 6\n"
+     "            PkIcon { sys: root; anchors.verticalCenter: parent.verticalCenter; name: typeTag.latched ? \"lock-simple\" : \"keyboard\"; size: 13; color: root.colFg }\n"
+     "            Text { anchors.verticalCenter: parent.verticalCenter; color: root.colFg\n"
+     "                   text: typeTag.latched ? \"Typing in the island · Esc to stop\" : \"Typing in the island\"\n"
+     "                   font { family: root.fontBody; pixelSize: 11 } }\n"
+     "        }\n"
+     "    }\n"),
+]
+ISLAND_SETTINGS += [
+    ("            onToggled: value => { page.sys.cfg.kbOnIsland = value; page.sys.saveCfg(); }\n"
+     "        }\n",
+     "            onToggled: value => { page.sys.cfg.kbOnIsland = value; page.sys.saveCfg(); }\n"
+     "        }\n\n"
+     "        // " + TAG + ": with Keep focus on (Home > Quick actions), the key you hold to type into the island\n"
+     "        SetPick {\n"
+     "            sys: page.sys\n"
+     "            label: \"Type into the island (Keep focus on)\"\n"
+     "            visibleRows: 4\n"
+     "            value: page.sys.cfg.islandTypeKey || \"Control_L\"\n"
+     "            options: [\n"
+     "                { id: \"Control_L\", text: \"Hold Left Ctrl\" },\n"
+     "                { id: \"Control_R\", text: \"Hold Right Ctrl\" },\n"
+     "                { id: \"Caps_Lock\", text: \"Hold Caps Lock\" },\n"
+     "                { id: \"Menu\",      text: \"Hold the Menu key\" }\n"
+     "            ]\n"
+     "            onPicked: id => { page.sys.cfg.islandTypeKey = id; page.sys.saveCfg(); }\n"
+     "        }\n"),
+]
+
+# Keep focus makes the open island an overlay: only the island itself takes the pointer, so
+# the app below still scrolls and clicks around it (clicking outside no longer closes it)
+SHELL += [
+    ("    mask: root.holdOpen && !root.chatFilePickerOpen ? null : capsuleRegion\n",
+     "    mask: root.holdOpen && !root.chatFilePickerOpen && !root.keepFocus ? null : capsuleRegion   " + TAG + "\n"),
+]
+
+# with Keep focus on, clicking outside no longer closes the island (it's an overlay), so the
+# top-right row gets a close button (Ctrl+Esc, the route key plus Esc, closes it too)
+SHELL += [
+    ('                            onClicked: root.togglePage("notif") } }\n',
+     '                            onClicked: root.togglePage("notif") } }\n'
+     '            // ' + TAG + ': close, while Keep focus is on\n'
+     '            Rectangle { visible: root.cfg.pkHome && root.keepFocus; x: root.cfg.featNotifications ? -120 : -80; width: parent.width; height: parent.height; radius: width / 2; z: 2\n'
+     '                color: keepCloseMa.containsMouse ? root.pk.hover : "transparent"\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "x"; size: root.pk.iMd; color: keepCloseMa.containsMouse ? root.pk.fg : root.pk.soft }\n'
+     '                MouseArea { id: keepCloseMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor\n'
+     '                            onClicked: root.collapse() } }\n'),
+]
+
+
 def plan(path, repl):
     """-> (new text, pristine text to save or None), or None if an anchor is missing."""
     cur = open(path, encoding="utf-8").read()
@@ -1891,7 +2323,7 @@ def main():
     changed = False
     here = os.path.dirname(os.path.abspath(__file__))
     kit = sorted(n for n in os.listdir(os.path.join(here, "..", "ui")) if n.startswith("Pk") and n.endswith((".qml", ".js"))) if os.path.isdir(os.path.join(here, "..", "ui")) else []
-    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
+    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
         src = os.path.join(here, name)
         if not os.path.exists(src):
             src = os.path.join(here, "..", "ui", name)   # the design kit (PkMorph)

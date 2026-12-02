@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Test</title>
+<style>
+  :root {
+    --bg: #000; --fg: #fff; --muted: #8a8a8a; --line: rgba(255,255,255,.14);
+    --card: #0d0d0d; --on: #fff; --off: #d71921; --warn: #f5a623;
+    --mono: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--mono); }
+  body { padding: 16px; display: grid; gap: 14px; grid-template-columns: 1fr; max-width: 1400px; margin: 0 auto; }
+
+  #banner {
+    border-radius: 28px; padding: 22px 28px; display: flex; flex-direction: column; gap: 6px;
+    background: var(--on); color: #000; transition: background .12s, color .12s;
+  }
+  #banner.off { background: var(--off); color: #fff; }
+  #big { font-size: clamp(56px, 13vw, 200px); font-weight: 800; line-height: .95; letter-spacing: -.03em; }
+  #sub { font-size: clamp(14px, 1.8vw, 22px); opacity: .8; }
+  #since { font-size: 14px; opacity: .65; }
+
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; min-width: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+
+  .rows { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 14px; }
+  .rows .k { color: var(--muted); white-space: nowrap; }
+  .rows .v { text-align: right; overflow-wrap: anywhere; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  .yes { background: #fff; color: #000; }
+  .no  { background: var(--off); color: #fff; }
+  .meh { background: rgba(255,255,255,.12); color: var(--fg); }
+
+  #lastkey { font-size: 34px; font-weight: 800; margin: 2px 0 8px; min-height: 42px; overflow-wrap: anywhere; }
+  .mods { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .mod { padding: 3px 10px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .mod.on { background: #fff; color: #000; border-color: #fff; }
+
+  #chat { display: flex; flex-direction: column; gap: 10px; }
+  #msgs { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow: auto; min-height: 60px; }
+  .msg { align-self: flex-end; max-width: 85%; background: rgba(255,255,255,.1); border-radius: 16px 16px 6px 16px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; text-align: right; }
+  .empty { color: var(--muted); font-size: 13px; }
+  #box { display: flex; gap: 8px; align-items: flex-end; }
+  #input {
+    flex: 1; min-height: 52px; max-height: 160px; resize: vertical; border-radius: 16px; padding: 14px 16px;
+    background: #000; color: var(--fg); border: 2px solid var(--line); font: 15px var(--mono); outline: none;
+  }
+  #input:focus { border-color: #fff; }
+  button {
+    font: 600 14px var(--mono); border-radius: 14px; border: 0; padding: 0 18px; height: 52px; cursor: pointer;
+    background: #fff; color: #000;
+  }
+  button.ghost { background: rgba(255,255,255,.1); color: var(--fg); height: 34px; padding: 0 14px; font-size: 12px; }
+  #livetext { font-size: 13px; color: var(--muted); }
+
+  #log { font-size: 12.5px; line-height: 1.55; max-height: 340px; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #log .focus { color: #fff; font-weight: 700; }
+  #log .blur  { color: var(--off); font-weight: 700; }
+  #log .key   { color: #cfcfcf; }
+  #log .input { color: #9fd3a8; }
+  #log .comp  { color: var(--warn); }
+  #log .ptr   { color: var(--muted); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .head h2 { margin: 0; }
+
+  ol { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.6; color: #d8d8d8; }
+  ol b { color: #fff; }
+  @media (max-width: 520px) { body { padding: 16px; } #banner { border-radius: 20px; padding: 18px; } }
+</style>
+</head>
+<body>
+
+<section id="banner">
+  <div id="big">FOCUSED</div>
+  <div id="sub">—</div>
+  <div id="since">—</div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>Focus</h2>
+    <div class="rows">
+      <span class="k">document.hasFocus()</span><span class="v" id="s-has"></span>
+      <span class="k">window focus/blur</span><span class="v" id="s-win"></span>
+      <span class="k">visibility</span><span class="v" id="s-vis"></span>
+      <span class="k">chat box focused</span><span class="v" id="s-box"></span>
+      <span class="k">active element</span><span class="v" id="s-act"></span>
+      <span class="k">focus changes</span><span class="v" id="s-changes">0</span>
+      <span class="k">lost focus (blurs)</span><span class="v" id="s-blurs">0</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Keys this page received</h2>
+    <div id="lastkey">—</div>
+    <div class="mods">
+      <span class="mod" id="m-ctrl">Ctrl</span><span class="mod" id="m-shift">Shift</span>
+      <span class="mod" id="m-alt">Alt</span><span class="mod" id="m-meta">Super</span>
+      <span class="mod" id="m-altgr">AltGr</span><span class="mod" id="m-caps">Caps</span>
+    </div>
+    <div class="rows">
+      <span class="k">keydowns</span><span class="v" id="s-kd">0</span>
+      <span class="k">keydowns while Ctrl held</span><span class="v" id="s-kctrl">0</span>
+      <span class="k">text inserted (input events)</span><span class="v" id="s-in">0</span>
+      <span class="k">dead-key compositions</span><span class="v" id="s-comp">0</span>
+      <span class="k">last key code</span><span class="v" id="s-code">—</span>
+      <span class="k">since last key</span><span class="v" id="s-klast">—</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Pointer</h2>
+    <div class="rows">
+      <span class="k">pointer over page</span><span class="v" id="s-ptr"></span>
+      <span class="k">clicks on page</span><span class="v" id="s-clicks">0</span>
+      <span class="k">last pointer event</span><span class="v" id="s-plast">—</span>
+    </div>
+    <h2 style="margin-top:16px">What to check</h2>
+    <ol>
+      <li>Click the chat box, then open the island (Keep focus on): the banner must <b>stay white</b>.</li>
+      <li>Click around inside the island: still <b>white</b>, "lost focus" stays the same.</li>
+      <li>Type normally: letters land here.</li>
+      <li>Hold <b>Left Ctrl</b> and type: nothing lands here (keydowns stay put) and the island gets it.</li>
+      <li>Double-tap Ctrl, type, then Esc: same, then back here.</li>
+    </ol>
+  </section>
+</div>
+
+<section class="card" id="chat">
+  <div class="head"><h2>Chat box</h2><span id="livetext"></span></div>
+  <div id="msgs"><span class="empty">Nothing sent yet. Enter sends, Shift+Enter adds a line.</span></div>
+  <div id="box">
+    <textarea id="input" placeholder="Type here…" autofocus></textarea>
+    <button id="send">Send</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="head"><h2>Event log (newest first)</h2><button class="ghost" id="clear">Clear</button></div>
+  <pre id="log"></pre>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const ua = navigator.userAgent;
+const browser = /Firefox\//.test(ua) ? (/Zen/i.test(ua) ? "Zen" : "Firefox") : /Chrome\//.test(ua) ? "Chromium" : "Browser";
+document.title = "Focus Test · " + browser;
+
+const st = { win: document.hasFocus(), changes: 0, blurs: 0, kd: 0, kctrl: 0, inp: 0, comp: 0,
+             clicks: 0, ptr: false, lastKeyT: 0, lastChangeT: performance.now(), lastHas: document.hasFocus() };
+const t0 = performance.now();
+const stamp = () => { const d = new Date(); return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0"); };
+const pill = (on, yes = "yes", no = "no") => `<span class="pill ${on ? "yes" : "no"}">${on ? yes : no}</span>`;
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const ago = t => { if (!t) return "—"; const s = (performance.now() - t) / 1000; return s < 60 ? s.toFixed(1) + " s ago" : Math.floor(s / 60) + " min ago"; };
+
+const logEl = $("log"), lines = [];
+function log(cls, text) {
+  lines.unshift(`<span class="${cls}">${stamp()}  ${esc(text)}</span>`);
+  if (lines.length > 200) lines.length = 200;
+  logEl.innerHTML = lines.join("\n");
+}
+
+function activeName() {
+  const a = document.activeElement;
+  if (!a || a === document.body) return "body (nothing)";
+  return a.id ? `${a.tagName.toLowerCase()}#${a.id}` : a.tagName.toLowerCase();
+}
+
+function render() {
+  const has = document.hasFocus();
+  if (has !== st.lastHas) { st.lastHas = has; st.lastChangeT = performance.now(); }
+  const banner = $("banner");
+  banner.classList.toggle("off", !has);
+  $("big").textContent = has ? "FOCUSED" : "NOT FOCUSED";
+  $("sub").textContent = `${browser} · ${has ? "this window has the keyboard" : "another window or surface has the keyboard"}`;
+  $("since").textContent = `${has ? "focused" : "unfocused"} for ${((performance.now() - st.lastChangeT) / 1000).toFixed(1)} s`;
+  $("s-has").innerHTML = pill(has);
+  $("s-win").innerHTML = pill(st.win, "focused", "blurred");
+  $("s-vis").innerHTML = `<span class="pill ${document.visibilityState === "visible" ? "yes" : "meh"}">${document.visibilityState}</span>`;
+  $("s-box").innerHTML = pill(document.activeElement === $("input") && has, "yes", document.activeElement === $("input") ? "selected, no keyboard" : "no");
+  $("s-act").textContent = activeName();
+  $("s-changes").textContent = st.changes;
+  $("s-blurs").textContent = st.blurs;
+  $("s-kd").textContent = st.kd; $("s-kctrl").textContent = st.kctrl;
+  $("s-in").textContent = st.inp; $("s-comp").textContent = st.comp;
+  $("s-klast").textContent = ago(st.lastKeyT);
+  $("s-ptr").innerHTML = pill(st.ptr, "inside", "outside");
+  $("s-clicks").textContent = st.clicks;
+  requestAnimationFrame(render);
+}
+
+function setMods(e) {
+  const g = k => e.getModifierState ? e.getModifierState(k) : false;
+  $("m-ctrl").classList.toggle("on", e.ctrlKey); $("m-shift").classList.toggle("on", e.shiftKey);
+  $("m-alt").classList.toggle("on", e.altKey); $("m-meta").classList.toggle("on", e.metaKey);
+  $("m-altgr").classList.toggle("on", g("AltGraph")); $("m-caps").classList.toggle("on", g("CapsLock"));
+}
+function modStr(e) { return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean).join("+"); }
+
+window.addEventListener("focus", () => { st.win = true; st.changes++; log("focus", "window FOCUS (got the keyboard)"); });
+window.addEventListener("blur", () => { st.win = false; st.changes++; st.blurs++; log("blur", "window BLUR (lost the keyboard)"); });
+document.addEventListener("visibilitychange", () => log("ptr", "visibility: " + document.visibilityState));
+document.addEventListener("focusin", e => log("ptr", "focusin → " + activeName()));
+document.addEventListener("focusout", e => log("ptr", "focusout ← " + (e.target.id || e.target.tagName.toLowerCase())));
+
+document.addEventListener("keydown", e => {
+  st.kd++; if (e.ctrlKey) st.kctrl++; st.lastKeyT = performance.now(); setMods(e);
+  const m = modStr(e), label = e.key === " " ? "Space" : e.key;
+  $("lastkey").textContent = (m && !["Control", "Shift", "Alt", "Meta"].includes(e.key) ? m + "+" : "") + label;
+  $("s-code").textContent = e.code + (e.repeat ? " (repeat)" : "");
+  log("key", `keydown  ${label.padEnd(10)} ${e.code}${m ? "  [" + m + "]" : ""}${e.repeat ? "  repeat" : ""}${e.isComposing ? "  composing" : ""}`);
+}, true);
+document.addEventListener("keyup", e => { setMods(e); log("key", `keyup    ${e.key === " " ? "Space" : e.key}`); }, true);
+document.addEventListener("compositionstart", () => log("comp", "composition start (dead key)"));
+document.addEventListener("compositionend", e => { st.comp++; log("comp", "composition end → " + JSON.stringify(e.data)); });
+
+const input = $("input");
+input.addEventListener("input", e => { st.inp++; log("input", `input    ${e.inputType}${e.data ? " " + JSON.stringify(e.data) : ""}`); $("livetext").textContent = input.value.length + " chars"; });
+
+document.addEventListener("pointerenter", () => { st.ptr = true; }, true);
+document.documentElement.addEventListener("pointerleave", () => { st.ptr = false; log("ptr", "pointer left the page"); });
+document.documentElement.addEventListener("pointerenter", () => { st.ptr = true; log("ptr", "pointer entered the page"); });
+document.addEventListener("pointermove", () => { st.ptr = true; });
+document.addEventListener("pointerdown", e => { st.clicks++; $("s-plast").textContent = "click on " + (e.target.id || e.target.tagName.toLowerCase()); log("ptr", "click on " + (e.target.id || e.target.tagName.toLowerCase())); });
+
+const msgs = $("msgs");
+function send() {
+  const text = input.value.trim(); if (!text) return;
+  const empty = msgs.querySelector(".empty"); if (empty) empty.remove();
+  const el = document.createElement("div"); el.className = "msg";
+  el.innerHTML = esc(text) + `<time>${stamp()} · ${document.hasFocus() ? "sent while focused" : "sent while NOT focused"}</time>`;
+  msgs.appendChild(el); msgs.scrollTop = msgs.scrollHeight;
+  log("input", "sent: " + JSON.stringify(text));
+  input.value = ""; $("livetext").textContent = "";
+}
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$("send").addEventListener("click", () => { send(); input.focus(); });
+$("clear").addEventListener("click", () => { lines.length = 0; logEl.innerHTML = ""; });
+
+log(st.win ? "focus" : "blur", `page loaded in ${browser}, ${st.win ? "focused" : "not focused"}`);
+input.focus();
+render();
+</script>
+</body>
+</html>

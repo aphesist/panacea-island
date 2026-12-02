@@ -23,7 +23,12 @@ Item {
     property var rooms: []
     property string lastError: ""
     property var room: null                  // the open room: {id, name, members, working, log}
-    signal card(string kind, var data)       // "reply" | "approval": the island shows a BotCard / BotApproval
+    property var pings: ({})                 // room id -> {unseen, last, seen}: room messages that @mention you
+    readonly property int pingCount: { var n = 0; for (var k in pings) n += pings[k].unseen || 0; return n; }
+    property string roomOnScreen: ""         // BotRoom sets it: that room's pings count as read
+    function pingOf(id) { return pings[id] || null; }
+    function seen(id) { if (id) _send({ cmd: "seen", room: id }); }
+    signal card(string kind, var data)       // "reply" (ping: true for an @mention of you, room set) | "approval": the island shows a BotCard / BotApproval
 
     readonly property string script: Quickshell.env("HOME") + "/.config/panacea/scripts/custom/boopis-bridge.mjs"
     function _send(o) { if (bridge.running) bridge.write(JSON.stringify(o) + "\n"); }
@@ -110,7 +115,15 @@ Item {
                     break;
                 }
                 case "settled": bl.approvals = bl.approvals.filter(function (a) { return a.id !== m.id; }); break;
-                case "notify": if (bl.sys.cfg.botsCards && !(bl.sys.expanded && bl.sys.page === "bots")) bl.card("reply", m); break;
+                case "notify":
+                    if (m.kind === "mention") { if (!(bl.roomOnScreen === m.room && bl.sys.expanded && bl.sys.page === "bots")) bl.card("reply", Object.assign({ ping: true }, m)); }
+                    else if (bl.sys.cfg.botsCards && !(bl.sys.expanded && bl.sys.page === "bots")) bl.card("reply", m);
+                    break;
+                case "roomping": {
+                    var pp = Object.assign({}, bl.pings); pp[m.room] = { unseen: m.unseen || 0, last: m.last || null, seen: m.seen || 0 }; bl.pings = pp;
+                    if (m.unseen && bl.roomOnScreen === m.room && bl.sys.expanded && bl.sys.page === "bots") bl.seen(m.room);
+                    break;
+                }
                 case "error": console.warn("bots:", m.cmd, m.detail); bl.lastError = (m.cmd || "") + ": " + (m.detail || ""); break;
                 case "rooms": bl.rooms = m.rooms; break;
                 case "roomlog": if (bl.room && bl.room.id === m.room) bl.room = Object.assign({}, bl.room, { log: m.events }); break;

@@ -26,12 +26,13 @@
 //   {"t":"settled","bot","id","by"}
 //   {"t":"rooms","rooms":[{id,name,members}]}  {"t":"roomlog","room","events":[{who,text,seq}]}
 //   {"t":"roomstate","room","working":[ids],"round","waiting"}
+//   {"t":"roomping","room","unseen":N,"last":{seq,who,text,at}|null,"seen":seq}   room messages that @mention you, not yet seen
 //   {"t":"notify","bot","kind","title","body","at","room"}      a reply / cron run / error to show
 //   {"t":"error","cmd","code","detail"}                        a refused call, in boopis's own words
 // stdin, one JSON object per line:
 //   {"cmd":"send","bot","text"}  {"cmd":"approve","bot","id","choice":"once|deny"}
 //   {"cmd":"interrupt","bot"}    {"cmd":"thread","bot"}  {"cmd":"room","room"}
-//   {"cmd":"roomSend","room","text"}  {"cmd":"refresh"}
+//   {"cmd":"roomSend","room","text"}  {"cmd":"refresh"}  {"cmd":"seen","room"}   (the room is on screen: its pings are read)
 import { request } from "node:http";
 import { createConnection } from "node:net";
 import { createInterface } from "node:readline";
@@ -194,6 +195,30 @@ function botLink(id) {
 const bots = new Map();          // id -> the bot row BotsLink.qml reads
 const pending = new Map();       // approval id -> state
 let roomNames = {}, openRoom = "";
+// @mentions of you in a room ("@user", "@you", "@owner"): the island marks the room and highlights the message.
+// The newest seq you've seen per room is kept across restarts; at first, what came before your own last message.
+const MENTION = /(^|[^\w@])@(user|you|owner|human)\b/i;
+const SEEN = join(STATE, "..", "boopis-seen.json");
+let seenOf = {};
+try { seenOf = JSON.parse(readFileSync(SEEN, "utf8")) || {}; } catch {}
+function saveSeen() { try { mkdirSync(join(SEEN, ".."), { recursive: true }); writeFileSync(SEEN + ".tmp", JSON.stringify(seenOf)); renameSync(SEEN + ".tmp", SEEN); } catch {} }
+const lastSeq = {}, pingNotified = {};
+function roomPings(room, events) {
+  if (events.length) lastSeq[room] = events[events.length - 1].seq;
+  if (!(room in seenOf)) {              // first time: everything up to your own last message counts as seen
+    const mine = events.filter(e => e.who === "you");
+    seenOf[room] = mine.length ? mine[mine.length - 1].seq : 0; saveSeen();
+  }
+  const unseen = events.filter(e => e.who !== "you" && e.seq > seenOf[room] && MENTION.test(e.text || ""));
+  const last = unseen.length ? unseen[unseen.length - 1] : null;
+  out({ t: "roomping", room, unseen: unseen.length, last, seen: seenOf[room] || 0 });
+  if (last && last.seq > (pingNotified[room] || seenOf[room])) {
+    pingNotified[room] = last.seq;
+    const b = bots.get(last.who);
+    out({ t: "notify", bot: last.who, kind: "mention", title: (b ? b.name : last.who) + " in " + (roomNames[room] || room),
+          body: (String(last.text || "").split("\n").map(x => x.trim()).find(x => MENTION.test(x)) || firstLine(last.text)).slice(0, 240), at: last.at || Date.now(), room });
+  }
+}
 
 function setBot(id, patch) {
   const b = bots.get(id); if (!b) return;
@@ -371,6 +396,7 @@ function roomSoon(room) {           // groups.changed comes in bursts: read the 
 async function roomLog(room, emit = room === openRoom) {
   const { events, driver: d } = await roomTail(room);
   lastFromRoom(room, events);
+  roomPings(room, events);
   if (!emit) return;
   out({ t: "roomlog", room, events });
   const act = (d?.member_activity || []).filter(a => a.status === "running");
@@ -475,6 +501,10 @@ createInterface({ input: process.stdin }).on("line", async line => {
     else if (c.cmd === "room") { openRoom = c.room; await roomLog(c.room); }
     else if (c.cmd === "roomSend") await post("/v1/rooms/" + enc(c.room) + "/say", { text: String(c.text || "") });
     else if (c.cmd === "refresh") await snapshot();
+    else if (c.cmd === "seen") {
+      if (lastSeq[c.room] && lastSeq[c.room] > (seenOf[c.room] || 0)) { seenOf[c.room] = lastSeq[c.room]; saveSeen(); }
+      out({ t: "roomping", room: c.room, unseen: 0, last: null, seen: seenOf[c.room] || 0 });
+    }
   } catch (e) {
     out({ t: "error", cmd: c.cmd, bot: c.bot || "", code: e.code || "", detail: ERRWORDS[e.code] || String(e.message || e) });
   }

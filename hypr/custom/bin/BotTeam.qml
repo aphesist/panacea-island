@@ -70,7 +70,7 @@ Item {
                     Repeater { model: row.members.slice(0, 5)
                         Item { required property var modelData; readonly property var b: tm.link.bot(modelData); width: 30; height: 30
                             Rectangle { anchors.fill: parent; radius: 15; color: tm.t.surface }
-                            BotOrb { instantBot: true; id: mo; anchors.centerIn: parent; size: 26; store: tm.sys.orbs; clock: tm.sys.clock
+                            BotOrb { instantBot: true; id: mo; anchors.centerIn: parent; size: 26; store: tm.sys.orbs; clock: tm.visible ? tm.sys.clock : null
                                      readonly property bool isHero: tm.hero === mo
                                      opacity: isHero && tm.heroHidden ? 0 : 1
                                      Component.onCompleted: if (!tm.hero && parent.modelData === tm.link.current && row.index === tm.firstRoomOf) tm.hero = mo
@@ -84,11 +84,22 @@ Item {
                     Text { width: parent.width; elide: Text.ElideRight; text: row.modelData.name
                            color: tm.sys.colFg; font { family: tm.sys.fontBody; pixelSize: 13; bold: true } }
                     Text { width: parent.width; elide: Text.ElideRight
-                           text: row.working.length ? row.working.map(function (i) { var b = tm.link.bot(i); return b ? b.name : i; }).join(", ") + " working"
+                           text: row.unseen > 0 ? "@you · " + (row.ping.last ? ((tm.link.bot(row.ping.last.who) || {}).name || row.ping.last.who) + ": " + String(row.ping.last.text || "").split("\n")[0] : "")
+                                : row.working.length ? row.working.map(function (i) { var b = tm.link.bot(i); return b ? b.name : i; }).join(", ") + " working"
                                                     : row.modelData.last ? row.modelData.last
                                                     : row.members.map(function (i) { var b = tm.link.bot(i); return b ? b.name : i; }).join(", ")
-                           color: tm.sys.colMuted; font { family: tm.sys.fontBody; pixelSize: 11 } }
+                           color: row.unseen > 0 ? "#ff4d55" : tm.sys.colMuted; font { family: tm.sys.fontBody; pixelSize: 11 } }
                 }
+                // pings for you in this room: a red dot on the group's orbs, a red count by the arrow
+                readonly property var ping: tm.link.pingOf(modelData.id)
+                readonly property int unseen: ping ? ping.unseen : 0
+                Rectangle { visible: row.unseen > 0; width: 10; height: 10; radius: 5; color: "#d71921"
+                            border.width: 2; border.color: tm.t.surface
+                            x: orbs.x + 22; y: orbs.y - 2; z: 5
+                            SequentialAnimation on scale { running: row.unseen > 0; loops: Animation.Infinite
+                                NumberAnimation { to: 1.25; duration: 700; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } } }
+                border.width: row.unseen > 0 ? 1 : 0; border.color: Qt.rgba(0.843, 0.098, 0.129, 0.5)
                 PkIcon { id: chev; sys: tm.sys; name: "caret-right"; size: 14; color: tm.t.muted
                          anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter }
             }

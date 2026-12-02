@@ -116,8 +116,11 @@ Item {
         // team · position dots · settings
         Item {
             width: parent.width; height: 30
-            PkIconButton { sys: v.sys; icon: "users-three"; size: v.t.iSm; anchors.verticalCenter: parent.verticalCenter
+            PkIconButton { id: teamBtn; sys: v.sys; icon: "users-three"; size: v.t.iSm; anchors.verticalCenter: parent.verticalCenter
                            opacity: 1 - v.ap; visible: opacity > 0.01; onClicked: v.openTeam() }
+            Rectangle { visible: teamBtn.visible && v.sys.bots && v.sys.bots.pingCount > 0   // a room @mentions you
+                        width: 8; height: 8; radius: 4; color: "#d71921"; opacity: teamBtn.opacity
+                        x: teamBtn.x + teamBtn.width - 7; y: teamBtn.y + 1 }
             PkIconButton { sys: v.sys; icon: "caret-left"; size: v.t.iSm; anchors.verticalCenter: parent.verticalCenter
                            opacity: v.ap; visible: opacity > 0.01; onClicked: v.actions = false }
             Text { anchors.centerIn: parent; opacity: v.ap; visible: opacity > 0.01

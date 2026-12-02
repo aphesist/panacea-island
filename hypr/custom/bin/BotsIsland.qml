@@ -70,9 +70,10 @@ Item {
             bot: isl.link.bot(d.bot)
             title: d.title || ""
             body: d.body || ""
-            onOpened: { var id = d.bot; isl.next(); isl.sys.botsOpen(id, true); }
+            ping: !!d.ping
+            onOpened: { var id = d.bot, rid = d.room; isl.next(); if (d.ping && rid) isl.sys.botsOpenRoomNow(rid); else isl.sys.botsOpen(id, true); }
             onClosed: isl.next()
-            onReplied: text => { isl.link.send(d.bot, text); isl.next(); }
+            onReplied: text => { if (d.ping && d.room) isl.link.roomSend(d.room, text); else isl.link.send(d.bot, text); isl.next(); }
         }
     }
     Component {

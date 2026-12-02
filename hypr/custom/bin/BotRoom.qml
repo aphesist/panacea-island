@@ -24,8 +24,16 @@ Item {
 
     width: 400
     implicitHeight: 520
-    Component.onCompleted: { sys.botsChatOpen = true; box.input.forceActiveFocus(); }
-    Component.onDestruction: sys.botsChatOpen = false
+    // pings: messages that @mention you get a red tint and edge; the ones you hadn't seen glow a few times
+    readonly property var pingRe: /(^|[^\w@])@(user|you|owner|human)\b/i
+    property int seenBefore: -1
+    function forYou(m) { return !!m && m.who !== "you" && pingRe.test(String(m.text || "")); }
+    Component.onCompleted: {
+        sys.botsChatOpen = true; sys.holdOpen = true; box.input.forceActiveFocus();
+        if (room) { var p = link.pingOf(room.id); seenBefore = p ? p.seen : -1; link.roomOnScreen = room.id; link.seen(room.id); }
+    }
+    Component.onDestruction: { sys.botsChatOpen = false; if (link.roomOnScreen === (room ? room.id : "")) link.roomOnScreen = ""; if (sys.page === "bots") sys.holdOpen = false; }
+    onVisibleChanged: if (visible) { sys.holdOpen = true; box.input.forceActiveFocus(); if (room) { link.roomOnScreen = room.id; link.seen(room.id); } }
 
     function nameOf(id) { var b = link.bot(id); return b ? b.name : id; }
     function nameList(ids) {
@@ -41,7 +49,8 @@ Item {
         }
         return out;
     }
-    function marked(text) { return text.replace(/(^|[^\w`*])@([\w-]+)/g, function (all, pre, n) { return members.indexOf(n.toLowerCase()) >= 0 ? pre + "**@" + n + "**" : all; }); }
+    function marked(text) { text = text.replace(/(^|[^\w@`])@(user|you|owner|human)\b/gi, function (all, pre) { return pre + "`@you`"; });
+                            return text.replace(/(^|[^\w`*])@([\w-]+)/g, function (all, pre, n) { return members.indexOf(n.toLowerCase()) >= 0 ? pre + "**@" + n + "**" : all; }); }
 
     // ---- the @name picker
     property int pickIndex: 0
@@ -156,10 +165,31 @@ Item {
                                        textFormat: Text.PlainText; lineHeight: 1.15; font { family: rm.sys.fontBody; pixelSize: 13 } }
                             }
                         }
+                        readonly property bool ping: rm.forYou(modelData)
+                        readonly property bool fresh: ping && rm.seenBefore >= 0 && (modelData.seq || 0) > rm.seenBefore
                         // a bot's: its orb, name (→ who it talks to), the formatted text
                         Item {
                             visible: !msg.mine
                             width: parent.width; height: visible ? Math.max(22, botCol.height) : 0
+                            // a ping for you: red tint, red edge, and a glow while it's new
+                            Rectangle {
+                                visible: msg.ping
+                                x: -10; y: -8; width: parent.width + 20; height: parent.height + 16
+                                radius: rm.rInner + 4
+                                color: Qt.rgba(0.843, 0.098, 0.129, 0.09)
+                                border.width: 1; border.color: Qt.rgba(0.843, 0.098, 0.129, 0.55)
+                                Rectangle { x: 0; y: 8; width: 3; height: parent.height - 16; radius: 1.5; color: "#d71921" }
+                                Rectangle {
+                                    id: glow
+                                    anchors.fill: parent; anchors.margins: -3; radius: parent.radius + 3
+                                    color: "transparent"; border.width: 3; border.color: "#d71921"; opacity: 0
+                                    SequentialAnimation on opacity {
+                                        running: msg.fresh; loops: 4
+                                        NumberAnimation { to: 0.7; duration: 520; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 0; duration: 720; easing.type: Easing.InOutSine }
+                                    }
+                                }
+                            }
                             BotOrb { instantBot: true; y: 0; size: 20; store: rm.sys.orbs; clock: rm.sys.clock
                                      botId: msg.modelData.who; shape: msg.b ? msg.b.shape : "circle"; color: msg.b ? msg.b.color : "#a6a6ab"; reaction: "idle" }
                             Column {
@@ -171,6 +201,8 @@ Item {
                                            font { family: rm.sys.fontBody; pixelSize: 12; bold: true } }
                                     Text { visible: msg.to.length > 0; text: "→ " + rm.nameList(msg.to); color: rm.sys.colMuted
                                            font { family: rm.sys.fontBody; pixelSize: 12 } }
+                                    Text { visible: msg.ping; text: "to you"; color: "#ff4d55"
+                                           font { family: rm.sys.fontBody; pixelSize: 12; bold: true } }
                                 }
                                 PanaceaClaudeText { width: parent.width; sys: rm.sys; r: rm.rInner
                                                     text: msg.mine ? "" : rm.marked(String(msg.modelData.text || "")) }
