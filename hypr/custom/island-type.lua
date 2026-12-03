@@ -80,14 +80,22 @@ local sub = hl.on("input.keyboard.key", function(code, time, state)
     if not M.armed then return end
     local down = state == 1
     if code == M.code then
+        -- latched, the route key is a real Ctrl for the island (Ctrl+V, Ctrl+A...); a lone tap
+        -- still ends the latch. Only a Ctrl route key: Caps Lock would toggle caps in there.
+        local isCtrl = M.code == 37 or M.code == 105
         if down then
-            if M.latched then M.endTap, M.other = true, false; return end   -- a tap ends the latch
+            if M.latched then
+                M.endTap, M.other = true, false
+                if isCtrl then out("k " .. code .. " 1") end
+                return
+            end
             local double = M.lastTapClean and (time - M.lastTapUp) < DOUBLE
             M.pressT = time
             enter(double)
             if double then M.lastTapClean = false end
         else
             if M.latched then
+                if isCtrl then out("k " .. code .. " 0") end
                 if M.endTap and not M.other then leave() end
                 M.endTap = false
                 return
