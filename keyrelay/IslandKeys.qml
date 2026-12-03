@@ -45,9 +45,20 @@ Item {
         }
     }
 
+    // a tab opened by its shortcut (Super+H/C/Z) latches typing to the island right away
     function send() {
         var code = relay.keycodeFor(keys.routeKey) || 37;
-        Quickshell.execDetached(["hyprctl", "eval", keys.armed ? "panaceaIsland.arm(true, " + code + ")" : "panaceaIsland.arm(false)"]);
+        var latch = keys.armed && keys.sys.islandLatchNext;
+        if (latch) keys.sys.islandLatchNext = false;
+        Quickshell.execDetached(["hyprctl", "eval", keys.armed ? "panaceaIsland.arm(true, " + code + ", " + latch + ")" : "panaceaIsland.arm(false)"]);
+    }
+    Connections {
+        target: keys.sys
+        function onIslandLatchNextChanged() {
+            if (!keys.sys.islandLatchNext || !keys.armed || kbd.running) return;   // opening: send() does it
+            keys.sys.islandLatchNext = false;
+            Quickshell.execDetached(["hyprctl", "eval", "panaceaIsland.latch()"]);
+        }
     }
     onArmedChanged: if (armed) kbd.running = true; else send()
     onRouteKeyChanged: if (armed) send()

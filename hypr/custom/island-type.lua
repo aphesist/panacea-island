@@ -28,6 +28,8 @@ local M = {
     file = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/panacea-island-keys",
 }
 local ESC, RET, KPENTER = 9, 36, 104
+local SUPER_L, SUPER_R = 133, 134
+local QS = "qs -c " .. os.getenv("HOME") .. "/.config/panacea ipc call pill "
 local TAP, DOUBLE = 250, 320            -- ms: a tap is shorter than TAP; two within DOUBLE latch
 
 local function out(line)
@@ -43,19 +45,27 @@ end
 
 local function leave()
     if not M.routing then return end
-    M.routing, M.latched, M.endTap = false, false, false
+    M.routing, M.latched, M.endTap, M.super = false, false, false, false
     hl.dispatch(hl.dsp.submap("reset"))
     out("r 0 0")
 end
 
-function M.arm(on, code)
+-- latch: the island was opened by its shortcut (Super+H/C/Z), so typing goes to it right away
+function M.arm(on, code, latch)
     if code and code > 0 then M.code = code end
     if on and not M.armed then
         local f = io.open(M.file, "w"); if f then f:close() end   -- a fresh file each time
     end
     M.armed = on and true or false
     if not M.armed then leave() end
+    if M.armed and latch then M.latch() end
     return M.armed
+end
+function M.latch()
+    if not M.armed then return false end
+    if not M.routing then enter(true)
+    elseif not M.latched then M.latched = true; out("r 1 1") end
+    return true
 end
 
 local binds = {}
@@ -89,6 +99,14 @@ local sub = hl.on("input.keyboard.key", function(code, time, state)
         return
     end
     if not M.routing then return end
+    -- Super while routing: step out of the submap for as long as it's held, so every Super
+    -- shortcut (Super+H/C/Z to switch tabs, Super+Up/Down...) still works; then back in
+    if code == SUPER_L or code == SUPER_R then
+        if down and not M.super then M.super = true; hl.dispatch(hl.dsp.submap("reset"))
+        elseif not down and M.super then M.super = false; if M.routing then hl.dispatch(hl.dsp.submap("island")) end end
+        return
+    end
+    if M.super then return end            -- a Super shortcut, not typing
     if down then M.other = true end
     if M.latched and code == ESC then
         if not down then leave() end      -- Esc ends the latch (and isn't typed)
@@ -97,6 +115,23 @@ local sub = hl.on("input.keyboard.key", function(code, time, state)
     out("k " .. code .. " " .. state)
     if M.latched and not down and (code == RET or code == KPENTER) then leave() end   -- sent: done
 end)
+
+-- Super+Up/Down: with the island open and Keep focus on (armed), they scroll the island;
+-- otherwise they move focus as before. Same combos as Panacea's focusUp/focusDown.
+local okB, bindsData = pcall(require, "lua.binds_data")
+if not okB or type(bindsData) ~= "table" then bindsData = {} end
+local function scrollBind(id, default, dir)
+    local combo = bindsData[id]
+    if combo == nil then combo = default end
+    if combo == "" then return end
+    hl.unbind(combo)
+    binds[#binds + 1] = hl.bind(combo, function()
+        if M.armed then hl.dispatch(hl.dsp.exec_cmd(QS .. "islandScroll " .. dir))
+        else hl.dispatch(hl.dsp.focus({ direction = dir })) end
+    end, { repeating = true })
+end
+scrollBind("focusUp", "SUPER + up", "up")
+scrollBind("focusDown", "SUPER + down", "down")
 
 function M.cleanup()
     if M.routing then hl.dispatch(hl.dsp.submap("reset")) end

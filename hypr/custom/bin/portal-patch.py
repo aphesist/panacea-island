@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v85"
+VERSION = "v90"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -1551,9 +1551,10 @@ ISLAND_SETTINGS += [
 ]
 
 
-# ---- Battery charge limit (v63): Settings > System > Battery. The Samsung firmware keeps the limit
-# itself (samsung-galaxybook: BAT1/charge_control_end_threshold); system/udev/90-panacea-charge-limit.rules
-# makes it writable for wheel, so no password; without the rule pkexec asks.
+# ---- Battery charge limit (v63, v86): Settings > System > Battery. samsung-galaxybook exposes
+# BAT1/charge_control_end_threshold, but the firmware resets it to 100 on reboot, so bin/charge-limit
+# saves the choice and re-applies it (Hyprland start + hypridle after_sleep_cmd).
+# system/udev/90-panacea-charge-limit.rules makes it writable for wheel, so no password.
 SYSTEM += [
     ("    // ------------------------------------------------------------- машина\n"
      "    SetCard {\n",
@@ -1583,14 +1584,14 @@ SYSTEM += [
      "            value: page.chargeLimit\n"
      "            onPicked: id => {\n"
      "                page.chargeLimit = id;\n"
-     "                pChargeSet.command = [\"sh\", \"-c\", 'echo \"$1\" > \"$2\" 2>/dev/null || echo \"$1\" | pkexec tee \"$2\" >/dev/null', \"_\", id, page.chargeFile];\n"
+     "                pChargeSet.command = [Quickshell.env(\"HOME\") + \"/.config/hypr/custom/bin/charge-limit\", \"set\", id];\n"
      "                pChargeSet.running = true;\n"
      "            }\n"
      "        }\n"
      "        Text {\n"
      "            Layout.fillWidth: true\n"
      "            wrapMode: Text.WordWrap\n"
-     "            text: \"A lower limit keeps the battery healthy when the laptop stays plugged in. The laptop remembers it across reboots.\"\n"
+     "            text: \"A lower limit keeps the battery healthy when the laptop stays plugged in. It is applied again after every restart and sleep.\"\n"
      "            color: page.sys.pk.muted\n"
      "            font { family: page.sys.pk.font; pixelSize: page.sys.pk.tCaption }\n"
      "        }\n"
@@ -2275,6 +2276,123 @@ SHELL += [
      '                PkIcon { sys: root; anchors.centerIn: parent; name: "x"; size: root.pk.iMd; color: keepCloseMa.containsMouse ? root.pk.fg : root.pk.soft }\n'
      '                MouseArea { id: keepCloseMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor\n'
      '                            onClicked: root.collapse() } }\n'),
+]
+
+# Quiet screenshot (Ctrl+Print, ~/.config/panacea/scripts/custom/quiet-shot.sh): the app you're
+# in notices nothing. The frozen frame stays on a layer the pointer passes through (so the
+# pointer never leaves the app, and nothing takes the keyboard); Hyprland's "shot" submap
+# (hypr/custom/quiet-shot.lua) takes the clicks with binds and writes the press point to
+# $RUN/panacea-shot-drag; the shell draws the box from there to the live cursor, read from
+# Hyprland's socket. The result goes to $RUN/panacea-shot-sel, which the script waits on.
+SHELL += [
+    ('    property string lastShotPath: ""\n',
+     '    property string lastShotPath: ""\n'
+     '    // ' + TAG + ': quiet screenshot, the box drawn over the freeze frame\n'
+     '    property bool freezeSelecting: false\n'
+     '    property bool shotDragging: false\n'
+     '    property point shotFrom: Qt.point(0, 0)\n'
+     '    property point shotCursor: Qt.point(0, 0)\n'
+     '    function shotSelectDone(result) {\n'
+     '        if (!root.freezeSelecting) return;\n'
+     '        root.freezeSelecting = false; root.shotDragging = false;\n'
+     '        Quickshell.execDetached(["sh", "-c", "printf \'%s\\\\n\' \\"$1\\" > \\"$2.tmp\\" && mv \\"$2.tmp\\" \\"$2\\"", "sh", String(result),\n'
+     '                                 (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/panacea-shot-sel"]);\n'
+     '    }\n'
+     '    FileView {\n'
+     '        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/panacea-shot-drag"\n'
+     '        watchChanges: true; printErrors: false\n'
+     '        onFileChanged: reload()\n'
+     '        onLoaded: {\n'
+     '            var p = text().trim().split(/\\s+/);\n'
+     '            if (root.freezeSelecting && p.length === 2) {\n'
+     '                root.shotFrom = Qt.point(Number(p[0]), Number(p[1])); root.shotCursor = root.shotFrom; root.shotDragging = true;\n'
+     '            } else root.shotDragging = false;\n'
+     '        }\n'
+     '    }\n'
+     '    Socket {\n'
+     '        id: shotCursorSock\n'
+     '        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr/" + Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") + "/.socket.sock"\n'
+     '        parser: SplitParser { splitMarker: ""; onRead: d => { try { var j = JSON.parse(d); root.shotCursor = Qt.point(j.x, j.y); } catch (e) {} } }\n'
+     '        onConnectedChanged: if (connected) { write("j/cursorpos"); flush(); }\n'
+     '    }\n'
+     '    Timer { interval: 16; repeat: true; running: root.freezeSelecting && root.shotDragging\n'
+     '            onTriggered: { shotCursorSock.connected = false; shotCursorSock.connected = true; } }\n'),
+    ('        function unfreeze(): void { root.freezeShot = ""; }\n',
+     '        function unfreeze(): void { root.freezeShot = ""; root.freezeSelecting = false; root.shotDragging = false; }\n'
+     '        function freezeSelect(path: string): void { root.shotDragging = false; root.freezeSelecting = true; root.freezeShot = "file://" + path; }   ' + TAG + '\n'
+     '        function shotCancel(): void { root.shotSelectDone("cancel"); }\n'),
+    ('            cache: false\n        }\n    }\n}\n',
+     '            cache: false\n        }\n'
+     '        // ' + TAG + ': the quiet screenshot\'s box (the clicks are Hyprland binds; this layer takes no input)\n'
+     '        Item {\n'
+     '            id: shotSel\n'
+     '            anchors.fill: parent\n'
+     '            visible: root.freezeSelecting\n'
+     '            readonly property real sx: Math.min(root.shotFrom.x, root.shotCursor.x) - freezeWin.modelData.x\n'
+     '            readonly property real sy: Math.min(root.shotFrom.y, root.shotCursor.y) - freezeWin.modelData.y\n'
+     '            readonly property real sw: Math.abs(root.shotCursor.x - root.shotFrom.x)\n'
+     '            readonly property real sh: Math.abs(root.shotCursor.y - root.shotFrom.y)\n'
+     '            readonly property bool box: root.shotDragging && (sw >= 4 || sh >= 4)\n'
+     '            readonly property color dim: Qt.rgba(0, 0, 0, 0.38)\n'
+     '            Rectangle { visible: !shotSel.box; anchors.fill: parent; color: shotSel.dim }\n'
+     '            Rectangle { visible: shotSel.box; x: 0; y: 0; width: parent.width; height: Math.max(0, shotSel.sy); color: shotSel.dim }\n'
+     '            Rectangle { visible: shotSel.box; x: 0; y: shotSel.sy + shotSel.sh; width: parent.width; height: Math.max(0, parent.height - y); color: shotSel.dim }\n'
+     '            Rectangle { visible: shotSel.box; x: 0; y: shotSel.sy; width: Math.max(0, shotSel.sx); height: shotSel.sh; color: shotSel.dim }\n'
+     '            Rectangle { visible: shotSel.box; x: shotSel.sx + shotSel.sw; y: shotSel.sy; width: Math.max(0, parent.width - x); height: shotSel.sh; color: shotSel.dim }\n'
+     '            Rectangle { visible: shotSel.box; x: shotSel.sx; y: shotSel.sy; width: shotSel.sw; height: shotSel.sh\n'
+     '                        color: "transparent"; border.width: 1; border.color: "#ffffff" }\n'
+     '            Text { visible: shotSel.box && shotSel.sw > 40; x: shotSel.sx + 6; y: shotSel.sy + shotSel.sh + 6\n'
+     '                   text: Math.round(shotSel.sw) + " × " + Math.round(shotSel.sh); color: "#ffffff"\n'
+     '                   style: Text.Outline; styleColor: "#000000"; font { family: root.fontBody; pixelSize: 11 } }\n'
+     '        }\n'
+     '    }\n}\n'),
+]
+
+# Tab shortcuts (Super+H Home, Super+C Claude, Super+Z Zen): the same shortcut opens its tab,
+# switches to it from another one, or closes it; with Keep focus on, opening it also latches
+# typing to the island (as if you'd double-tapped Ctrl). Super+Up/Down scroll the island while
+# it's open with Keep focus on (hypr/custom/island-type.lua calls islandScroll).
+SHELL += [
+    ('        function controls(): void { root.togglePage("main"); }\n',
+     '        function controls(): void { root.keyTab("main"); }   ' + TAG + ': Super+H\n'
+     '        function tab(name: string): void { root.keyTab(name); }\n'
+     '        function islandScroll(dir: string): void { root.islandScroll(dir); }\n'),
+    ('    property bool keepAwake: false\n',
+     '    property bool keepAwake: false\n'
+     '    // ' + TAG + ': a tab opened by its shortcut takes typing right away (IslandKeys latches)\n'
+     '    property bool islandLatchNext: false\n'
+     '    function keyTab(name) {\n'
+     '        var wasOpen = root.expanded && root.page === name;\n'
+     '        root.togglePage(name);\n'
+     '        if (!wasOpen && root.expanded && root.page === name && root.keepFocus) root.islandLatchNext = true;\n'
+     '    }\n'
+     '    // the largest scrollable view on the open page, flicked like a wheel turn\n'
+     '    function islandScroll(dir) {\n'
+     '        var it = contentLoader.item;\n'
+     '        if (!root.expanded || !it) return;\n'
+     '        var best = null, bestA = 0;\n'
+     '        function walk(o, depth) {\n'
+     '            if (!o || depth > 48 || o.visible === false) return;\n'
+     '            if (o.flick !== undefined && o.contentHeight !== undefined && o.contentHeight > o.height + 1 && o.height > 40) {\n'
+     '                var a = o.width * o.height;\n'
+     '                if (a > bestA) { best = o; bestA = a; }\n'
+     '            }\n'
+     '            var ch = o.children;\n'
+     '            if (ch) for (var i = 0; i < ch.length; i++) walk(ch[i], depth + 1);\n'
+     '        }\n'
+     '        walk(it, 0);\n'
+     '        if (!best) return;\n'
+     '        // a fixed step, eased; held keys repeat it (steps add up while one is still easing)\n'
+     '        var step = dir === "up" ? -60 : 60;\n'
+     '        var from = (islandScrollAnim.running && islandScrollAnim.target === best) ? islandScrollAnim.to : best.contentY;\n'
+     '        var lo = best.originY, hi = best.originY + Math.max(0, best.contentHeight - best.height);\n'
+     '        var to = Math.max(lo, Math.min(hi, from + step));\n'
+     '        if (to === best.contentY) return;\n'
+     '        islandScrollAnim.stop(); best.cancelFlick();\n'
+     '        islandScrollAnim.target = best; islandScrollAnim.from = best.contentY; islandScrollAnim.to = to;\n'
+     '        islandScrollAnim.start();\n'
+     '    }\n'
+     '    NumberAnimation { id: islandScrollAnim; property: "contentY"; duration: root.noMotion ? 0 : 120; easing.type: Easing.OutCubic }\n'),
 ]
 
 

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Battery charge limit that survives reboots and sleep.
+#   charge-limit set N   write N to the battery and remember it (Settings > System > Battery)
+#   charge-limit apply   re-apply the remembered limit (Hyprland start, after sleep)
+# The firmware does not keep the limit across reboots, so it is re-applied each time.
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/panacea-island/charge-limit"
+FILE=$(ls /sys/class/power_supply/BAT*/charge_control_end_threshold 2>/dev/null | head -1)
+[ -n "$FILE" ] || exit 0
+write() { echo "$1" > "$FILE" 2>/dev/null || echo "$1" | pkexec tee "$FILE" >/dev/null; }
+case "$1" in
+    set)   case "$2" in ''|*[!0-9]*) exit 1;; esac
+           mkdir -p "$(dirname "$STATE")" && echo "$2" > "$STATE"; write "$2" ;;
+    apply) [ -f "$STATE" ] || exit 0; N=$(cat "$STATE")
+           case "$N" in ''|*[!0-9]*) exit 0;; esac
+           [ "$(cat "$FILE")" = "$N" ] || echo "$N" > "$FILE" 2>/dev/null ;;
+    *)     echo "usage: charge-limit set N | apply" >&2; exit 1 ;;
+esac

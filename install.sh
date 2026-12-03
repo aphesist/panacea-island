@@ -31,6 +31,9 @@ say "Keep focus: typing into the island without taking focus from the app (Hyprl
 put hypr/custom/island-type.lua "$CFG/hypr/custom/island-type.lua"
 grep -q 'custom.island-type' "$CFG/hypr/custom/init.lua" 2>/dev/null \
     || echo 'require("custom.island-type")   -- typing into the island with Keep focus on (inert until the shell arms it)' >> "$CFG/hypr/custom/init.lua"
+put hypr/custom/quiet-shot.lua "$CFG/hypr/custom/quiet-shot.lua"   # Ctrl+Print: a screenshot that leaves the app focused
+grep -q 'custom.quiet-shot' "$CFG/hypr/custom/init.lua" 2>/dev/null \
+    || echo 'require("custom.quiet-shot")    -- Ctrl+Print: a screenshot that leaves the app focused' >> "$CFG/hypr/custom/init.lua"
 bash "$HERE/keyrelay/install.sh" >/dev/null 2>&1 && echo "  KeyRelay built" \
     || echo "  KeyRelay not built (needs cmake, qt6-declarative, libxkbcommon): Keep focus works, typing into the island doesn't"
 

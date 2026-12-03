@@ -124,11 +124,23 @@ island says when keys are going to it. Accents, dead keys and Shift work with yo
 island's own Ctrl shortcuts become **Ctrl+Alt+key**. **Ctrl+Esc** closes the island. The key is a
 choice in Settings → Island: Left Ctrl, Right Ctrl, Caps Lock or Menu.
 
+**Tab shortcuts:** Super+H Home, Super+C Claude, Super+Z Zen. The same shortcut opens its
+tab, switches to it from another, or closes it, with or without Keep focus. With Keep focus
+on, a tab opened this way already takes your typing (as if you'd double-tapped Ctrl), and Super
+shortcuts keep working while you type. **Super+Up/Down** scroll the open island while Keep
+focus is on (they move window focus otherwise).
+
 How: `hypr/custom/island-type.lua` uses Hyprland's Lua key event and an `island` submap that
 swallows keys only while you hold the key. `keyrelay/` is a small Qt module (KeyRelay) that types
 them into the island as real key presses. `keyrelay/focus-test.html` is a test page showing
 whether a browser window still has focus and what keys it gets. If anything sticks:
 Super+Shift+Esc.
+
+**Ctrl+Print** takes a screenshot the same way, and the app you're in notices nothing: not the
+keyboard, not even the pointer leaving. Print picks its region on slurp's overlay, which takes
+both. This one shows the frozen frame on a layer the pointer passes through, and Hyprland's
+`shot` submap takes the clicks with binds. Drag a box, click for that whole screen, right-click
+or Esc to cancel. It lands in the clipboard and `~/Pictures/Screenshots`.
 
 ### Task manager
 
