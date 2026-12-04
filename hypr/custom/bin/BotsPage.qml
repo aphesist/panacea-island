@@ -170,14 +170,17 @@ FocusScope {
         visible: !pg.ready
         x: pg.t.pad; y: pg.t.pad; width: pg.width - 2 * pg.t.pad
         spacing: 10
-        PkIcon { sys: pg.sys; name: "robot"; size: 28; color: pg.t.muted; anchors.horizontalCenter: parent.horizontalCenter }
+        BotsGlyph { size: 30; color: pg.t.muted; anchors.horizontalCenter: parent.horizontalCenter }
         PkText { sys: pg.sys; role: "emph"; anchors.horizontalCenter: parent.horizontalCenter
                  text: !pg.link.up && pg.link.why === "nohome" ? "boopis isn't set up yet"
+                     : !pg.link.up && pg.link.running ? "Local API is off"
                      : !pg.link.up ? "boopis isn't running" : "No bots yet" }
         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                color: pg.t.muted; font { family: pg.t.font; pixelSize: pg.t.tLabel }
-               text: !pg.link.up ? "Your bots show here as soon as boopis is open." : "Make a bot in boopis and it shows here." }
+               text: !pg.link.up && pg.link.running ? "boopis is open. Turn on Settings, Local API in boopis and your bots show here."
+                   : !pg.link.up ? "Your bots show here as soon as boopis is open." : "Make a bot in boopis and it shows here." }
         PkButton { sys: pg.sys; anchors.horizontalCenter: parent.horizontalCenter; text: "Open boopis"; icon: "arrow-square-out"
+                   visible: !pg.link.running   // a second launch breaks the running one (B28)
                    onClicked: { Quickshell.execDetached(["gtk-launch", "boopis"]); pg.sys.collapse(); } }
     }
 }

@@ -16,7 +16,7 @@
 // The token and tickets never leave this process: not on stdout, not in a log, not in an argv.
 //
 // stdout, one JSON object per line (what BotsLink.qml reads):
-//   {"t":"link","up":false,"why":"closed"|"off"|"nohome"|"error","detail":...}
+//   {"t":"link","up":false,"why":"closed"|"off"|"nohome"|"error","detail":...,"running":bool}   running: the boopis app is open
 //   {"t":"bots","bots":[{id,name,role,model,shape,color,reaction,word,attention,activity,source,since,summary,last,lastAt}]}
 //   {"t":"bot","id",...changed fields}                        state of one bot changed
 //   {"t":"thread","bot","session","messages":[{id,who,text,done,at}]}   a bot's conversation, read
@@ -36,13 +36,21 @@
 import { request } from "node:http";
 import { createConnection } from "node:net";
 import { createInterface } from "node:readline";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const DATA = process.env.BOOPIS_DATA || join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "dev.aphesist.boopis");
 const ROOT = join(DATA, "engine");
-const out = o => process.stdout.write(JSON.stringify(o) + "\n");
+// is the boopis app itself open (pacman build or AppImage), whether or not its Local API is on
+function appRunning() {
+  for (const p of readdirSync("/proc")) {
+    if (p.charCodeAt(0) > 57) continue;
+    try { if (/\/usr\/bin\/boopis$|\/boopis[^/]*\.AppImage$/i.test(readlinkSync("/proc/" + p + "/exe"))) return true; } catch {}
+  }
+  return false;
+}
+const out = o => process.stdout.write(JSON.stringify(o.t === "link" ? { ...o, running: !!o.up || appRunning() } : o) + "\n");
 const REACT = { idle: "", listening: "listening", thinking: "thinking", working: "working", compute: "running",
                 speaking: "replying", needs: "needs you", done: "done", error: "failed", sleeping: "asleep" };
 const BUSY = new Set(["listening", "thinking", "working", "compute", "speaking", "needs"]);
@@ -458,7 +466,7 @@ function dispatch(ev) {
 // ---- start ----------------------------------------------------------------------------------------
 async function gatewayUp() { try { const id = await control(ROOT, { verb: "identify" }); return id.state === "ready"; } catch { return false; } }
 async function start() {
-  if (!existsSync(DATA) || !existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return setTimeout(start, 10000); }
+  if (!existsSync(DATA) || !existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return setTimeout(start, 5000); }
   try { api = readApi(); } catch (e) {
     api = null;
     out({ t: "link", up: false, why: (await gatewayUp()) ? "off" : "closed", detail: e.code === "token_mode" ? e.message : "no local API" });

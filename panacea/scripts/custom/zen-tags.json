@@ -1,0 +1,57 @@
+{
+  "_help": "Tags for the island's Zen bar: type @tag then your search. url: %s = what you typed (no %s: just opens it). home: Enter with nothing typed. icon: empty = the site's own icon (fetched by zen-tag-icons.py), or a Phosphor icon name, or a path to an image. aliases: other names that work too. Add one from the bar: @+ name https://site/search?q=%s",
+  "tags": [
+    { "tag": "google",     "name": "Google",          "aliases": ["g"],            "icon": "",       "url": "https://www.google.com/search?q=%s",                "home": "https://www.google.com" },
+    { "tag": "ddg",        "name": "DuckDuckGo",      "aliases": ["duckduckgo", "d"], "icon": "",               "url": "https://duckduckgo.com/?q=%s",                      "home": "https://duckduckgo.com" },
+    { "tag": "bing",       "name": "Bing",            "aliases": ["b"],            "icon": "",                  "url": "https://www.bing.com/search?q=%s",                  "home": "https://www.bing.com" },
+    { "tag": "yandex",     "name": "Yandex",          "aliases": ["ya"],           "icon": "",                  "url": "https://yandex.com/search/?text=%s",                "home": "https://yandex.com" },
+    { "tag": "brave",      "name": "Brave Search",    "aliases": ["br"],           "icon": "",                  "url": "https://search.brave.com/search?q=%s",              "home": "https://search.brave.com" },
+    { "tag": "startpage",  "name": "Startpage",       "aliases": ["sp"],           "icon": "",                  "url": "https://www.startpage.com/do/search?q=%s",          "home": "https://www.startpage.com" },
+    { "tag": "kagi",       "name": "Kagi",            "aliases": [],               "icon": "",                  "url": "https://kagi.com/search?q=%s",                      "home": "https://kagi.com" },
+    { "tag": "images",     "name": "Google Images",   "aliases": ["img"],          "icon": "",             "url": "https://www.google.com/search?tbm=isch&q=%s",       "home": "https://images.google.com" },
+    { "tag": "maps",       "name": "Google Maps",     "aliases": ["map"],          "icon": "",       "url": "https://www.google.com/maps/search/%s",             "home": "https://www.google.com/maps" },
+    { "tag": "translate",  "name": "Google Translate","aliases": ["tr"],           "icon": "",         "url": "https://translate.google.com/?sl=auto&tl=en&text=%s", "home": "https://translate.google.com" },
+    { "tag": "scholar",    "name": "Google Scholar",  "aliases": [],               "icon": "",    "url": "https://scholar.google.com/scholar?q=%s",           "home": "https://scholar.google.com" },
+
+    { "tag": "youtube",    "name": "YouTube",         "aliases": ["yt"],           "icon": "",      "url": "https://www.youtube.com/results?search_query=%s",   "home": "https://www.youtube.com" },
+    { "tag": "x",          "name": "X",               "aliases": ["twitter", "tw"], "icon": "",           "url": "https://x.com/search?q=%s",                         "home": "https://x.com" },
+    { "tag": "reddit",     "name": "Reddit",          "aliases": ["r"],            "icon": "",       "url": "https://www.reddit.com/search/?q=%s",               "home": "https://www.reddit.com" },
+    { "tag": "instagram",  "name": "Instagram",       "aliases": ["ig"],           "icon": "",    "url": "https://www.instagram.com/explore/search/keyword/?q=%s", "home": "https://www.instagram.com" },
+    { "tag": "tiktok",     "name": "TikTok",          "aliases": ["tt"],           "icon": "",       "url": "https://www.tiktok.com/search?q=%s",                "home": "https://www.tiktok.com" },
+    { "tag": "twitch",     "name": "Twitch",          "aliases": [],               "icon": "",       "url": "https://www.twitch.tv/search?term=%s",              "home": "https://www.twitch.tv" },
+    { "tag": "pinterest",  "name": "Pinterest",       "aliases": ["pin"],          "icon": "",    "url": "https://www.pinterest.com/search/pins/?q=%s",       "home": "https://www.pinterest.com" },
+    { "tag": "linkedin",   "name": "LinkedIn",        "aliases": ["li"],           "icon": "",     "url": "https://www.linkedin.com/search/results/all/?keywords=%s", "home": "https://www.linkedin.com" },
+    { "tag": "hn",         "name": "Hacker News",     "aliases": [],               "icon": "",         "url": "https://hn.algolia.com/?q=%s",                      "home": "https://news.ycombinator.com" },
+
+    { "tag": "wiki",       "name": "Wikipedia",       "aliases": ["w", "wikipedia"], "icon": "",                "url": "https://en.wikipedia.org/w/index.php?search=%s",    "home": "https://en.wikipedia.org" },
+    { "tag": "wikipt",     "name": "Wikipédia (PT)",  "aliases": ["wpt"],          "icon": "",                  "url": "https://pt.wikipedia.org/w/index.php?search=%s",    "home": "https://pt.wikipedia.org" },
+    { "tag": "dict",       "name": "Wiktionary",      "aliases": ["wikt"],         "icon": "",    "url": "https://en.wiktionary.org/w/index.php?search=%s",   "home": "https://en.wiktionary.org" },
+    { "tag": "wolfram",    "name": "Wolfram Alpha",   "aliases": ["wa"],           "icon": "",        "url": "https://www.wolframalpha.com/input?i=%s",           "home": "https://www.wolframalpha.com" },
+
+    { "tag": "claude",     "name": "Claude",          "aliases": ["c"],            "icon": "",           "url": "https://claude.ai/new?q=%s",                        "home": "https://claude.ai" },
+    { "tag": "chatgpt",    "name": "ChatGPT",         "aliases": ["gpt"],          "icon": "",      "url": "https://chatgpt.com/?q=%s",                         "home": "https://chatgpt.com" },
+    { "tag": "perplexity", "name": "Perplexity",      "aliases": ["pplx"],         "icon": "",                  "url": "https://www.perplexity.ai/search?q=%s",             "home": "https://www.perplexity.ai" },
+
+    { "tag": "github",     "name": "GitHub",          "aliases": ["gh"],           "icon": "",       "url": "https://github.com/search?q=%s&type=repositories",  "home": "https://github.com" },
+    { "tag": "code",       "name": "GitHub code",     "aliases": ["ghc"],          "icon": "",              "url": "https://github.com/search?q=%s&type=code",          "home": "https://github.com/search?type=code" },
+    { "tag": "so",         "name": "Stack Overflow",  "aliases": ["stackoverflow"], "icon": "", "url": "https://stackoverflow.com/search?q=%s",           "home": "https://stackoverflow.com" },
+    { "tag": "mdn",        "name": "MDN",             "aliases": [],               "icon": "",                  "url": "https://developer.mozilla.org/en-US/search?q=%s",   "home": "https://developer.mozilla.org" },
+    { "tag": "archwiki",   "name": "ArchWiki",        "aliases": ["aw"],           "icon": "",        "url": "https://wiki.archlinux.org/index.php?search=%s",    "home": "https://wiki.archlinux.org" },
+    { "tag": "aur",        "name": "AUR",             "aliases": [],               "icon": "",           "url": "https://aur.archlinux.org/packages?K=%s",           "home": "https://aur.archlinux.org" },
+    { "tag": "pkg",        "name": "Arch packages",   "aliases": ["arch"],         "icon": "",              "url": "https://archlinux.org/packages/?q=%s",              "home": "https://archlinux.org/packages/" },
+    { "tag": "npm",        "name": "npm",             "aliases": [],               "icon": "",                  "url": "https://www.npmjs.com/search?q=%s",                 "home": "https://www.npmjs.com" },
+    { "tag": "pypi",       "name": "PyPI",            "aliases": [],               "icon": "",                  "url": "https://pypi.org/search/?q=%s",                     "home": "https://pypi.org" },
+
+    { "tag": "spotify",    "name": "Spotify",         "aliases": ["sf"],           "icon": "",      "url": "https://open.spotify.com/search/%s",                "home": "https://open.spotify.com" },
+    { "tag": "soundcloud", "name": "SoundCloud",      "aliases": ["sc"],           "icon": "",   "url": "https://soundcloud.com/search?q=%s",                "home": "https://soundcloud.com" },
+    { "tag": "genius",     "name": "Genius",          "aliases": ["lyrics"],       "icon": "",       "url": "https://genius.com/search?q=%s",                    "home": "https://genius.com" },
+    { "tag": "imdb",       "name": "IMDb",            "aliases": [],               "icon": "",        "url": "https://www.imdb.com/find/?q=%s",                   "home": "https://www.imdb.com" },
+    { "tag": "letterboxd", "name": "Letterboxd",      "aliases": ["lb"],           "icon": "",                  "url": "https://letterboxd.com/search/%s/",                 "home": "https://letterboxd.com" },
+    { "tag": "steam",      "name": "Steam",           "aliases": [],               "icon": "",        "url": "https://store.steampowered.com/search/?term=%s",    "home": "https://store.steampowered.com" },
+    { "tag": "protondb",   "name": "ProtonDB",        "aliases": ["pdb"],          "icon": "",   "url": "https://www.protondb.com/search?q=%s",              "home": "https://www.protondb.com" },
+
+    { "tag": "amazon",     "name": "Amazon",          "aliases": ["amz"],          "icon": "",       "url": "https://www.amazon.com.br/s?k=%s",                  "home": "https://www.amazon.com.br" },
+    { "tag": "ml",         "name": "Mercado Livre",   "aliases": ["mercadolivre"], "icon": "",     "url": "https://lista.mercadolivre.com.br/%s",              "home": "https://www.mercadolivre.com.br" },
+    { "tag": "mail",       "name": "Proton Mail",     "aliases": ["pm"],           "icon": "",          "url": "https://mail.proton.me/u/0/all-mail#keyword=%s",    "home": "https://mail.proton.me" }
+  ]
+}

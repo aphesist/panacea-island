@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v90"
+VERSION = "v101"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -1330,7 +1330,8 @@ SHELL += [
      '                Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n'
      '                Row {\n'
      '                    id: pageTabRow; x: 15; anchors.verticalCenter: parent.verticalCenter; spacing: 8\n'
-     '                    PkIcon { sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 17; filled: true; color: root.colFg }\n'
+     '                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 17; filled: true; color: root.colFg }\n'
+     '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.colFg }   // v92: boopis mark\n'
      '                    Text { anchors.verticalCenter: parent.verticalCenter; text: root.pageTitle(pageTab.shown); color: root.colFg\n'
      '                           font { family: root.fontBody; pixelSize: 12; bold: true } }\n'
      '                }\n'
@@ -1749,7 +1750,7 @@ SHELL += [
      "    OrbStore { id: orbStore }\n"
      "    readonly property var bots: botsLink\n"
      "    readonly property var orbs: orbStore\n"
-     "    readonly property bool botsTabShown: cfg.botsEnabled && (cfg.botsTab === \"always\" || (cfg.botsTab !== \"off\" && botsLink.up))\n"
+     "    readonly property bool botsTabShown: cfg.botsEnabled && (cfg.botsTab === \"always\" || (cfg.botsTab !== \"off\" && (botsLink.up || botsLink.running)))   // v91: open = the app is open, Local API or not\n"
      "    onBotsTabShownChanged: if (!botsTabShown && page === \"bots\") page = \"main\"\n"
      "    property bool botsCardOpen: false     // BotsIsland holds a card\n"
      "    readonly property bool botsPillShown: cfg.botsEnabled && cfg.botsPill !== \"off\" && botsLink.up\n"
@@ -1781,11 +1782,11 @@ SHELL += [
                         // """ + TAG + """: the Bots tab: the current bot's orb, still; a red dot when one needs you
                         Item { visible: modelData.page === "bots"; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19
                                readonly property var b: root.bots.bot(root.bots.current) || (root.bots.bots.length ? root.bots.bots[0] : null)
-                               BotOrb { anchors.centerIn: parent; size: 19; live: false; store: root.orbs
+                               BotOrb { visible: !!parent.b; anchors.centerIn: parent; size: 19; live: false; store: root.orbs   // v93: no grey orb without a bot
                                         opacity: root.page === "bots" ? 1 : 0.6
                                         botId: parent.b ? parent.b.id : ""; shape: parent.b ? parent.b.shape : "circle"
                                         color: parent.b ? parent.b.color : "#a6a6ab"; reaction: "idle" }
-                               PkIcon { visible: !parent.b; sys: root; anchors.centerIn: parent; name: "robot"; size: 18; filled: true
+                               BotsGlyph { visible: !parent.b; anchors.centerIn: parent; size: 18
                                         color: root.page === "bots" ? root.colFg : root.colMuted }
                                Rectangle { visible: root.bots.anyNeeds; x: parent.width - 5; y: -2; width: 8; height: 8; radius: 4
                                            color: root.pk.accent; border.width: 2; border.color: "#000000" } }
@@ -2396,6 +2397,127 @@ SHELL += [
 ]
 
 
+# ---- Picture viewer zoom (v97): MediaView.qml (Panacea's own) - wheel / pinch / double-click /
+# + - 0 zoom at the cursor, drag pans, Esc back to fit. The first zoom loads the full-resolution
+# original (the normal view decodes at the stage's size), so zooming in stays sharp. Off for videos
+# and while cropping (crop maps the unzoomed picture).
+MEDIA = [
+    ("    property bool cropMode: sys.mediaCrop\n",
+     "    property bool cropMode: sys.mediaCrop\n"
+     "    property real zoom: 1          " + TAG + ": zoom (1 = fit)\n"
+     "    property real panX: 0\n"
+     "    property real panY: 0\n"
+     "    property bool everZoomed: false\n"
+     "    onCropModeChanged: resetZoom()\n"
+     "    onPathChanged: { resetZoom(); everZoomed = false; }\n"
+     "    function resetZoom() { zoom = 1; panX = 0; panY = 0; }\n"
+     "    function zoomAt(px, py, f) {\n"
+     "        if (view.isVideo || view.cropMode) return;\n"
+     "        var z = Math.max(1, Math.min(16, view.zoom * f));\n"
+     "        if (z > 1.001) view.everZoomed = true;\n"
+     "        var cx = (px - view.panX) / view.zoom, cy = (py - view.panY) / view.zoom;\n"
+     "        view.zoom = z;\n"
+     "        if (z <= 1.001) { view.panX = 0; view.panY = 0; return; }\n"
+     "        view.panTo(px - cx * z, py - cy * z);\n"
+     "    }\n"
+     "    function panTo(x, y) {   // keeps the picture on the stage (centred when it's smaller)\n"
+     "        var z = view.zoom, w = stage.width, h = stage.height;\n"
+     "        var pw = shot.paintedWidth * z, ph = shot.paintedHeight * z, ox = shot.offX * z, oy = shot.offY * z;\n"
+     "        view.panX = pw <= w ? (w - pw) / 2 - ox : Math.min(-ox, Math.max(w - ox - pw, x));\n"
+     "        view.panY = ph <= h ? (h - ph) / 2 - oy : Math.min(-oy, Math.max(h - oy - ph, y));\n"
+     "    }\n"),
+    ("        if (view.cropMode) { view.sys.mediaCrop = false; return; }\n        view.sys.collapse();\n",
+     "        if (view.cropMode) { view.sys.mediaCrop = false; return; }\n"
+     "        if (view.zoom > 1.001) { view.resetZoom(); return; }\n"
+     "        view.sys.collapse();\n"),
+    ("        } else if (event.key === Qt.Key_C) {\n",
+     "        } else if (!view.isVideo && !view.cropMode && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {\n"
+     "            view.zoomAt(stage.width / 2, stage.height / 2, 1.25);\n"
+     "            event.accepted = true;\n"
+     "        } else if (!view.isVideo && !view.cropMode && (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)) {\n"
+     "            view.zoomAt(stage.width / 2, stage.height / 2, 0.8);\n"
+     "            event.accepted = true;\n"
+     "        } else if (!view.isVideo && event.key === Qt.Key_0) {\n"
+     "            view.resetZoom();\n"
+     "            event.accepted = true;\n"
+     "        } else if (event.key === Qt.Key_C) {\n"),
+    ("                fillMode: Image.PreserveAspectFit\n                playing: visible\n",
+     "                fillMode: Image.PreserveAspectFit\n"
+     "                transform: [ Scale { xScale: view.zoom; yScale: view.zoom }, Translate { x: view.panX; y: view.panY } ]\n"
+     "                playing: visible\n"),
+    ("                visible: !view.isVideo && !view.isAnimated\n                source: (!view.isVideo && !view.isAnimated) ? \"file://\" + view.path : \"\"\n",
+     "                visible: !view.isVideo && !view.isAnimated && !(view.zoom > 1.001 && shotFull.status === Image.Ready)\n"
+     "                source: (!view.isVideo && !view.isAnimated) ? \"file://\" + view.path : \"\"\n"
+     "                transform: [ Scale { xScale: view.zoom; yScale: view.zoom }, Translate { x: view.panX; y: view.panY } ]\n"),
+    ("                sourceSize: Qt.size(stage.width, stage.height)\n            }\n",
+     "                sourceSize: Qt.size(stage.width, stage.height)\n            }\n"
+     "            Image {   // " + TAG + ": the original, full resolution, once you zoom in\n"
+     "                id: shotFull\n"
+     "                anchors.fill: parent\n"
+     "                visible: !view.isVideo && !view.isAnimated && view.zoom > 1.001 && status === Image.Ready\n"
+     "                source: (view.everZoomed && !view.isVideo && !view.isAnimated) ? \"file://\" + view.path : \"\"\n"
+     "                fillMode: Image.PreserveAspectFit\n"
+     "                asynchronous: true\n"
+     "                cache: false\n"
+     "                smooth: true\n"
+     "                mipmap: true\n"
+     "                transform: [ Scale { xScale: view.zoom; yScale: view.zoom }, Translate { x: view.panX; y: view.panY } ]\n"
+     "            }\n"),
+    ("            // клик по видео — пауза/продолжить\n",
+     "            // " + TAG + ": zoom - wheel / double-click / pinch at the cursor, drag pans\n"
+     "            MouseArea {\n"
+     "                anchors.fill: parent\n"
+     "                visible: !view.isVideo && !view.cropMode\n"
+     "                cursorShape: view.zoom > 1.001 ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor\n"
+     "                preventStealing: true\n"
+     "                property real lx: 0\n"
+     "                property real ly: 0\n"
+     "                onPressed: m => { console.info(\"zoomdbg press\"); lx = m.x; ly = m.y; }\n"
+     "                onPositionChanged: m => {\n"
+     "                    if (pressed && view.zoom > 1.001) { view.panTo(view.panX + m.x - lx, view.panY + m.y - ly); lx = m.x; ly = m.y; }\n"
+     "                }\n"
+     "                onDoubleClicked: m => { if (view.zoom > 1.001) view.resetZoom(); else view.zoomAt(m.x, m.y, 3); }\n"
+     "                // a touchpad (pixel deltas) scrolls the zoomed picture; a mouse wheel, or Ctrl + either, zooms\n"
+     "                onWheel: w => {\n"
+     "                    console.info(\"zoomdbg wheel\", w.angleDelta.x, w.angleDelta.y, w.pixelDelta.x, w.pixelDelta.y, w.modifiers, w.device ? w.device.type : -1);\n"
+     "                    var pad = (w.pixelDelta.x !== 0 || w.pixelDelta.y !== 0) || (w.device && w.device.type === PointerDevice.TouchPad);\n"
+     "                    if (pad && !(w.modifiers & Qt.ControlModifier)) {\n"
+     "                        if (view.zoom > 1.001) {\n"
+     "                            var dx = w.angleDelta.x ? w.angleDelta.x * 0.6 : w.pixelDelta.x * 6, dy = w.angleDelta.y ? w.angleDelta.y * 0.6 : w.pixelDelta.y * 6;\n"
+     "                            view.panTo(view.panX + dx, view.panY + dy);\n"
+     "                        }\n"
+     "                    } else {\n"
+     "                        var d = w.angleDelta.y || w.pixelDelta.y;\n"
+     "                        if (d) view.zoomAt(w.x, w.y, Math.pow(1.0015, d));\n"
+     "                    }\n"
+     "                    w.accepted = true;\n"
+     "                }\n"
+     "                PinchHandler {   // touchpad pinch\n"
+     "                    target: null\n"
+     "                    acceptedDevices: PointerDevice.TouchPad | PointerDevice.TouchScreen\n"
+     "                    property real last: 1\n"
+     "                    onActiveChanged: { console.info(\"zoomdbg pinch active\", active); last = 1; }\n"
+     "                    onActiveScaleChanged: { console.info(\"zoomdbg pinch\", activeScale); view.zoomAt(centroid.position.x, centroid.position.y, activeScale / last); last = activeScale; }\n"
+     "                }\n"
+     "            }\n"
+
+     "            Rectangle {   // how far in\n"
+     "                visible: view.zoom > 1.001 && !view.isVideo\n"
+     "                anchors { left: parent.left; top: parent.top; margins: 10 }\n"
+     "                height: 22; radius: 11\n"
+     "                width: zoomLabel.implicitWidth + 16\n"
+     "                color: Qt.rgba(0, 0, 0, 0.6)\n"
+     "                Text {\n"
+     "                    id: zoomLabel\n"
+     "                    anchors.centerIn: parent\n"
+     "                    text: (Math.round(view.zoom * 10) / 10) + \"×\"\n"
+     "                    color: \"#ffffff\"\n"
+     "                    font { family: view.sys.fontFam; pixelSize: 11 }\n"
+     "                }\n"
+     "            }\n"
+     "            // клик по видео — пауза/продолжить\n"),
+]
+
 def plan(path, repl):
     """-> (new text, pristine text to save or None), or None if an anchor is missing."""
     cur = open(path, encoding="utf-8").read()
@@ -2430,7 +2552,7 @@ def write(path, text):
 
 
 def main():
-    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL)]
+    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL)]
     plans = []
     for path, repl in targets:
         p = plan(path, repl)
@@ -2441,7 +2563,7 @@ def main():
     changed = False
     here = os.path.dirname(os.path.abspath(__file__))
     kit = sorted(n for n in os.listdir(os.path.join(here, "..", "ui")) if n.startswith("Pk") and n.endswith((".qml", ".js"))) if os.path.isdir(os.path.join(here, "..", "ui")) else []
-    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
+    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
         src = os.path.join(here, name)
         if not os.path.exists(src):
             src = os.path.join(here, "..", "ui", name)   # the design kit (PkMorph)

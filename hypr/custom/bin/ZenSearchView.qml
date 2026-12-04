@@ -12,6 +12,9 @@ import Quickshell.Io
 // socket): your tabs, bookmarks, history and search suggestions as you type; Enter opens
 // in the current tab, Alt/Ctrl+Enter (or middle click) in a new one, a tab row switches to
 // that tab. Plain code, no AI. Opened by `qs ipc call pill zen` / `zenNew`.
+// @tags (v94, chip v100): "@youtube cat videos" searches that site; the tag becomes a chip. Tab completes a
+// tag, Backspace on an empty field takes the chip off, "@+ name https://site/search?q=%s" adds one.
+// The list: scripts/custom/zen-tags.json (watched: edits apply at once).
 FocusScope {
     id: view
     property var sys
@@ -33,6 +36,7 @@ FocusScope {
     FileView { id: claudeFlag; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/panacea-zen-claude"
                blockLoading: true; printErrors: false }
     Component.onCompleted: {
+        fetchTagIcons("");   // any tag added by hand since: its icon
         var t = Number(String(claudeFlag.text() || "").trim());
         if (t && Math.abs(Date.now() - t) < 3000) view.claude = true;   // written by panacea-dock.uc.js just now
         suggestTimer.start();
@@ -54,6 +58,92 @@ FocusScope {
     property bool picked: false        // a row was chosen with the arrows or the mouse
 
     function goBack() { return false; }
+
+    // ---------------------------------------------------------------- @tags
+    readonly property string tagsPath: Quickshell.env("HOME") + "/.config/panacea/scripts/custom/zen-tags.json"
+    property var tags: []
+    property string tagsHelp: ""
+    property var activeTag: null
+    Timer { id: iconLater; property string name: ""; interval: 400; onTriggered: view.fetchTagIcons(name) }
+    FileView {
+        id: tagsFile
+        path: view.tagsPath
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: view.parseTags(text())
+    }
+    // the sites' real icons (scripts/custom/zen-tag-icons.py fetches them)
+    readonly property string tagIconDir: Quickshell.env("HOME") + "/.local/share/panacea-island/zen-tag-icons"
+    property var tagIconIndex: ({})
+    property int tagIconStamp: 0
+    FileView {
+        path: view.tagIconDir + "/index.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { view.tagIconIndex = JSON.parse(text()) || {}; view.tagIconStamp++; } catch (e) {} }
+    }
+    function fetchTagIcons(name) {
+        Quickshell.execDetached(["python3", "-I", Quickshell.env("HOME") + "/.config/panacea/scripts/custom/zen-tag-icons.py"].concat(name ? ["--tag", name] : []));
+    }
+    function parseTags(t) {
+        try {
+            var d = JSON.parse(t);
+            view.tagsHelp = d._help || "";
+            view.tags = (Array.isArray(d) ? d : (d.tags || [])).filter(x => x && x.tag && (x.url || x.home));
+        } catch (e) {}
+    }
+    function tagNames(t) { return [t.tag].concat(t.aliases || []).map(n => String(n).toLowerCase()); }
+    function findTag(name) {
+        name = String(name).toLowerCase();
+        for (var i = 0; i < tags.length; i++) if (tagNames(tags[i]).indexOf(name) >= 0) return tags[i];
+        return null;
+    }
+    function matchTags(pre) {
+        pre = String(pre).toLowerCase();
+        var exact = [], starts = [], has = [];
+        for (var i = 0; i < tags.length; i++) {
+            var t = tags[i], ns = tagNames(t);
+            if (ns.indexOf(pre) >= 0) exact.push(t);
+            else if (ns.some(n => n.startsWith(pre))) starts.push(t);
+            else if (pre && (ns.some(n => n.indexOf(pre) >= 0) || String(t.name || "").toLowerCase().indexOf(pre) >= 0)) has.push(t);
+        }
+        return exact.concat(starts, has);
+    }
+    // "@yo" while no chip: the tag being typed ("" right after @), else null
+    readonly property var tagTyping: { var m = !activeTag ? query.match(/^@([^\s+]*)$/) : null; return m ? m[1] : null; }
+    readonly property var tagAdd: { var m = !activeTag ? query.match(/^@\+\s*(\S*)\s*(\S*)/) : null; return m ? { name: m[1], url: m[2] } : null; }
+    function setTag(t, rest) {
+        view.activeTag = t;
+        view.edited = true;
+        input.text = rest || "";
+        view.query = input.text;
+        input.cursorPosition = input.text.length;
+    }
+    function dropTag() {
+        var t = view.activeTag;
+        if (!t) return;
+        view.activeTag = null;
+        input.text = "@" + t.tag;
+        view.query = input.text;
+        input.cursorPosition = input.text.length;
+    }
+    function tagUrl(t, s) {
+        if (!s) return t.home || String(t.url).replace(/%s/g, "");
+        if (String(t.url).indexOf("%s") < 0) return t.url;
+        return String(t.url).replace(/%s/g, encodeURIComponent(s));
+    }
+    function hostOf(u) { var m = String(u || "").match(/^https?:\/\/([^\/:?#]+)/); return m ? m[1] : ""; }
+    function addTag(name, url) {
+        name = String(name).replace(/^@/, "").toLowerCase();
+        if (!name || !/^https?:\/\/[^\s]+$/.test(url)) return null;
+        var m = url.match(/^(https?:\/\/[^\/?#]+)/);
+        var t = { tag: name, name: name.charAt(0).toUpperCase() + name.slice(1), aliases: [], icon: "", url: url, home: m ? m[1] : url };
+        var list = view.tags.filter(x => x.tag !== name).concat([t]);
+        view.tags = list;
+        tagsFile.setText(JSON.stringify({ _help: view.tagsHelp, tags: list }, null, 2) + "\n");
+        iconLater.name = name; iconLater.restart();   // after the file is written
+        return t;
+    }
 
     // ---------------------------------------------------------------- talking to Zen
     Process {
@@ -101,11 +191,31 @@ FocusScope {
         }
     }
 
-    onQueryChanged: { index = 0; picked = false; suggestTimer.restart(); }
+    onQueryChanged: {
+        index = 0; picked = false;
+        if (!activeTag) {   // "@youtube " (typed or pasted): the tag turns into a chip
+            var m = query.match(/^@(\S+)\s([\s\S]*)$/), t = m ? findTag(m[1]) : null;
+            if (t) { setTag(t, m[2]); return; }
+        }
+        suggestTimer.restart();
+    }
     onItemsChanged: if (rows && index >= rows.length) index = Math.max(0, rows.length - 1)
 
     // what the list shows: the add-on's rows, or a single "open Zen" row when it isn't there
     readonly property var rows: {
+        if (tagAdd) return [{ type: "tagadd", name: tagAdd.name, url: tagAdd.url }];
+        if (activeTag) {
+            var s = query.trim(), r = [{ type: "tagsearch", text: s, tag: activeTag }];
+            if (s && asked === s)
+                for (var i = 0; i < items.length && r.length < maxRows; i++)
+                    if (items[i].type === "suggestion" && items[i].text && items[i].text !== s)
+                        r.push({ type: "tagsearch", text: items[i].text, tag: activeTag });
+            return r;
+        }
+        if (tagTyping !== null) {
+            var ts = matchTags(tagTyping).slice(0, maxRows).map(t => ({ type: "tag", tag: t }));
+            if (ts.length) return ts;
+        }
         if (!connected) {
             var t = query.trim();
             return [{ type: "launch", title: t ? "Open in Zen: " + t : "Open Zen", text: t }];
@@ -121,6 +231,16 @@ FocusScope {
         var it = rows[index];
         var nt = view.newTab || !!forceNew;
         var typed = query.trim();
+        var q = function (s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; };
+        if (it && it.type === "tag") { setTag(it.tag, ""); return; }
+        if (it && it.type === "tagadd") { var nt2 = addTag(it.name, it.url); if (nt2) setTag(nt2, ""); return; }
+        if (it && it.type === "tagsearch") {
+            var u = tagUrl(it.tag, it.text);
+            if (view.claude) { view.sendClaude(u, false); return; }
+            run(view.cli + " open " + q(u) + (nt ? " --new" : ""));
+            sys.collapse();
+            return;
+        }
         if (!it && !typed) return;
         var stale = view.edited && view.asked !== view.suggestText();   // suggestions are for older text (fast Enter)
         if (!it || (!view.edited && !view.picked && typed) || (stale && !view.picked)) it = { type: "url", url: typed };   // Enter on the untouched address: reload it
@@ -129,7 +249,6 @@ FocusScope {
             if (tgt) view.sendClaude(tgt, it.type === "search" || it.type === "suggestion");
             return;
         }
-        var q = function (s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; };
         if (it.type === "launch") {
             Quickshell.execDetached(["sh", "-c", "zen-browser \"$@\" >/dev/null 2>&1 &", "_"].concat(it.text ? [it.text] : []));
         } else if (it.type === "tab") {
@@ -165,12 +284,18 @@ FocusScope {
         return f ? "file://" + f : "";
     }
     function titleFor(it) {
+        if (it.type === "tag") return "@" + it.tag.tag;
+        if (it.type === "tagsearch") return it.text || ("Open " + it.tag.name);
+        if (it.type === "tagadd") return it.name ? "Add the tag @" + it.name.replace(/^@/, "").toLowerCase() : "Add a tag";
         if (it.type === "search") return it.text;
         if (it.type === "suggestion") return it.text;
         return it.title || it.url || "";
     }
     function subFor(it) {
         switch (it.type) {
+        case "tag":        return it.tag.name + ((it.tag.aliases || []).length ? " · also @" + it.tag.aliases.join(", @") : "");
+        case "tagsearch":  return it.text ? "Search " + it.tag.name : hostOf(it.tag.home || it.tag.url);
+        case "tagadd":     return /^https?:\/\//.test(it.url) ? "Searches " + it.url : "@+ name https://site/search?q=%s   (%s = what you type)";
         case "search":     return "Search" + (it.engine ? " with " + it.engine : "");
         case "suggestion": return it.engine ? it.engine + " suggestion" : "Suggestion";
         case "tab":        return "Switch to tab · " + (it.host || "");
@@ -204,15 +329,60 @@ FocusScope {
                 spacing: 10
 
                 Text {
+                    visible: !view.activeTag
                     text: String.fromCodePoint(0xF059F)
                     color: view.sys.colMuted
                     font { family: view.sys.fontFam; pixelSize: 15 }
+                }
+                Rectangle {   // the @tag chip
+                    id: chip
+                    visible: !!view.activeTag
+                    Layout.leftMargin: -6
+                    Layout.preferredHeight: 26
+                    Layout.preferredWidth: chipRow.implicitWidth + 18
+                    radius: 13
+                    // grey veil, washed with the logo's own colour (zen-tag-icons index "color"); plain grey for black/white logos (v100)
+                    readonly property string logoHex: {
+                        var t = view.activeTag, e = t ? (view.tagIconIndex || {})[String(t.tag).toLowerCase()] : null;
+                        return e && e.color ? e.color : "";
+                    }
+                    readonly property color logo: {
+                        if (!logoHex) return "transparent";
+                        var c = Qt.color(logoHex);
+                        return c.hslLightness < 0.45 ? Qt.hsla(c.hslHue, c.hslSaturation, 0.55, 1) : c;
+                    }
+                    color: Qt.rgba(1, 1, 1, chipMa.containsMouse ? 0.14 : 0.10)
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        visible: chip.logoHex !== ""
+                        color: Qt.rgba(chip.logo.r, chip.logo.g, chip.logo.b, chipMa.containsMouse ? 0.30 : 0.22)
+                    }
+                    Row {
+                        id: chipRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        ZenTagIcon { sys: view.sys; dir: view.tagIconDir; index: view.tagIconIndex; stamp: view.tagIconStamp; tag: view.activeTag; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: view.activeTag ? view.activeTag.name : ""
+                            color: view.sys.colFg
+                            font { family: view.sys.fontFam; pixelSize: 12; bold: true }
+                        }
+                    }
+                    MouseArea {
+                        id: chipMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { view.dropTag(); input.forceActiveFocus(); }
+                    }
                 }
                 TextField {
                     id: input
                     focus: true
                     Layout.fillWidth: true
-                    placeholderText: view.claude ? "Send to Claude: search or address" : view.newTab ? "New tab: search or address" : "Search or address"
+                    placeholderText: view.claude ? "Send to Claude: search or address" : view.activeTag ? "Search " + view.activeTag.name : view.newTab ? "New tab: search or address" : "Search or address  ·  @ for a site"
                     color: view.sys.colFg
                     placeholderTextColor: view.sys.colMuted
                     selectionColor: Qt.rgba(1, 1, 1, 0.25)
@@ -224,7 +394,11 @@ FocusScope {
 
                     Keys.onDownPressed: view.move(1)
                     Keys.onUpPressed: view.move(-1)
-                    Keys.onTabPressed: view.move(1)
+                    Keys.onTabPressed: {
+                        var r = view.rows[view.index];
+                        if (r && r.type === "tag") view.setTag(r.tag, "");
+                        else view.move(1);
+                    }
                     Keys.onBacktabPressed: view.move(-1)
                     Keys.onEscapePressed: view.sys.collapse()
                     // Ctrl+Shift on its own (either order) toggles Claude mode, on release, so
@@ -243,6 +417,11 @@ FocusScope {
                             return;
                         }
                         input.chord = false;
+                        if (event.key === Qt.Key_Backspace && view.activeTag && input.cursorPosition === 0 && !input.selectedText) {
+                            view.dropTag();
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             view.launch(event.modifiers & (Qt.AltModifier | Qt.ControlModifier));
                             event.accepted = true;
@@ -313,6 +492,14 @@ FocusScope {
                         Layout.preferredWidth: 18
                         Layout.preferredHeight: 18
                         // the site's icon (panacea-dock.uc.js caches them), else a glyph
+                        ZenTagIcon {
+                            sys: view.sys
+                            dir: view.tagIconDir; index: view.tagIconIndex; stamp: view.tagIconStamp
+                            anchors.centerIn: parent
+                            visible: !!row.modelData.tag
+                            tag: row.modelData.tag || null
+                            size: 16
+                        }
                         Image {
                             id: fav
                             anchors.centerIn: parent
@@ -324,7 +511,7 @@ FocusScope {
                         }
                         Text {
                             anchors.centerIn: parent
-                            visible: !fav.visible
+                            visible: !fav.visible && !row.modelData.tag
                             text: view.glyphFor(row.modelData.type)
                             color: row.modelData.type === "tab" ? view.sys.colFg : view.sys.colMuted
                             font { family: view.sys.fontFam; pixelSize: 15 }
@@ -353,7 +540,7 @@ FocusScope {
                     }
                     Text {
                         visible: row.index === view.index
-                        text: "󰌑"
+                        text: row.modelData.type === "tag" ? "tab " + String.fromCodePoint(0xF0312) : "󰌑"
                         color: view.sys.colMuted
                         font { family: view.sys.fontFam; pixelSize: 12 }
                     }

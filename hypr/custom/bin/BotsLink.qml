@@ -13,6 +13,7 @@ Item {
     visible: false
 
     property bool up: false
+    property bool running: false             // the boopis app is open (even with its Local API off)
     property string why: "closed"            // closed (boopis not running) | off (its Local API is off) | nohome (never set up) | error
     property var bots: []
     property string current: ""
@@ -101,7 +102,7 @@ Item {
             onRead: line => {
                 var m; try { m = JSON.parse(line); } catch (e) { return; }
                 switch (m.t) {
-                case "link": bl.up = !!m.up; bl.why = m.up ? "" : (m.why || "closed"); if (!m.up) bl.bots = []; break;
+                case "link": bl.up = !!m.up; bl.running = !!m.up || !!m.running; bl.why = m.up ? "" : (m.why || "closed"); if (!m.up) bl.bots = []; break;
                 case "bots": bl.bots = m.bots; if (!bl.bot(bl.current) && m.bots.length) bl.current = m.bots[0].id; break;
                 case "bot": bl._patchBot(m); break;
                 case "msg": bl._msg(m); break;
@@ -131,7 +132,7 @@ Item {
                 }
             }
         }
-        onExited: { bl.up = false; bl.why = "closed"; if (bl.want) restartLater.restart(); }
+        onExited: { bl.up = false; bl.running = false; bl.why = "closed"; if (bl.want) restartLater.restart(); }
     }
     readonly property bool want: !!(bl.sys && bl.sys.cfg.botsEnabled)
     onWantChanged: { restartLater.stop(); bridge.running = bl.want; }
