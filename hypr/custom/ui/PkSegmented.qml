@@ -1,5 +1,7 @@
 import QtQuick
 
+// DEPRECATED (round 3): use PkMenuSelect (same options / value / picked API) or PkPictureChoice. Kept only so
+// an old page still loads; nothing in Panacea uses it.
 // Panacea kit - a segmented control: one pill slides (and stretches) to the chosen option.
 // options: ["All", "Errors"] or [{ id, text }]; value: the chosen id (or text).
 Rectangle {

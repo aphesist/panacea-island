@@ -74,16 +74,32 @@ Item {
         width: parent.width
         spacing: view.t.s4
 
-        // a bare lock, the title and one plain line; polkit's wording behind Details
-        Row {
+        // a bare lock in the icon column, the title on the text column with Details trailing on its
+        // line, one plain line under it; polkit's wording behind Details (side rule, DESIGN)
+        Item {
             width: parent.width
-            spacing: view.t.s3
-            PkIcon { id: lockIcon; sys: view.sys; name: "lock-simple"; filled: true; size: view.t.iXl
+            height: headCol.implicitHeight
+            PkIcon { id: lockIcon; sys: view.sys; x: view.t.side; y: (titleText.height - height) / 2
+                     name: "lock-simple"; filled: true; size: view.t.iMd
                      color: view.failed ? view.t.accentText : view.t.fg }
+            Text {
+                id: detLink
+                visible: view.raw.length > 0
+                anchors.right: parent.right; anchors.rightMargin: view.t.side
+                y: (titleText.height - height) / 2
+                text: view.showDetails ? "Hide" : "Details"
+                color: detMa.containsMouse ? view.t.fg : view.t.muted
+                font { family: view.t.font; pixelSize: view.t.tCaption; weight: Font.DemiBold }
+                Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                MouseArea { id: detMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor; onClicked: view.showDetails = !view.showDetails }
+            }
             Column {
-                width: parent.width - lockIcon.width - parent.spacing
+                id: headCol
+                x: view.t.side + view.t.rowText
+                width: parent.width - x - view.t.side - (detLink.visible ? detLink.width + view.t.s3 : 0)
                 spacing: view.t.s1
-                PkText { sys: view.sys; role: "emph"; text: "Password needed"; width: parent.width }
+                PkText { id: titleText; sys: view.sys; role: "emph"; text: "Password needed"; width: parent.width }
                 Text {
                     width: parent.width
                     text: view.plain
@@ -92,31 +108,23 @@ Item {
                     textFormat: Text.PlainText
                     font { family: view.t.font; pixelSize: view.t.tLabel }
                 }
-                Text {
-                    visible: view.raw.length > 0
-                    text: view.showDetails ? "Hide details" : "Details"
-                    color: detMa.containsMouse ? view.t.fg : view.t.muted
-                    font { family: view.t.font; pixelSize: view.t.tCaption; weight: Font.DemiBold }
-                    Behavior on color { ColorAnimation { duration: view.t.dFast } }
-                    MouseArea { id: detMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor; onClicked: view.showDetails = !view.showDetails }
-                }
-                Rectangle {
-                    visible: view.showDetails
-                    width: parent.width
-                    height: detText.implicitHeight + 2 * view.t.s2
-                    radius: view.t.rSmall
-                    color: view.t.scrim
-                    Text {
-                        id: detText
-                        x: view.t.s2 + 2; y: view.t.s2; width: parent.width - 2 * x
-                        text: view.raw + (view.action ? "\n" + view.action : "")
-                        color: view.t.muted
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
-                        font { family: view.t.font; pixelSize: view.t.tCaption }
-                    }
-                }
+            }
+        }
+        // the details: a well that reaches the inset, its text on the content edge
+        Rectangle {
+            visible: view.showDetails
+            width: parent.width
+            height: detText.implicitHeight + 2 * view.t.s2
+            radius: view.t.rSmall
+            color: view.t.scrim
+            Text {
+                id: detText
+                x: view.t.side; y: view.t.s2; width: parent.width - 2 * x
+                text: view.raw + (view.action ? "\n" + view.action : "")
+                color: view.t.muted
+                wrapMode: Text.WrapAnywhere
+                textFormat: Text.PlainText
+                font { family: view.t.font; pixelSize: view.t.tCaption }
             }
         }
 
@@ -137,10 +145,10 @@ Item {
         // a wrong password (red), or what polkit / fprintd says (quiet, with a fingerprint)
         Row {
             visible: view.failed || view.supp.length > 0
-            width: parent.width
-            spacing: view.t.s2
+            x: view.t.side; width: parent.width - 2 * view.t.side
+            spacing: view.t.rowText - msgIcon.width
             readonly property bool bad: view.failed && !view.fingerMsg
-            PkIcon { id: msgIcon; sys: view.sys; size: view.t.iSm; anchors.verticalCenter: parent.verticalCenter
+            PkIcon { id: msgIcon; sys: view.sys; size: view.t.iMd; anchors.verticalCenter: parent.verticalCenter
                      name: parent.bad ? "warning" : view.fingerMsg ? "fingerprint" : "info"
                      color: parent.bad ? view.t.accentText : view.t.muted }
             Text {
@@ -154,10 +162,12 @@ Item {
             }
         }
 
+        // footer: Cancel as text, the one white pill out at the inset (its round end concentric
+        // with the island's corner: right edge w - 12, bottom 12 from the island's bottom)
         Row {
             anchors.right: parent.right
             spacing: view.t.s2
-            PkButton { sys: view.sys; kind: "secondary"; text: "Cancel"; implicitWidth: 92; onClicked: view.cancel() }
+            PkTextButton { sys: view.sys; text: "Cancel"; anchors.verticalCenter: parent.verticalCenter; onClicked: view.cancel() }
             PkButton { sys: view.sys; kind: "primary"; text: "Unlock"; icon: "lock-simple-open"; implicitWidth: 104
                        enabled: view.flow ? view.flow.isResponseRequired : false
                        onClicked: view.submit() }

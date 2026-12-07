@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v101"
+VERSION = "v124"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -176,7 +176,7 @@ SHELL = [
                     Row {
                         anchors.centerIn: parent; spacing: 8""", """                    width: root.page === modelData.page ? tabText.implicitWidth + 48 : 40
                     height: 34; radius: 17; clip: true   // """ + TAG + """: animated tabs
-                    color: root.page === modelData.page ? Qt.rgba(1,1,1,0.12) : Qt.rgba(1,1,1,0)
+                    color: root.page === modelData.page ? root.pk.selected : root.pk.veil(0)   // v107: the kit's selected
                     Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 240; easing.type: Easing.OutCubic } }
                     Row {
@@ -1326,7 +1326,7 @@ SHELL += [
      '                width: root.tabsExtra ? pageTabRow.implicitWidth + 30 : 0\n'
      '                visible: width > 0.5\n'
      '                height: 34; radius: 17; clip: true\n'
-     '                color: Qt.rgba(1, 1, 1, 0.12)\n'
+     '                color: root.pk.selected   // v107: the kit\'s selected\n'
      '                Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n'
      '                Row {\n'
      '                    id: pageTabRow; x: 15; anchors.verticalCenter: parent.verticalCenter; spacing: 8\n'
@@ -2518,6 +2518,1181 @@ MEDIA = [
      "            // клик по видео — пауза/продолжить\n"),
 ]
 
+
+# ---- v104: the Claude tab opens straight to its real height. ChatView is a fixed 520 tall, but a
+# big chat takes a few frames to build, so the capsule first animated to the previous page's
+# height and then jumped ("settled") once the view reported its size. Prime contentH on the switch.
+SHELL += [
+    ("        Connections {\n            target: contentLoader\n            function onItemChanged() { capsule.refreshContentH(); }\n        }\n",
+     "        Connections {\n            target: contentLoader\n            function onItemChanged() { capsule.refreshContentH(); }\n        }\n"
+     "        // " + TAG + ": pages whose height is known up front get it at once (no late jump)\n"
+     "        Connections {\n"
+     "            target: root\n"
+     "            function prime() {\n"
+     "                if (root.page === \"chat\" && !root.settingsMode)\n"
+     "                    capsule.contentH = 520 + (root.tabsPage ? 75 : 30);\n"
+     "            }\n"
+     "            function onPageChanged() { prime(); }\n"
+     "            function onExpandedChanged() { if (root.expanded) prime(); }\n"
+     "        }\n"),
+]
+
+
+# ---- v107: colours only - the island's tab pills (the tab strip and the extra page's tab) use the
+# kit's `selected` (sys.pk) instead of their own white .12, like every island screen (ui/DESIGN.md).
+
+# ---- v106: one ChatView for the shell's life (see the comment in the QML)
+SHELL += [
+    ("        Component { id: chatComp; ChatView { sys: root } }\n",
+     '        // ' + TAG + ': the chat is built once and kept: opening the Claude tab only slots it in\n        // (it used to rebuild the whole conversation on every open, after the island had landed:\n        // a hitch and a late zoom-in that read as the island "settling")\n        Item {\n            id: chatKeepHome\n            visible: false\n            width: root.panelW - 30; height: 520\n        }\n        ChatView {\n            id: chatKeep\n            sys: root\n            parent: chatKeepHome\n            width: chatKeepHome.width; height: chatKeepHome.height\n        }\n        Component {\n            id: chatComp\n            FocusScope {\n                id: chatSlot\n                implicitHeight: chatKeep.implicitHeight\n                function goBack() { return typeof chatKeep.goBack === "function" ? chatKeep.goBack() : false; }\n                Component.onCompleted: {\n                    chatKeep.parent = chatSlot;\n                    chatKeep.width = Qt.binding(function () { return chatSlot.width; });\n                    chatKeep.height = Qt.binding(function () { return chatSlot.height; });\n                    chatKeep.focus = true;\n                    if (typeof chatKeep.takePending === "function") chatKeep.takePending();\n                    Qt.callLater(function () { chatKeep.forceActiveFocus(); });\n                }\n                Component.onDestruction: {\n                    chatKeep.parent = chatKeepHome;\n                    chatKeep.width = Qt.binding(function () { return chatKeepHome.width; });\n                    chatKeep.height = Qt.binding(function () { return chatKeepHome.height; });\n                }\n            }\n        }\n'),
+]
+
+# ---- v108: one inset (pk.inset, 12) between the island's edge and every page (ui/DESIGN.md,
+# "Corners and insets"): the page is 2 * inset narrower than the island, sits inset from its sides
+# and bottom (tab pages still start below the tab strip, at 55), and the heights that add the page's
+# margins (contentH, pageMaxH, the chat's primed height) use the same numbers. The Zen bar's island
+# corner is its field's radius + the inset while hovered (ZenBar.islandR).
+# `room` (the page fades in by the room the morphing island already has) no longer hard-codes the
+# old 30 px of slack: it is measured past the page's own 2 * inset, so a page at rest is fully
+# opaque for any inset (v102 left every page at (20 / 24)^2 = 69 % opacity: the "grey" island).
+SHELL += [
+    ("root.panelW) - 30   " + TAG + "\n",
+     "root.panelW) - 2 * root.pk.inset   " + TAG + ": one inset (12) on both sides\n"),
+    ("            anchors.topMargin: root.tabsPage && !root.settingsMode ? 55 : 15\n",
+     "            anchors.topMargin: root.tabsPage && !root.settingsMode ? 55 : root.pk.inset   " + TAG + "\n"),
+    ("var target = it.implicitHeight + (root.tabsPage && !root.settingsMode ? 75 : 30);\n",
+     "var target = it.implicitHeight + (root.tabsPage && !root.settingsMode ? 55 + root.pk.inset : 2 * root.pk.inset);   " + TAG + "\n"),
+    ("capsule.contentH = 520 + (root.tabsPage ? 75 : 30);\n",
+     "capsule.contentH = 520 + (root.tabsPage ? 55 + root.pk.inset : 2 * root.pk.inset);   " + TAG + ": = applyContentH\n"),
+    ("readonly property int pageMaxH: cfg.expandedH - (tabsPage ? 75 : 30)\n",
+     "readonly property int pageMaxH: cfg.expandedH - (tabsPage ? 55 + pk.inset : 2 * pk.inset)   " + TAG + "\n"),
+    ("            width: root.panelW - 30; height: 520\n",
+     "            width: root.panelW - 2 * root.pk.inset; height: 520   " + TAG + "\n"),
+    ("root.floatFx ? (parent.width - width + 156) / 160   " + TAG + ": floating: the page grows in with the shape\n"
+     "                                                                         : (parent.width - width - 4) / 24)), 2) : 0\n",
+     "root.floatFx ? (parent.width - width - 2 * root.pk.inset + 186) / 160   " + TAG + ": floating: the page grows in with the shape\n"
+     "                                                                         : (parent.width - width - 2 * root.pk.inset + 26) / 24)), 2) : 0   // the slack past the page's own inset: 1 at rest for any inset\n"),
+    ("                   ? root.cfg.islandRadius : root.pillH / 2)\n",
+     "                   ? root.cfg.islandRadius : root.zenBarShown ? zenBarItem.islandR : root.pillH / 2)   " + TAG + ": the hovered Zen bar is concentric with its field\n"),
+]
+
+
+# ---- v109: the island's outline has G2 corners (PkSquircle's clothoid corner, smoothing pk.smooth),
+# like every surface inside it and the activity glow (IslandGlow). The capsule stays the Rectangle
+# that morphs and clips (its four radii are the PkMorph springs), but draws nothing itself: its fill
+# is a PkSquircle child bound to the same radii and size, so fill and outline change in the same
+# binding pass, every frame. The same outline is used by everything that has to match it: the split's
+# left cover, the file-drop target, the detached panel and the charging wave's clip.
+SHELL += [
+    ('import "Themes.js" as Themes\n',
+     'import "Themes.js" as Themes\n'
+     'import "PkSquircle.js" as Sq   ' + TAG + ': G2 corners\n'),
+    ("        color: root.colBg\n        // Углы у прижатой кромки срезаны",
+     '        color: "transparent"   ' + TAG + ': the fill is the G2 outline (capsuleFill), on the same morphing radii\n'
+     "        PkSquircle {\n"
+     "            id: capsuleFill\n"
+     "            anchors.fill: parent\n"
+     "            z: -1\n"
+     "            color: root.colBg\n"
+     "            smoothing: root.pk.smooth\n"
+     "            topLeftRadius: capsule.topLeftRadius; topRightRadius: capsule.topRightRadius\n"
+     "            bottomLeftRadius: capsule.bottomLeftRadius; bottomRightRadius: capsule.bottomRightRadius\n"
+     "        }\n"
+     "        // Углы у прижатой кромки срезаны"),
+    ("        radius: root.cfg.islandRadius > 0 ? root.cfg.islandRadius : 24\n        color: root.colBg\n",
+     "        radius: root.pk.rIsland   " + TAG + ": the island's corner, G2 (the fill below)\n"
+     '        color: "transparent"\n'
+     "        PkSquircle { anchors.fill: parent; z: -1; color: root.colBg; radius: root.pk.rIsland; smoothing: root.pk.smooth }\n"),
+    ("        Rectangle {\n            id: leftCover\n",
+     "        PkSquircle {   " + TAG + ": G2, exactly the capsule's fill\n            id: leftCover\n            smoothing: root.pk.smooth\n"),
+    ("        Rectangle {\n            anchors.fill: parent\n            z: 499\n            visible: (root.fileOverIsland || fileAbsorbAnimation.running) && !root.expanded\n            color: root.colBg\n            radius: Math.min(18, height / 2)\n",
+     "        PkSquircle {   " + TAG + ": the drop target covers the island exactly (its G2 outline)\n"
+     "            anchors.fill: parent\n            z: 499\n            visible: (root.fileOverIsland || fileAbsorbAnimation.running) && !root.expanded\n            color: root.colBg\n"
+     "            smoothing: root.pk.smooth\n"
+     "            topLeftRadius: capsule.topLeftRadius; topRightRadius: capsule.topRightRadius\n"
+     "            bottomLeftRadius: capsule.bottomLeftRadius; bottomRightRadius: capsule.bottomRightRadius\n"),
+    ("                ctx.moveTo(tl, 0);\n                ctx.arcTo(width, 0, width, height, tr);\n                ctx.arcTo(width, height, 0, height, br);\n                ctx.arcTo(0, height, 0, 0, bl);\n                ctx.arcTo(0, 0, width, 0, tl);\n",
+     "                var ol = Sq.path(width, height, tl, tr, br, bl, root.pk.smooth, 0);   " + TAG + ": the capsule's G2 outline\n"
+     "                ctx.moveTo(ol[0].x, ol[0].y);\n"
+     "                for (var oi = 1; oi < ol.length; oi++) ctx.lineTo(ol[oi].x, ol[oi].y);\n"),
+]
+
+
+# ---- v110: Panacea's own settings pages (shown in the detached settings island): their 32 px
+# fields and buttons were r 10 / 8, between a pill and a card; the kit's rule is that fields and
+# buttons are pills (h / 2, ui/DESIGN.md "Corners and insets"). Geometry only (their colours are
+# Panacea's). Best effort, file by file: a page Panacea changed is skipped, never the whole patch.
+PILL = "radius: height / 2   " + TAG + ": a pill (ui/DESIGN.md)\n"
+SYSTEM += [("radius: 10\n", PILL, "all")]
+APPEARANCE += [("                    Layout.preferredHeight: 32\n                    radius: 8\n",
+                "                    Layout.preferredHeight: 32\n                    " + PILL)]
+SETPAGES = {name: [("radius: 10\n", PILL, "all")]
+            for name in ("SetClock.qml", "SetDisplay.qml", "SetInput.qml", "SetLauncher.qml", "SetLock.qml", "SetWeather.qml")}
+
+
+# ---- v111: the "Save password?" card (VaultSavePage.qml) tells how the save went. pVaultSave /
+# pVaultLoad log their stderr (console.warn); the card stays through the save: "Saving..." then
+# "Saved to Proton Pass", "Saved on this computer only" (Proton unreachable, exit 4) or the reason
+# (vault-proton.py's last "vault-proton: " line); a notification instead if the card was closed.
+# The clipboard trigger never opens over (or for) the polkit prompt, sets the page instead of
+# toggling it, and the prompt is dropped when the island collapses. The label is the window's
+# title (browser suffix trimmed), not its class.
+SHELL += [
+    ("        id: pVaultLoad\n        stdinEnabled: true\n",
+     "        id: pVaultLoad\n        stdinEnabled: true\n"
+     '        stderr: StdioCollector { onStreamFinished: if (text.trim().length) console.warn("vault load: " + text.trim()) }   ' + TAG + "\n"),
+    ("        id: pVaultSave\n        stdinEnabled: true\n        onExited: code => {\n",
+     "        id: pVaultSave\n        stdinEnabled: true\n"
+     "        stderr: StdioCollector { onStreamFinished: root.vaultSaveStderr(text) }   " + TAG + "\n"
+     "        onExited: code => {\n"
+     "            root.vaultSaveExited(code);   " + TAG + "\n"),
+    ('                if (root.vaultPrompt && root.vaultPrompt.pw === s) return;\n'
+     '                root.vaultPrompt = { pw: s, label: "" };\n'
+     '                pVaultWhere.running = true;\n'
+     '                root.togglePage("vaultsave");\n',
+     '                ' + TAG + ': never over the polkit prompt, nor for the password just typed into it\n'
+     '                if (root.authActive || root.page === "auth" || Date.now() - root.vaultAuthAt < 8000) return;\n'
+     '                if (root.vaultSaveState === "saving") return;   // one save at a time\n'
+     '                if (root.vaultPrompt && root.vaultPrompt.pw === s && root.expanded && root.page === "vaultsave") return;\n'
+     '                root.vaultSaveState = ""; root.vaultSaveMsg = "";\n'
+     '                root.vaultPrompt = { pw: s, label: "" };\n'
+     '                pVaultWhere.running = true;\n'
+     '                if (root.pageEnabled("vaultsave")) root.openSub("vaultsave");   // set the page, never toggle it\n'),
+    (r"""            + "niri msg --json focused-window 2>/dev/null | jq -r '.app_id // \"\"'; "
+            + "else hyprctl activewindow -j 2>/dev/null | jq -r '.initialClass // .class // \"\"'; fi"]
+""",
+     r"""            + "niri msg --json focused-window 2>/dev/null | jq -r '(.title // \"\"), (.app_id // \"\")'; "
+            + "else hyprctl activewindow -j 2>/dev/null | jq -r '(.title // \"\"), (.initialClass // .class // \"\")'; fi"]   """ + TAG + """: title, then class
+"""),
+    ("                var c = text.trim();\n"
+     "                if (c.length === 0 || !root.vaultPrompt) return;\n"
+     "                root.vaultPrompt = { pw: root.vaultPrompt.pw,\n"
+     "                                     label: c.charAt(0).toUpperCase() + c.slice(1) };\n",
+     "                root.vaultWhereLabel(text);   " + TAG + "\n"),
+    ('    function dismissVaultPrompt() {\n'
+     '        root.vaultPrompt = null;\n'
+     '        if (root.page === "vaultsave") root.collapse();\n'
+     '    }\n',
+     '    function dismissVaultPrompt() {\n'
+     '        root.vaultPrompt = null;\n'
+     '        if (root.vaultSaveState !== "saving") { root.vaultSaveState = ""; root.vaultSaveMsg = ""; }   ' + TAG + '\n'
+     '        if (root.page === "vaultsave") root.collapse();\n'
+     '    }\n'
+     '\n'
+     '    ' + TAG + ': the save card\'s progress and result (VaultSavePage.qml)\n'
+     '    property string vaultSaveState: ""   // "" | saving | saved | local | error | exists\n'
+     '    property string vaultSaveMsg: ""\n'
+     '    property string vaultSaveLabel: ""\n'
+     '    property int    vaultSaveCode: 0\n'
+     '    property string vaultSaveErr: ""\n'
+     '    property real   vaultAuthAt: 0       // the polkit prompt opened or closed (ms)\n'
+     '    Connections {\n'
+     '        target: root\n'
+     '        function onAuthActiveChanged() {\n'
+     '            root.vaultAuthAt = Date.now();\n'
+     '            // copied just before the prompt: most likely the password for it\n'
+     '            if (root.authActive && root.vaultPrompt && root.vaultSaveState !== "saving") {\n'
+     '                root.vaultPrompt = null; root.vaultSaveState = ""; root.vaultSaveMsg = "";\n'
+     '            }\n'
+     '        }\n'
+     '        function onExpandedChanged() { if (!root.expanded) vaultCollapseCheck.restart(); }\n'
+     '    }\n'
+     '    Timer {   // collapsed for good (not a page swap): drop the prompt; a running save reports by notification\n'
+     '        id: vaultCollapseCheck\n'
+     '        interval: root.animMs + 80\n'
+     '        onTriggered: {\n'
+     '            if (root.expanded || root.vaultSaveState === "saving") return;\n'
+     '            root.vaultPrompt = null; root.vaultSaveState = ""; root.vaultSaveMsg = "";\n'
+     '        }\n'
+     '    }\n'
+     '    function vaultWhereLabel(out) {\n'
+     '        if (!root.vaultPrompt) return;\n'
+     '        var l = String(out || "").split("\\n");\n'
+     '        var title = String(l[0] || "").trim(), cls = String(l[1] || "").trim();\n'
+     '        title = title.replace(/\\s+[\\u2014\\u2013-]\\s+(Zen Browser|Zen|Mozilla Firefox|Firefox( Developer Edition| Nightly)?|LibreWolf|Floorp|Waterfox|Google Chrome|Chromium|Brave|Vivaldi|Microsoft\\u200b? Edge|Opera)$/i, "").trim();\n'
+     '        if (title.length > 80) title = title.slice(0, 79) + "\\u2026";\n'
+     '        var c = title.length ? title : cls.length ? cls.charAt(0).toUpperCase() + cls.slice(1) : "";\n'
+     '        if (c.length) root.vaultPrompt = { pw: root.vaultPrompt.pw, label: c };\n'
+     '    }\n'
+     '    function vaultSavePrompt(label, login) {\n'
+     '        if (!root.vaultPrompt || !root.vaultUnlocked || root.vaultSaveState === "saving") return;\n'
+     '        if (root.vaultHas(root.vaultPrompt.pw)) { root.vaultSaveState = "exists"; return; }\n'
+     '        root.vaultSaveLabel = String(label || "Untitled");\n'
+     '        root.vaultSaveMsg = ""; root.vaultSaveErr = ""; root.vaultSaveCode = 0;\n'
+     '        root.vaultSaveState = "saving";\n'
+     '        root.vaultAdd(root.vaultSaveLabel, login, root.vaultPrompt.pw);\n'
+     '    }\n'
+     '    function vaultSaveRetry() {\n'
+     '        if (!root.vaultUnlocked || (root.vaultSaveState !== "error" && root.vaultSaveState !== "local")) return;\n'
+     '        root.vaultSaveMsg = ""; root.vaultSaveErr = ""; root.vaultSaveCode = 0;\n'
+     '        root.vaultSaveState = "saving";\n'
+     '        root.vaultSave();\n'
+     '    }\n'
+     '    function vaultSaveStderr(text) {\n'
+     '        var t = String(text || "").trim();\n'
+     '        if (!t.length) return;\n'
+     '        console.warn("vault save: " + t);\n'
+     '        var lines = t.split("\\n"), last = "";\n'
+     '        for (var i = lines.length - 1; i >= 0 && !last.length; i--)\n'
+     '            if (lines[i].indexOf("vault-proton: ") === 0) last = lines[i].slice(14);\n'
+     '        root.vaultSaveErr = (last.length ? last : lines[lines.length - 1]).slice(0, 240);\n'
+     '    }\n'
+     '    function vaultSaveExited(code) {\n'
+     '        if (root.vaultSaveState !== "saving") return;\n'
+     '        root.vaultSaveCode = code;   // the last write wins: it carried the whole list again\n'
+     '        vaultSaveSettle.restart();\n'
+     '    }\n'
+     '    Timer {   // after stderr has arrived, and only once no other write follows\n'
+     '        id: vaultSaveSettle\n'
+     '        interval: 250\n'
+     '        onTriggered: {\n'
+     '            if (root.vaultSaveState !== "saving") return;\n'
+     '            if (pVaultSave.running || root.vaultDirty || vaultSaveTimer.running) return;\n'
+     '            root.vaultSaveFinish(root.vaultSaveCode, root.vaultSaveErr);\n'
+     '        }\n'
+     '    }\n'
+     '    function vaultSaveFinish(code, err) {\n'
+     '        var st = code === 0 ? "saved" : code === 4 ? "local" : "error";\n'
+     '        var msg = code === 0 ? ""\n'
+     '                : code === 4 ? "Proton Pass is unreachable. It will be added there on the next save."\n'
+     '                : err.length ? err.charAt(0).toUpperCase() + err.slice(1)\n'
+     '                : "Saving failed (exit code " + code + ").";\n'
+     '        root.vaultSaveState = st; root.vaultSaveMsg = msg;\n'
+     '        if (root.expanded && root.page === "vaultsave" && root.vaultPrompt) return;   // the card shows it\n'
+     '        root.vaultNotify(st === "saved" ? "Saved to Proton Pass" : st === "local" ? "Saved on this computer only"\n'
+     '                                        : "Couldn\'t save to Proton Pass",\n'
+     '                         st === "saved" ? root.vaultSaveLabel : msg, st === "error");\n'
+     '        root.vaultPrompt = null; root.vaultSaveState = ""; root.vaultSaveMsg = "";\n'
+     '    }\n'
+     '    Process { id: pVaultNotify }\n'
+     '    function vaultNotify(title, body, bad) {\n'
+     '        pVaultNotify.command = ["notify-send", "-a", "Proton Pass", "-i", bad ? "dialog-warning" : "dialog-password",\n'
+     '                                String(title), String(body || "")];\n'
+     '        pVaultNotify.running = true;\n'
+     '    }\n'),
+]
+
+
+# ---- v112-v113: no selected / hover pill anywhere (BUILD-SPEC, owner feedback r4). The island's tab
+# strip has no pill behind the current tab: its icon is filled / full white and its bold name shows;
+# every tab icon and logo is full white (never dimmed: main navigation, like X's sidebar). The page
+# tab, the gear / power / bell / close have no veil either: the icon fills on hover. pageIcon takes
+# its names from PkFeatures.js (one icon per feature: Updates is the same arrow as on Home, not a
+# box). Files: the selected rows / tiles show a check (bold name) instead of a tint and an outline,
+# no hover / current washes, no veils behind the toolbar's buttons, places and disks.
+NOPILL = '"transparent"   ' + TAG + ': no pill (BUILD-SPEC)'
+SHELL += [
+    ('import "PkSquircle.js" as Sq   ' + TAG + ': G2 corners\n',
+     'import "PkSquircle.js" as Sq   ' + TAG + ': G2 corners\n'
+     'import "PkFeatures.js" as Feat   ' + TAG + ': one icon per feature\n'),
+    ('    function pageIcon(p) {\n        return ({',
+     '    function pageIcon(p) {   ' + TAG + ': PkFeatures.js first (the same icon everywhere)\n        return Feat.icons[p] || ({'),
+    ("color: root.page === modelData.page ? root.pk.selected : root.pk.veil(0)   // v107: the kit's selected", "color: " + NOPILL),
+    ('kind: modelData.page === "main" ? "home" : "chat"; tint: root.page === modelData.page ? root.colFg : root.colMuted',
+     'kind: modelData.page === "main" ? "home" : "chat"; tint: root.colFg'),
+    ('                        Text { visible: modelData.page === "main"; anchors.verticalCenter: parent.verticalCenter\n'
+     '                               width: 19; horizontalAlignment: Text.AlignHCenter\n'
+     '                               text: String.fromCodePoint(0xF02DC); color: root.page === modelData.page ? root.colFg : root.colMuted\n'
+     '                               font { family: root.fontFam; pixelSize: 18 } }\n',
+     '                        PkIcon { visible: modelData.page === "main"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the kit\'s house: outline / filled\n'
+     '                                 name: "home"; size: 19; filled: root.page === "main"; color: root.colFg }\n'),
+    ("                                opacity: root.page === modelData.page ? 1 : 0.55 }\n", "                                opacity: 1 }   " + TAG + ": logos never dimmed\n", "all"),
+    ('                                 name: "discord-logo"; size: 18; filled: true\n'
+     '                                 color: root.page === modelData.page ? root.colFg : root.colMuted\n',
+     '                                 name: "discord-logo"; size: 18; filled: true\n'
+     '                                 color: root.colFg   ' + TAG + '\n'),
+    ('                                        opacity: root.page === "bots" ? 1 : 0.6\n', '                                        opacity: 1   ' + TAG + '\n'),
+    ('                               BotsGlyph { visible: !parent.b; anchors.centerIn: parent; size: 18\n'
+     '                                        color: root.page === "bots" ? root.colFg : root.colMuted }\n',
+     '                               BotsGlyph { visible: !parent.b; anchors.centerIn: parent; size: 18\n'
+     '                                        color: root.colFg }   ' + TAG + '\n'),
+    ("                color: root.pk.selected   // v107: the kit's selected\n", "                color: " + NOPILL + "\n"),
+    ('                color: gearMa.containsMouse ? root.pk.hover : "transparent"\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "gear-six"; size: root.pk.iMd; color: gearMa.containsMouse ? root.pk.fg : root.pk.soft }\n',
+     '                color: ' + NOPILL + '\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "gear-six"; size: root.pk.iMd; active: gearMa.containsMouse; color: root.pk.fg }\n'),
+    ('                color: powerMa.containsMouse ? root.pk.hover : "transparent"\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "power"; size: root.pk.iMd; color: powerMa.containsMouse ? root.pk.fg : root.pk.soft }\n',
+     '                color: ' + NOPILL + '\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "power"; size: root.pk.iMd; active: powerMa.containsMouse; color: root.pk.fg }\n'),
+    ('                color: bellMa.containsMouse || root.page === "notif" ? root.pk.hover : "transparent"\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: root.dnd ? "bell-slash" : "bell"; size: root.pk.iMd; filled: root.page === "notif"\n'
+     '                         color: bellMa.containsMouse || root.page === "notif" ? root.pk.fg : root.pk.soft }\n',
+     '                color: ' + NOPILL + '\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: root.dnd ? "bell-slash" : "bell"; size: root.pk.iMd; filled: root.page === "notif"\n'
+     '                         active: bellMa.containsMouse; color: root.pk.fg }\n'),
+    ('                color: keepCloseMa.containsMouse ? root.pk.hover : "transparent"\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "x"; size: root.pk.iMd; color: keepCloseMa.containsMouse ? root.pk.fg : root.pk.soft }\n',
+     '                color: ' + NOPILL + '\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: "x"; size: root.pk.iMd; active: keepCloseMa.containsMouse; color: root.pk.fg }\n'),
+]
+# no "Panacea" in a notification (BUILD-SPEC): the VPN's says VPN, a screenshot's Screenshot, the
+# small toasts their own title (Files, Battery). Panacea's own update notice keeps its name.
+SHELL += [
+    ('"--app-name", "Panacea VPN"', '"--app-name", "VPN"', "all"),
+    ('        pShotSay.command = ["notify-send", "-a", "Panacea", "-i", String(path),\n',
+     '        pShotSay.command = ["notify-send", "-a", "Screenshot", "-i", String(path),   ' + TAG + '\n'),
+    ('        pShotSay.command = ["notify-send", "-a", "Panacea",\n                            "-h", "int:transient:1",\n                            String(title), String(body)];\n',
+     '        pShotSay.command = ["notify-send", "-a", String(title),   ' + TAG + ': no "Panacea"\n                            "-h", "int:transient:1",\n                            String(title), String(body)];\n'),
+]
+FILES += [
+    ("                        color: row.dropTarget\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : row.isSelected\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.20)\n"
+     "                             : index === view.current ? Qt.rgba(1, 1, 1, 0.09)\n"
+     "                             : (rowMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : \"transparent\")\n",
+     "                        color: row.dropTarget   " + TAG + ": only a drop shows a tint; selected = check + bold\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : \"transparent\"\n"),
+    ("                        border.color: row.dropTarget ? view.sys.colOn\n"
+     "                                    : row.isSelected ? view.sys.colOn\n"
+     "                                    : \"transparent\"\n"
+     "                        border.width: (row.dropTarget || row.isSelected) ? 1 : 0\n",
+     "                        border.color: row.dropTarget ? view.sys.colOn : \"transparent\"   " + TAG + "\n"
+     "                        border.width: row.dropTarget ? 1 : 0\n"),
+    ("                        color: tile.dropTarget\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : tile.isSelected\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.20)\n"
+     "                             : index === view.current ? Qt.rgba(1, 1, 1, 0.09)\n"
+     "                             : (tileMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : \"transparent\")\n",
+     "                        color: tile.dropTarget   " + TAG + ": only a drop shows a tint; selected = check + bold\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : \"transparent\"\n"),
+    ("                        border.color: tile.dropTarget ? view.sys.colOn\n"
+     "                                    : tile.isSelected ? view.sys.colOn\n"
+     "                                    : \"transparent\"\n"
+     "                        border.width: (tile.dropTarget || tile.isSelected) ? 1 : 0\n",
+     "                        border.color: tile.dropTarget ? view.sys.colOn : \"transparent\"   " + TAG + "\n"
+     "                        border.width: tile.dropTarget ? 1 : 0\n"),
+    # the selected file's icon becomes the bold check (MDI check)
+    ("                                text: view.iconFor(row.model)\n"
+     "                                color: row.model.eType === \"d\" ? view.sys.colOn : view.sys.colMuted\n",
+     "                                text: row.isSelected ? String.fromCodePoint(0xF012C) : view.iconFor(row.model)   " + TAG + ": selected = the check\n"
+     "                                color: row.isSelected ? view.sys.colFg : row.model.eType === \"d\" ? view.sys.colOn : view.sys.colMuted\n"),
+    ("                                text: view.iconFor(tile.model)\n"
+     "                                color: tile.model.eType === \"d\" ? view.sys.colOn\n"
+     "                                                                : view.sys.colMuted\n",
+     "                                text: tile.isSelected ? String.fromCodePoint(0xF012C) : view.iconFor(tile.model)   " + TAG + ": selected = the check\n"
+     "                                color: tile.isSelected ? view.sys.colFg : tile.model.eType === \"d\" ? view.sys.colOn\n"
+     "                                                                : view.sys.colMuted\n"),
+    ('? view.sys.colHover : "transparent"', '? "transparent" : "transparent"', "all"),
+    ("                        color: placeMa.containsMouse ? view.sys.colHover\n"
+     "                             : (place.active ? Qt.rgba(1, 1, 1, 0.07) : \"transparent\")\n",
+     "                        color: \"transparent\"   " + TAG + ": no wash\n"),
+    ("                color: diskMa.containsMouse ? view.sys.colHover\n"
+     "                     : (disk.active ? Qt.rgba(1, 1, 1, 0.07) : \"transparent\")\n",
+     "                color: \"transparent\"   " + TAG + ": no wash\n"),
+    ("        color: itemMa.containsMouse && enabledItem\n"
+     "               ? (danger ? Qt.rgba(0.94, 0.27, 0.27, 0.18) : view.sys.colHover)\n"
+     "               : \"transparent\"\n",
+     "        color: \"transparent\"   " + TAG + ": no veil\n"),
+]
+
+
+# ---- v114 (build3, owner 2026-12-06): notifications as BUILD-SPEC "Notifications" says
+# (/tmp/pk/brands2 stack.png design A and claude.png). The toast card: the app tile concentric with
+# the card (36 px, r14 at the 12 px inset; PkAppTile), the card itself r26 while it shows (rIsland),
+# "App · project · now" (PkNotif.js: no "Panacea"; Claude Code = the real Claude logo, the island
+# chat's own Claude = the critter at 3 px, no disc), actions on one line with one white pill. A stack:
+# the waiting toasts peek under the card as up to two scaled black layers (NotifStack.qml) and the card
+# says "Show N more", which opens them as r14 blocks. Approvals: any notification carrying the
+# panacea-allow action (Claude Code's now say "Claude Code", not "Panacea Claude"), the command in a
+# nested r14 well, the countdown in the caption, Deny + a white "Allow once". The island chat's
+# finished reply (chat-patch v64: a "Panacea Claude" notification) opens the chat.
+# Also the hover rule (BUILD-SPEC "HOVER vs SELECTED"): hover = the subtle wash + a heavier outline
+# icon, selected = filled + bold with no pill: the tab strip, the gear / power / bell / close and
+# Files get their hover washes back (v112-v113 took them away with the selected pills).
+_TOAST_OLD = r'''        // ------------------------------------------ свёрнутое: уведомление
+        RowLayout {
+            id: toastCapsule
+            // Выше области нажатия карточки: сама она щелчки не перехватывает
+            // (это просто текст и иконки), зато крестик внутри остаётся
+            // доступным — иначе его накрыло бы прозрачной областью.
+            z: 110
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: 16
+            anchors.rightMargin: 14
+            anchors.topMargin: root.approvalToast ? 16 : 12
+            spacing: 12
+            visible: root.toastActive && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: root.animFast } }
+
+            // значок программы, если прислали
+            Rectangle {
+                // @TAG@
+                readonly property bool claude: root.notifApp === "Panacea Claude"
+                Layout.preferredWidth: claude ? 44 : 34
+                Layout.preferredHeight: claude ? 40 : 34
+                Layout.alignment: root.approvalToast ? Qt.AlignVCenter : Qt.AlignTop
+                radius: root.pk.rSmall   // @TAG@: kit
+                color: claude ? "transparent" : root.pk.veil(0.08)
+
+                Image {
+                    id: toastIcon
+                    anchors.fill: parent
+                    anchors.margins: 5
+                    source: root.notifImage
+                    // не Ready — значит не открылась: пусть лучше будет свой
+                    // значок, чем клетчатый прямоугольник «битой картинки»
+                    visible: source != "" && status === Image.Ready && !parent.claude
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
+                PkIcon {
+                    sys: root
+                    anchors.centerIn: parent
+                    visible: !toastIcon.visible && !parent.claude
+                    name: root.notifUrgent ? "warning-circle" : "bell"; filled: true; size: 18
+                    color: root.notifUrgent ? root.pk.accentText : root.pk.soft
+                }
+                // the pixel Claude, asking for you: arms wave in turn, feet tap, it blinks
+                Item {
+                    id: toastCritter
+                    visible: parent.claude
+                    anchors.centerIn: parent
+                    readonly property int px: 4
+                    property int frame: 0          // 0 left arm up, 1 rest, 2 right arm up, 3 rest
+                    property bool blink: false
+                    readonly property var frames: [
+                        ["..XXXXXXX..", "XXXXXXXXX..", "XXXEXXXEX..", "..XXXXXXXXX", "..XXXXXXXXX", "..XXXXXXX..", "..X.X.X.X.."],   // left arm up
+                        ["..XXXXXXX..", "..XXXXXXX..", "..XEXXXEX..", "XXXXXXXXXXX", "XXXXXXXXXXX", "..XXXXXXX..", ".X.X.X.X..."],   // rest
+                        ["..XXXXXXX..", "..XXXXXXXXX", "..XEXXXEXXX", "XXXXXXXXX..", "XXXXXXXXX..", "..XXXXXXX..", "..X.X.X.X.."],   // right arm up
+                        ["..XXXXXXX..", "..XXXXXXX..", "..XEXXXEX..", "XXXXXXXXXXX", "XXXXXXXXXXX", "..XXXXXXX..", ".X.X.X.X..."]]   // rest
+                    readonly property var rows: frames[frame]
+                    width: 11 * px; height: 7 * px
+                    Timer { interval: 260; repeat: true; running: toastCritter.visible
+                            onTriggered: toastCritter.frame = (toastCritter.frame + 1) % 4 }
+                    Timer { interval: 2600; repeat: true; running: toastCritter.visible
+                            onTriggered: { toastCritter.blink = true; critterUnblink.restart(); } }
+                    Timer { id: critterUnblink; interval: 150; onTriggered: toastCritter.blink = false }
+                    Grid {
+                        columns: 11
+                        y: toastCritter.frame % 2 === 0 ? -2 : 0     // a little hop on each wave
+                        Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                        Repeater {
+                            model: 77
+                            Rectangle {
+                                required property int index
+                                readonly property string ch: toastCritter.rows[Math.floor(index / 11)].charAt(index % 11)
+                                width: toastCritter.px; height: toastCritter.px
+                                color: ch === "." ? "transparent"
+                                     : ch === "E" && !toastCritter.blink ? "#141414" : "#d97757"
+                            }
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: root.approvalToast ? 7 : 2
+
+                Row {   // @TAG@: "App", a red dot when urgent, then the title (PkNotifCard's order)
+                    spacing: 6
+                    Rectangle { visible: root.notifUrgent; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: root.pk.accent }
+                    Text { text: root.notifApp || "Notification"; color: root.pk.muted
+                           font { family: root.pk.font; pixelSize: root.pk.tCaption; weight: Font.DemiBold } }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.notifSummary
+                    color: root.pk.fg
+                    elide: Text.ElideRight
+                    font { family: root.pk.font; pixelSize: root.pk.tEmph; weight: Font.DemiBold }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    // «Показывать текст в карточке» из настроек: выключено —
+                    // видно только приложение и заголовок
+                    visible: root.notifBody.length > 0 && (root.cfg.notifPreview || root.approvalToast)
+                    text: root.notifBody
+                    color: root.colMuted
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    // Спецификация разрешает в теле подмножество разметки
+                    // (<b>, <i>, <u>, <a>), и мы заявляем её поддержку в
+                    // bodyMarkupSupported. PlainText показывал теги как есть —
+                    // Telegram присылал «<b>Паша брат</b>» прямо текстом.
+                    textFormat: Text.StyledText
+                    font { family: root.pk.font; pixelSize: root.pk.tLabel }   // @TAG@
+                }
+
+            }
+
+            Column {
+                visible: root.approvalToast
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
+                Repeater {
+                    model: [{action:"panacea-deny", label:"×"}, {action:"panacea-allow", label:"✓"}]
+                    delegate: Rectangle {
+                        required property var modelData
+                        // @TAG@: the kit's buttons (Allow = primary, Deny = secondary), like the chat's approval card
+                        width: 76; height: apBtn.height; color: "transparent"
+                        PkButton { id: apBtn; sys: root; small: true; width: parent.width
+                                   kind: modelData.action === "panacea-allow" ? "primary" : "secondary"
+                                   text: kind === "primary" ? "Allow" : "Deny"
+                                   onClicked: root.replyAgentApproval(modelData.action) }
+                    }
+                }
+            }
+
+            // закрыть тост
+            PkIcon {   // @TAG@
+                sys: root
+                visible: !root.approvalToast
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 2
+                name: "x"; size: 14
+                color: closeMa.containsMouse ? root.pk.fg : root.pk.muted
+                MouseArea {
+                    id: closeMa
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { if (root.approvalToast && root.notifCurrent) root.notifCurrent.dismiss(); root.dismissToast(); }
+                }
+            }
+        }
+
+'''
+_TOAST_NEW = r'''        // ------------------------------------------ свёрнутое: уведомление
+        // @TAG@: the toast card (BUILD-SPEC "Notifications", brands2 stack.png / claude.png): the
+        // app's tile concentric at the inset (36 px, r 26 - 12 = 14; the island chat's own Claude =
+        // the critter, Claude Code = the real logo), "App · project · now", the title, the text; the
+        // actions on one line (one white pill); a stack shows "Show N more" and opens into r14 blocks.
+        ColumnLayout {
+            id: toastCapsule
+            // above the card's own click area (z 100): its buttons and blocks take their clicks
+            z: 110
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: root.pk.inset
+            spacing: 10
+            visible: root.toastActive && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: root.animFast } }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                PkAppTile {
+                    sys: root
+                    Layout.preferredWidth: 36; Layout.preferredHeight: 36
+                    Layout.alignment: Qt.AlignTop
+                    radius: root.pk.rSurface   // concentric: the card's 26 - the 12 inset
+                    kind: root.notifKind; source: root.notifImage; urgent: root.notifUrgent
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Row {
+                        spacing: 6
+                        Rectangle { visible: root.notifUrgent; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: root.pk.accent }
+                        Text { text: [Who.caption(root.notifApp, root.notifProject) || "Notification",
+                                      root.approvalToast ? Math.ceil(root.approvalToastRemaining / 1000) + " s left" : "now"].join(" · ")
+                               color: root.pk.muted
+                               font { family: root.pk.font; pixelSize: root.pk.tCaption } }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.notifSummary
+                        color: root.pk.fg
+                        elide: Text.ElideRight
+                        font { family: root.pk.font; pixelSize: root.pk.tEmph; weight: Font.Bold }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        // the "show text in the card" setting: off = the app and the title only
+                        visible: root.notifBody.length > 0 && root.cfg.notifPreview && !root.approvalToast
+                        text: root.notifBody
+                        color: root.pk.soft
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        textFormat: Text.StyledText   // the spec allows <b>, <i>, <u>, <a>
+                        font { family: root.pk.font; pixelSize: root.pk.tLabel }
+                    }
+                }
+                PkIconButton {   // forget it: under the pointer only
+                    sys: root
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: -7; Layout.rightMargin: -7
+                    visible: !root.approvalToast
+                    opacity: capsuleHover.hovered ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: root.pk.dFast } }
+                    icon: "x"; size: 14
+                    onClicked: root.dismissToast()
+                }
+            }
+            // an approval: the command in a nested r14 well at the inset
+            PkSquircle {
+                visible: root.approvalToast && root.notifBody.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: wellText.implicitHeight + 20
+                radius: root.pk.rSurface
+                color: root.pk.surface
+                Text {
+                    id: wellText
+                    x: 12; y: 10; width: parent.width - 24
+                    text: root.notifBody
+                    color: root.pk.fg
+                    wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight
+                    textFormat: Text.StyledText
+                    font { family: root.pk.font; pixelSize: root.pk.tLabel }
+                }
+            }
+            // the stack, opened: the waiting ones as r14 blocks, newest first (3, then "N more")
+            Repeater {
+                model: root.toastStackOpen ? root.toastQueue.slice().reverse().slice(0, root.toastStackN > 4 ? 3 : 4) : []
+                PkSquircle {
+                    id: blk
+                    required property var modelData
+                    readonly property var n: modelData.notif
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: blkCol.implicitHeight + 20
+                    radius: root.pk.rSurface
+                    color: blkMa.pressed ? root.pk.pressed : blkMa.containsMouse ? root.pk.surfaceHover : root.pk.surface
+                    Behavior on color { ColorAnimation { duration: root.pk.dFast } }
+                    Column {
+                        id: blkCol
+                        x: 12; y: 10; width: parent.width - 24; spacing: 2
+                        Item {
+                            width: parent.width; height: 16
+                            Text { width: parent.width - 60; elide: Text.ElideRight
+                                   text: blk.n ? String(blk.n.summary || Who.label(blk.n.appName)) : ""
+                                   color: root.pk.fg; font { family: root.pk.font; pixelSize: root.pk.tLabel; weight: Font.Bold } }
+                            Text { anchors.right: parent.right; text: root.agoText(blk.modelData.at)
+                                   color: root.pk.muted; font { family: root.pk.font; pixelSize: root.pk.tCaption } }
+                        }
+                        Text { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1
+                               visible: text !== ""
+                               text: blk.n ? String(blk.n.body || "").replace(/<[^>]*>/g, "").split("\n")[0] : ""
+                               color: root.pk.soft; font { family: root.pk.font; pixelSize: root.pk.tLabel } }
+                    }
+                    MouseArea { id: blkMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.openQueued(blk.modelData) }
+                }
+            }
+            Text {
+                visible: root.toastStackOpen && root.toastStackN > 4
+                Layout.leftMargin: 12
+                text: (root.toastStackN - 3) + " more"
+                color: root.pk.muted; font { family: root.pk.font; pixelSize: root.pk.tCaption }
+            }
+            // the actions, one line: text buttons, one white pill
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                visible: root.approvalToast || root.toastStackN > 0 || root.claudeReply
+                spacing: 4
+                PkTextButton { visible: root.approvalToast; sys: root; text: "Deny"; onClicked: root.replyAgentApproval("panacea-deny") }
+                Item { Layout.fillWidth: true }
+                PkTextButton { visible: !root.approvalToast && root.toastStackN > 0; sys: root
+                               text: root.toastStackOpen ? "Show less" : "Show " + root.toastStackN + " more"
+                               onClicked: root.toastStackOpen = !root.toastStackOpen }
+                PkTextButton { visible: !root.approvalToast && root.toastStackOpen; sys: root; text: "Dismiss all"; onClicked: root.clearToasts() }
+                PkTextButton { visible: root.claudeReply && !root.toastStackOpen; sys: root; text: "Open"; onClicked: root.activateNotification(root.notifCurrent) }
+                PkButton { sys: root; kind: "primary"; small: true
+                           text: root.approvalToast ? "Allow once" : root.claudeReply ? "Reply" : "Open"
+                           icon: root.claudeReply ? "arrow-bend-up-left" : ""
+                           onClicked: root.approvalToast ? root.replyAgentApproval("panacea-allow") : root.activateNotification(root.notifCurrent) }
+            }
+        }
+'''
+SHELL += [
+    ('import "PkFeatures.js" as Feat   ' + TAG + ': one icon per feature\n',
+     'import "PkFeatures.js" as Feat   ' + TAG + ': one icon per feature\n'
+     'import "PkNotif.js" as Who   ' + TAG + ': who a notification is from (no "Panacea")\n'),
+    ('    readonly property bool approvalToast: notifCurrent !== null\n'
+     '        && String(notifCurrent.appName || "").indexOf("Panacea ") === 0\n'
+     '        && (notifCurrent.actions',
+     '    readonly property bool approvalToast: notifCurrent !== null   ' + TAG + ': any app with our allow action\n'
+     '        && (notifCurrent.actions'),
+    ('        var isApproval = String(n.appName || "").indexOf("Panacea ") === 0\n'
+     '            && (n.actions',
+     '        var isApproval = (n.actions   ' + TAG + '\n'
+     '            || []).length > 0 && (n.actions'),
+    ('    readonly property bool toastActive: notifCurrent !== null && !expanded\n',
+     '    readonly property bool toastActive: notifCurrent !== null && !expanded\n'
+     '    // ' + TAG + ': the toast stack and who the toast is from\n'
+     '    readonly property int toastStackN: toastQueue.length   // waiting behind the shown one\n'
+     '    property bool toastStackOpen: false\n'
+     '    Connections { target: root; function onNotifCurrentChanged() { if (!root.notifCurrent) root.toastStackOpen = false; } }\n'
+     '    readonly property string notifProject: notifCurrent && notifCurrent.hints ? String(notifCurrent.hints["x-panacea-project"] || "") : ""\n'
+     '    readonly property string notifKind: Who.kind(notifApp)\n'
+     '    readonly property bool claudeReply: notifKind === "critter" && !approvalToast   // the island chat finished a reply\n'
+     '    function agoText(at) { var m = Math.floor((Date.now() - at) / 60000); return m < 1 ? "now" : m < 60 ? m + " min" : Math.floor(m / 60) + " h"; }\n'
+     '    function openQueued(item) {\n'
+     '        root.toastQueue = root.toastQueue.filter(function (x) { return x !== item; });\n'
+     '        if (item && item.notif) root.activateNotification(item.notif);\n'
+     '    }\n'
+     '    function clearToasts() { root.toastQueue = []; root.toastStackOpen = false; root.dismissToast(); }\n'),
+    ('    function activateNotification(what) {\n',
+     '    function activateNotification(what) {\n'
+     '        // ' + TAG + ': the island chat\'s own Claude (a finished reply): back to the chat\n'
+     '        if (what !== null && typeof what === "object" && Who.kind(what.appName) === "critter"\n'
+     '            && !(what.actions || []).some(a => String(a.identifier) === "panacea-allow")) {\n'
+     '            root.dismissToast(); root.page = "chat"; root.expanded = true; root.holdOpen = true; return;\n'
+     '        }\n'),
+    ('                : (root.cfg.islandRadius > 0 && !root.cfg.notchMode\n'
+     '                   ? root.cfg.islandRadius : root.zenBarShown',
+     '                : root.toastActive ? root.pk.rIsland   ' + TAG + ': the toast card is r26, its tile r14 at the inset\n'
+     '                : (root.cfg.islandRadius > 0 && !root.cfg.notchMode\n'
+     '                   ? root.cfg.islandRadius : root.zenBarShown'),
+    (_TOAST_OLD.replace("@TAG@", TAG), _TOAST_NEW.replace("@TAG@", TAG)),
+    ('            visible: root.toastActive && root.approvalToast\n'
+     '            color: root.pk.track   ' + TAG + '\n',
+     '            visible: false   ' + TAG + ': the countdown is in the caption\n'
+     '            color: root.pk.track\n'),
+    ('    Rectangle {\n        id: capsule\n',
+     '    NotifStack {   ' + TAG + ': the stack\'s back layers, under the toast card\n'
+     '        sys: root; card: capsule\n'
+     '        count: root.toastStackN\n'
+     '        shown: root.toastActive && !root.pillSide && !root.pillAtBottom && !root.toastStackOpen\n'
+     '               && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive\n'
+     '    }\n'
+     '    Rectangle {\n        id: capsule\n'),
+    # hover: the tabs (not the current one), the gear, power, bell and close
+    ('                    color: ' + NOPILL + '\n'
+     '                    Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n',
+     '                    color: tabMa.containsMouse && root.page !== modelData.page ? root.pk.hover : "transparent"   ' + TAG + ': hover wash; the current tab: filled + bold, no pill\n'
+     '                    Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n'),
+    ('                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.page = modelData.page; root.holdOpen = modelData.page === "chat"; } }\n',
+     '                    MouseArea { id: tabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.page = modelData.page; root.holdOpen = modelData.page === "chat"; } }\n'),
+] + [
+    ('                color: ' + NOPILL + '\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: ' + nm,
+     '                color: ' + ma + '.containsMouse ? root.pk.hover : "transparent"   ' + TAG + ': hover wash\n'
+     '                PkIcon { sys: root; anchors.centerIn: parent; name: ' + nm)
+    for ma, nm in (("gearMa", '"gear-six"'), ("powerMa", '"power"'), ("bellMa", 'root.dnd ? "bell-slash" : "bell"'), ("keepCloseMa", '"x"'))
+]
+FILES += [
+    ('Ma.containsMouse ? "transparent" : "transparent"', 'Ma.containsMouse ? view.sys.pk.hover : "transparent"', "all"),
+    ("                        color: row.dropTarget   " + TAG + ": only a drop shows a tint; selected = check + bold\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : \"transparent\"\n",
+     "                        color: row.dropTarget   " + TAG + ": a drop tints; hover = the wash; selected = check + bold, no wash\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : rowMa.containsMouse ? view.sys.pk.hover : \"transparent\"\n"),
+    ("                        color: tile.dropTarget   " + TAG + ": only a drop shows a tint; selected = check + bold\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : \"transparent\"\n",
+     "                        color: tile.dropTarget   " + TAG + ": a drop tints; hover = the wash; selected = check + bold, no wash\n"
+     "                               ? Qt.rgba(view.sys.colOn.r, view.sys.colOn.g,\n"
+     "                                         view.sys.colOn.b, 0.28)\n"
+     "                             : tileMa.containsMouse ? view.sys.pk.hover : \"transparent\"\n"),
+    ("                        color: \"transparent\"   " + TAG + ": no wash\n"
+     "                        Behavior on color { ColorAnimation { duration: 130 } }\n",
+     "                        color: placeMa.containsMouse ? view.sys.pk.hover : \"transparent\"   " + TAG + ": hover wash; the current place: no wash\n"
+     "                        Behavior on color { ColorAnimation { duration: 130 } }\n"),
+    ("                color: \"transparent\"   " + TAG + ": no wash\n"
+     "                Behavior on color { ColorAnimation { duration: 130 } }\n",
+     "                color: diskMa.containsMouse ? view.sys.pk.hover : \"transparent\"   " + TAG + ": hover wash\n"
+     "                Behavior on color { ColorAnimation { duration: 130 } }\n"),
+    ("        color: \"transparent\"   " + TAG + ": no veil\n"
+     "        opacity: enabledItem ? 1 : 0.35\n",
+     "        color: itemMa.containsMouse && enabledItem   " + TAG + ": hover wash\n"
+     "               ? (danger ? Qt.rgba(view.sys.pk.accent.r, view.sys.pk.accent.g, view.sys.pk.accent.b, 0.18) : view.sys.pk.hover)\n"
+     "               : \"transparent\"\n"
+     "        opacity: enabledItem ? 1 : 0.35\n"),
+]
+# ---- v115 (build4, owner 2026-12-06): the side rule and the real brand marks in the tab strip.
+# Side rule (BUILD-SPEC "UNIVERSAL ISLAND SIDE RULE", DESIGN "The side rule"): the strip's first icon
+# sits on 24 from the island side (tabs 14 in: a 40 px tab centres its icon 10.5 in), the gear's glyph
+# ends on w - 24; the toast card's text starts on 56 (36 px tile at the 12 inset + 8). Brand marks
+# (DESIGN "Brand marks"): Claude, Zen and Discord are PkIcon's baked logos (PkBrands.js): idle = the
+# outside outline, hover = heavier, the current tab = the clean solid logo; always white.
+SHELL += [
+    ("            anchors.leftMargin: 16\n            z: 65\n            spacing: 6\n",
+     "            anchors.leftMargin: 14   " + TAG + ": side rule: the first tab's icon on 24\n            z: 65\n            spacing: 6\n"),
+    ("            anchors.right: parent.right; anchors.rightMargin: 18\n            z: 65; width: 34; height: 34; radius: 17\n",
+     "            anchors.right: parent.right; anchors.rightMargin: 17   " + TAG + ": the gear's glyph ends on w - 24\n            z: 65; width: 34; height: 34; radius: 17\n"),
+    ('                                        visible: modelData.page === "chat" && tabClaudeLogo.status !== Image.Ready }\n',
+     '                                        visible: false }   ' + TAG + ': Claude is PkIcon\'s baked logo\n'),
+    ('                        Image { id: tabClaudeLogo; visible: modelData.page === "chat" && status === Image.Ready\n'
+     '                                anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17\n'
+     '                                sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true\n'
+     '                                source: "file://" + Quickshell.env("HOME") + "/.config/panacea-claude/claude-logo.svg"\n'
+     '                                opacity: 1 }   ' + TAG + ': logos never dimmed\n',
+     '                        PkIcon { visible: modelData.page === "chat"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the real logo, outline / solid\n'
+     '                                 name: "claude"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
+    ('                        Image { visible: modelData.page === "zentab" && status === Image.Ready\n'
+     '                                anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17\n'
+     '                                sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true\n'
+     '                                source: Qt.resolvedUrl("zen-logo.svg")\n'
+     '                                opacity: 1 }   ' + TAG + ': logos never dimmed\n',
+     '                        PkIcon { visible: modelData.page === "zentab"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the real logo, outline / solid\n'
+     '                                 name: "zen"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
+    ('                                 name: "discord-logo"; size: 18; filled: true\n'
+     '                                 color: root.colFg   ' + TAG + '\n',
+     '                                 name: "discord"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse\n'
+     '                                 color: root.colFg   ' + TAG + ': the real logo, outline / solid\n'),
+    ('                                 name: "home"; size: 19; filled: root.page === "main"; color: root.colFg }\n',
+     '                                 name: "home"; size: 19; filled: root.page === "main"; active: tabMa.containsMouse; color: root.colFg }   ' + TAG + ': hover = heavier\n'),
+    ('            RowLayout {\n'
+     '                Layout.fillWidth: true\n'
+     '                spacing: 12\n'
+     '                PkAppTile {\n',
+     '            RowLayout {\n'
+     '                Layout.fillWidth: true\n'
+     '                spacing: 8   ' + TAG + ': the text on 56 (36 px tile at the 12 inset + 8)\n'
+     '                PkAppTile {\n'),
+]
+# ---- v116 (build5, owner 2026-12-06): every tab-strip icon is PkIcon (outline / heavier on hover /
+# filled when current, always white), the hover pill is the kit's wash (PkHoverWash, G2) on hover only,
+# never on the current tab; (the Bots tab stays the animated orb: v117 took back the static bot face);
+# no grey press anywhere (DESIGN "Hover vs selected": pressed = no extra veil).
+SHELL += [
+    ('                    color: tabMa.containsMouse && root.page !== modelData.page ? root.pk.hover : "transparent"   ' + TAG + ': hover wash; the current tab: filled + bold, no pill\n',
+     '                    color: "transparent"   ' + TAG + ': the wash below on hover; the current tab: filled + bold, no pill\n'
+     '                    PkHoverWash { sys: root; radius: height / 2; hovered: tabMa.containsMouse && root.page !== modelData.page }\n'),
+    # (v117: the Bots tab's replacement by the static bot face is gone: the tab is the animated orb again)
+    ('                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 17; filled: true; color: root.colFg }\n'
+     '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.colFg }   // v92: boopis mark\n',
+     '                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 19; filled: true; color: root.colFg }   ' + TAG + ': the current page: filled\n'
+     '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.colFg }   // v92: boopis mark (v117: back, as before v116)\n'),
+    ('                    color: blkMa.pressed ? root.pk.pressed : blkMa.containsMouse ? root.pk.surfaceHover : root.pk.surface\n',
+     '                    color: blkMa.containsMouse ? root.pk.surfaceHover : root.pk.surface   ' + TAG + ': no grey press\n'),
+] + [
+    ('                color: ' + ma + '.containsMouse ? root.pk.hover : "transparent"   ' + TAG + ': hover wash\n',
+     '                color: "transparent"   ' + TAG + ': the kit\'s wash\n'
+     '                PkHoverWash { sys: root; radius: height / 2; hovered: ' + ma + '.containsMouse }\n')
+    for ma in ("gearMa", "powerMa", "bellMa", "keepCloseMa")
+]
+# ---- v117 (build6, owner 2026-12-06): the tab strip's hover pill reads (it was the .04 `hover` wash: on pure
+# black it doesn't show; now `hoverPill`, .10, on hover only, never on the current tab; the gear / power /
+# bell / close beside the tabs the same), and the collapsed island's compact pills (IslandPill.qml,
+# BUILD-SPEC "Missing island states", brands2/out/claude.png, brands3/out/states3.png): a toast is a pill
+# that grows into its card on hover; an approval a pill with the red dot and the countdown that opens its
+# card on a click; "Allowed once" with the thick check for 1.5 s after Allow; the island chat's Claude at
+# work (the critter waving, its step, the elapsed time) and asking (arm up + red dot, until seen).
+SHELL += [
+    ('                    PkHoverWash { sys: root; radius: height / 2; hovered: tabMa.containsMouse && root.page !== modelData.page }\n',
+     '                    PkHoverWash { sys: root; anchors.fill: undefined; width: 34; height: 34; radius: 17; anchors.verticalCenter: parent.verticalCenter; x: (modelData.page === "main" ? 20 : 21) - 17; tone: root.pk.hoverPill; hovered: tabMa.containsMouse && root.page !== modelData.page }   ' + TAG + ': a round pill centred on the icon (v118)\n'),
+] + [
+    ('                PkHoverWash { sys: root; radius: height / 2; hovered: ' + ma + '.containsMouse }\n',
+     '                PkHoverWash { sys: root; radius: height / 2; tone: root.pk.hoverPill; hovered: ' + ma + '.containsMouse }\n')
+    for ma in ("gearMa", "powerMa", "bellMa", "keepCloseMa")
+] + [
+    # the state
+    ("    readonly property bool toastActive: notifCurrent !== null && !expanded\n",
+     "    readonly property bool toastActive: (notifCurrent !== null || allowedText !== \"\") && !expanded   " + TAG + ": or the \"Allowed once\" pill\n"
+     "    // " + TAG + ": the compact pills (IslandPill.qml). The toast is a pill while the pointer is away and grows\n"
+     "    // into its card on hover; an approval opens its card on a click; \"Allowed once\" shows 1.5 s after Allow.\n"
+     "    property bool approvalOpen: false\n"
+     "    property bool toastSeen: false\n"
+     "    property string allowedText: \"\"\n"
+     "    Timer { id: allowedTimer; interval: 1500; onTriggered: root.allowedText = \"\" }\n"
+     "    readonly property bool notifHintAsks: notifCurrent && notifCurrent.hints ? String(notifCurrent.hints[\"x-panacea-asks\"] || \"\") === \"1\" : false\n"
+     "    readonly property bool toastAsks: notifCurrent !== null && notifKind === \"critter\" && !approvalToast\n"
+     "                                      && (notifHintAsks || /\\?\\s*$/.test(notifSummary))\n"
+     "    readonly property bool toastCompact: toastActive && !pillSide && !toastStackOpen\n"
+     "        && (notifCurrent === null || (approvalToast ? !approvalOpen : !capsuleHover.hovered))\n"
+     "    // the island chat's Claude at work (~/.cache/panacea-claude/live.json, the bridge): the working pill\n"
+     "    property bool chatLiveBusy: false\n"
+     "    property string chatLiveStep: \"\"\n"
+     "    property real chatLiveStarted: 0\n"
+     "    FileView { id: chatLiveFile; path: Quickshell.env(\"HOME\") + \"/.cache/panacea-claude/live.json\"; printErrors: false\n"
+     "        onLoaded: { try { var j = JSON.parse(text()), st = j.steps || [], s = \"\";\n"
+     "                          for (var i = st.length - 1; i >= 0; i--) if (st[i].k === \"tool\" || st[i].k === \"text\") { s = String(st[i].t || \"\"); break; }\n"
+     "                          root.chatLiveStep = s.split(\"\\n\")[0].slice(0, 160); root.chatLiveStarted = Number(j.started || 0);\n"
+     "                          root.chatLiveBusy = !!j.busy; } catch (e) {} } }\n"
+     "    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: !root.expanded\n"
+     "            onTriggered: chatLiveFile.reload(); onRunningChanged: if (!running) root.chatLiveBusy = false }\n"
+     "    readonly property bool chatPillShown: chatLiveBusy && !expanded && !toastActive && !osdActive && !btToastActive && !wifiToastActive\n"
+     "        && !acToastActive && !recPickActive && !voxActive && !splitOn && !botsPillShown && !mpvShown && !zenBarShown && !pillSide && !fileOverIsland\n"
+     "    readonly property string toastPillMode: toastCompact ? (notifCurrent === null ? \"allowed\" : approvalToast ? \"approval\" : toastAsks ? \"asks\" : \"toast\")\n"
+     "                                          : chatPillShown ? \"working\" : \"\"\n"
+     "    Connections { target: root\n"
+     "        function onNotifCurrentChanged() { root.approvalOpen = false; root.toastSeen = false; if (root.notifCurrent) { root.allowedText = \"\"; allowedTimer.stop(); } } }\n"
+     "    Connections { target: capsuleHover\n"
+     "        function onHoveredChanged() { if (capsuleHover.hovered && root.notifCurrent && root.toastActive) root.toastSeen = true; } }\n"
+     "    // what an Allow allowed: the command (an approval's last line), else who asked\n"
+     "    function allowedLine() {\n"
+     "        var l = root.notifBody.replace(/<[^>]*>/g, \"\").split(/\\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });\n"
+     "        var c = l.length ? l[l.length - 1].replace(/&lt;/g, \"<\").replace(/&gt;/g, \">\").replace(/&quot;/g, '\"').replace(/&amp;/g, \"&\") : \"\";\n"
+     "        return c ? (c.length > 48 ? c.slice(0, 47) + \"…\" : c) : (Who.caption(root.notifApp, root.notifProject) || \" \");\n"
+     "    }\n"),
+    ("                actions[i].invoke(); root.dismissToast(); return;\n",
+     "                var said = actionId === \"panacea-allow\" ? root.allowedLine() : \"\";   " + TAG + ": then the \"Allowed once\" pill\n"
+     "                actions[i].invoke(); root.dismissToast();\n"
+     "                if (said) { root.allowedText = said; allowedTimer.restart(); }\n"
+     "                return;\n"),
+    ("            if (capsuleHover.hovered) { toastTimer.interval = 1200; restart(); return; }\n",
+     "            if (root.toastAsks && !root.toastSeen) { toastTimer.interval = 1500; restart(); return; }   " + TAG + ": a question stays until seen\n"
+     "            if (capsuleHover.hovered) { toastTimer.interval = 1200; restart(); return; }\n"),
+    # the island's size and corners
+    ("                : root.toastActive ? 440\n",
+     "                : root.toastActive ? (root.toastCompact ? capsule.evenUp(toastPill.implicitWidth) : 440)   " + TAG + ": the pill / the card\n"),
+    ("                : root.pillSide  ? capsule.evenUp(Math.max(vertCapsule.implicitHeight + 30,\n",
+     "                : root.chatPillShown ? capsule.evenUp(toastPill.implicitWidth)   " + TAG + ": Claude at work\n"
+     "                : root.pillSide  ? capsule.evenUp(Math.max(vertCapsule.implicitHeight + 30,\n"),
+    ("                : root.toastActive\n                ? toastCapsule.implicitHeight + 24 :",
+     "                : root.toastActive\n                ? (root.toastCompact ? root.pillH : toastCapsule.implicitHeight + 24) :"),
+    ("                : root.toastActive ? root.pk.rIsland   ",
+     "                : root.toastActive && !root.toastCompact ? root.pk.rIsland   "),
+    # the card: only when not compact; its click opens an approval's card first
+    ("            visible: root.toastActive && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive\n"
+     "            opacity: visible ? 1 : 0\n",
+     "            visible: root.toastActive && root.notifCurrent !== null && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive\n"
+     "            enabled: !root.toastCompact   " + TAG + ": the pill shows instead; the card comes as the island grows\n"
+     "            opacity: visible && !root.toastCompact ? Math.max(0, Math.min(1, (capsule.height - root.pillH - 10) / 30)) : 0\n"),
+    ("            onClicked: if (root.notifCurrent) root.activateNotification(root.notifCurrent)\n",
+     "            onClicked: { if (root.approvalToast && !root.approvalOpen) { root.approvalOpen = true; return; }   " + TAG + ": the approval pill opens its card\n"
+     "                         if (root.notifCurrent) root.activateNotification(root.notifCurrent); }\n"),
+    ("               && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive\n",
+     "               && !root.btToastActive && !root.wifiToastActive && !root.acToastActive && !root.recPickActive && !root.voxActive\n"
+     "               && !root.toastCompact   " + TAG + ": no stack layers under a pill\n"),
+    # the clock and the mascot give way to the working pill; the pill itself
+    ("                     && !root.osdActive && !root.toastActive && !root.zenBarShown && !root.mpvShown && !root.botsPillShown   " + TAG + "\n",
+     "                     && !root.osdActive && !root.toastActive && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown   " + TAG + "\n"),
+    ("        Mascot { id: mascot; sys: root; anchors.centerIn: parent; z: 10; visible: active && !root.pillSide && !root.zenBarShown && !root.mpvShown && !root.botsPillShown }   " + TAG + "\n",
+     "        Mascot { id: mascot; sys: root; anchors.centerIn: parent; z: 10; visible: active && !root.pillSide && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown }   " + TAG + "\n"
+     "        IslandPill { id: toastPill; sys: root; z: 105; width: parent.width; height: root.pillH   " + TAG + ": the compact pills\n"
+     "                     y: root.pillAtBottom ? parent.height - height : 0; hostH: parent.height; mode: root.toastPillMode }\n"),
+]
+# Claude Code's approval and attention notifications (Panacea's agent scripts): ordinary app
+# notifications, in English, as "Claude Code" with the session's folder (x-panacea-project hint).
+AGENT_APPROVAL = [
+    ("    body = html.escape(tool + ': ' + text)\n"
+     "    result = subprocess.run(['notify-send', '--app-name', 'Panacea ' + agent,\n"
+     "        '--icon', 'dialog-question', '--urgency', 'normal', '--expire-time', '30000',\n"
+     "        '--action=panacea-allow=Разрешить', '--action=panacea-deny=Отклонить',\n"
+     "        agent + ': требуется подтверждение', body],\n",
+     "    # " + TAG + ": an ordinary app notification: \"Claude Code · <folder>\", English, no \"Panacea\"\n"
+     "    body = html.escape(text)\n"
+     "    project = os.path.basename(str(data.get('cwd') or '').rstrip('/'))\n"
+     "    result = subprocess.run(['notify-send', '--app-name', 'Claude Code' if agent == 'Claude' else agent,\n"
+     "        '--icon', 'dialog-question', '--urgency', 'normal', '--expire-time', '30000',\n"
+     "        '--hint', 'string:x-panacea-project:' + project,\n"
+     "        '--action=panacea-allow=Allow once', '--action=panacea-deny=Deny',\n"
+     "        'Run a command?', body],\n"),
+]
+AGENT_NOTIFY = [
+    ('    body = str(details.get("description") or details.get("command") or tool or "Требуется подтверждение")\n'
+     '    title = "Codex: требуется подтверждение"\n'
+     'else:\n'
+     '    title = "Claude Code: требуется внимание"\n'
+     '    body = str(event.get("message") or "Откройте Claude Code, чтобы ответить")\n',
+     '    body = str(details.get("description") or details.get("command") or tool or "Open Codex to answer")\n'
+     '    title = "Needs your approval"   # ' + TAG + ': English; the app name says who\n'
+     'else:\n'
+     '    title = "Needs your attention"\n'
+     '    body = str(event.get("message") or "Open Claude Code to answer")\n'),
+    ('    subprocess.run(["notify-send", "--app-name", agent, "--icon", "dialog-question",\n'
+     '                    "--urgency", "normal", title, body],\n',
+     '    project = os.path.basename(str(event.get("cwd") or "").rstrip("/"))   # ' + TAG + ': the session\'s folder\n'
+     '    subprocess.run(["notify-send", "--app-name", "Claude Code" if agent in ("Claude", "Claude Code") else agent,\n'
+     '                    "--icon", "dialog-question", "--urgency", "normal",\n'
+     '                    "--hint", "string:x-panacea-project:" + project, title, body],\n'),
+]
+
+
+# ---- v119: the island OSD (volume / brightness / mic / night light) is drawn by IslandToasts.qml
+# (build 7, screens-patch): Panacea's osdCapsule / nightCapsule hidden, the capsule sized from it.
+SHELL += [
+    ('            visible: root.osdActive && root.osdKind !== "night"\n',
+     '            visible: false   ' + TAG + ': IslandToasts draws the OSD\n'),
+    ('            visible: root.osdActive && root.osdKind === "night"\n',
+     '            visible: false   ' + TAG + ': IslandToasts draws the night OSD\n'),
+    ('        IslandToasts { sys: root; anchors.fill: parent; z: 110 }',
+     '        IslandToasts { id: islandToasts; osdHooked: true; sys: root; anchors.fill: parent; z: 110 }'),
+    ("""                : root.osdActive ? capsule.evenUp((root.osdKind === "night"
+                                                   ? nightCapsule.implicitWidth
+                                                   : osdCapsule.implicitWidth) + 32)
+""",
+     """                : root.osdActive ? capsule.evenUp(islandToasts.osdWidth + 32)   """ + TAG + """: IslandToasts' OSD
+"""),
+]
+
+# ---- v120: owner: no per-step island updates while the island chat works; only a finished reply,
+# a question or an approval reach the closed island. The working pill is off (clock / mascot stay).
+SHELL += [
+    ("    readonly property bool chatPillShown: chatLiveBusy && !expanded",
+     "    readonly property bool chatPillShown: false && chatLiveBusy && !expanded"),
+]
+
+# ---- v121 (build 8): the island file picker's bar on the kit and the side rule: saving = a muted "Save as",
+# the name field (no outline, `surface`, text on the side rule), Cancel as a text button and ONE white pill
+# "Save here" reaching the 12 inset (concentric with the island's corner); opening = Cancel + the white pill.
+SHELL += [
+    ('            RowLayout {\n                id: pickBar\n                visible: filesWrap.pick !== null\n                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }\n                height: 34; spacing: 10\n                Rectangle {\n                    visible: filesWrap.saving\n                    Layout.fillWidth: true; Layout.preferredHeight: 34\n                    radius: 17; color: Qt.rgba(1, 1, 1, 0.06); border.color: root.colLine; border.width: 1\n                    TextInput {\n                        id: nameField\n                        anchors { fill: parent; leftMargin: 16; rightMargin: 16 }\n                        verticalAlignment: TextInput.AlignVCenter\n                        text: filesWrap.pick ? String(filesWrap.pick.name || "") : ""\n                        color: root.colFg; selectionColor: Qt.rgba(1, 1, 1, 0.25); clip: true\n                        font { family: root.fontFam; pixelSize: 13 }\n                        Keys.onReturnPressed: filesWrap.accept()\n                        Keys.onEscapePressed: root.endIslandPick(false, [])\n                    }\n                }\n                Item { visible: !filesWrap.saving; Layout.fillWidth: true }\n                Repeater {\n                    model: [{ text: root.tr("Отмена"), accept: false },\n                            { text: String((filesWrap.pick && filesWrap.pick.accept) || "") ||\n                                    (filesWrap.saving ? "Save" : filesWrap.folders ? "Use this folder" : "Open"), accept: true }]\n                    delegate: Rectangle {\n                        required property var modelData\n                        Layout.preferredWidth: Math.max(112, label.implicitWidth + 36); Layout.preferredHeight: 34\n                        radius: 17\n                        color: modelData.accept ? root.colFg : Qt.rgba(1, 1, 1, 0.09)\n                        opacity: modelData.accept && !filesWrap.canAccept ? 0.4 : 1\n                        Text { id: label; anchors.centerIn: parent; text: modelData.text\n                               color: modelData.accept ? root.colBg : root.colFg; font.family: root.fontFam }\n                        MouseArea {\n                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor\n                            enabled: !modelData.accept || filesWrap.canAccept\n                            onClicked: modelData.accept ? filesWrap.accept() : root.endIslandPick(false, [])\n                        }\n                    }\n                }\n            }\n',
+     r"""            RowLayout {   """ + TAG + r""": the picker's bar (kit, side rule)
+                id: pickBar
+                visible: filesWrap.pick !== null
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 34; spacing: 8
+                Text {
+                    visible: filesWrap.saving
+                    Layout.leftMargin: root.pk.side
+                    text: "Save as"
+                    color: root.pk.muted
+                    font { family: root.pk.font; pixelSize: root.pk.tLabel }
+                }
+                Rectangle {
+                    visible: filesWrap.saving
+                    Layout.fillWidth: true; Layout.preferredHeight: 34
+                    radius: height / 2
+                    color: nameField.activeFocus ? root.pk.surfaceHover : root.pk.surface
+                    TextInput {
+                        id: nameField
+                        anchors { fill: parent; leftMargin: root.pk.side; rightMargin: root.pk.side }
+                        verticalAlignment: TextInput.AlignVCenter
+                        text: filesWrap.pick ? String(filesWrap.pick.name || "") : ""
+                        color: root.pk.fg; selectionColor: root.pk.selection; selectByMouse: true; clip: true
+                        font { family: root.pk.font; pixelSize: root.pk.tBody }
+                        Keys.onReturnPressed: filesWrap.accept()
+                        Keys.onEscapePressed: root.endIslandPick(false, [])
+                    }
+                }
+                Item { visible: !filesWrap.saving; Layout.fillWidth: true }
+                PkTextButton {
+                    sys: root
+                    Layout.preferredHeight: 34
+                    text: "Cancel"
+                    onClicked: root.endIslandPick(false, [])
+                }
+                PkButton {
+                    sys: root
+                    kind: "primary"
+                    Layout.preferredHeight: 34
+                    Layout.preferredWidth: Math.max(112, implicitWidth)
+                    text: filesWrap.saving ? "Save here"
+                        : String((filesWrap.pick && filesWrap.pick.accept) || "") || (filesWrap.folders ? "Use this folder" : "Open")
+                    enabled: filesWrap.canAccept
+                    onClicked: filesWrap.accept()
+                }
+            }
+"""),
+    # the shell's tooltip (the player title...): the kit's raised surface, no outline, no overshoot
+    ("""        color: Qt.rgba(0.04, 0.04, 0.05, 0.98)
+        border.color: root.colLine
+        border.width: 1
+
+        scale: root.tipText.length > 0 ? 1 : 0.92
+        transformOrigin: Item.Right
+        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+""",
+     """        color: root.pk.raised   """ + TAG + """: the kit's raised surface, no outline
+
+        scale: root.tipText.length > 0 ? 1 : 0.97
+        transformOrigin: Item.Right
+        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+"""),
+]
+
+# ---- v122 (build 9): the Super+Tab overview sits on the blurred, dimmed desktop (owner: option A with a blurred
+# backdrop, not solid black): one still frame of the screen through the same ScreencopyView + MultiEffect blur
+# Launchpad uses, dimmed with `bg` so the cards read; blur + dim cached in one layer (a still texture per frame:
+# the live window frames keep 60 fps on Iris Xe). The frame is taken while the layer is still clear; the overview
+# fades in once it is there (or after 250 ms without one, on a plain dark dim). The overview itself:
+# screens-patch mod_overview.py. And the "Typing in the island" tag: raised, no outline.
+SHELL += [
+    ("""        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0, 0, 0, 0.55)
+            opacity: root.overviewOpen ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+        }
+""", """        Item {   """ + TAG + """: the blurred, dimmed desktop under the overview
+            id: ovBackdrop
+            anchors.fill: parent
+            readonly property bool ready: ovShot.hasContent || ovLate.done
+            ScreencopyView {
+                id: ovShot
+                anchors.fill: parent
+                captureSource: root.screen
+                live: false
+                paintCursor: false
+                visible: false
+                layer.enabled: true
+            }
+            Timer { id: ovLate; property bool done: false; interval: 250; running: true; onTriggered: done = true }
+            Item {
+                anchors.fill: parent
+                opacity: ovBackdrop.ready ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: root.pk.dBase; easing.type: Easing.OutCubic } }
+                layer.enabled: true
+                MultiEffect {
+                    anchors.fill: parent
+                    source: ovShot
+                    visible: ovShot.hasContent
+                    autoPaddingEnabled: false
+                    blurEnabled: true
+                    blurMax: 64
+                    blur: 1.0
+                    blurMultiplier: 1.2
+                    saturation: 0.2
+                }
+                Rectangle { anchors.fill: parent; color: root.pk.bg; opacity: ovShot.hasContent ? 0.5 : 0.85 }
+            }
+        }
+"""),
+    ("""        OverviewView {
+            anchors.fill: parent
+            sys: root
+        }
+""", """        OverviewView {
+            anchors.fill: parent
+            sys: root
+            opacity: ovBackdrop.ready ? 1 : 0   """ + TAG + """: shown once the desktop frame is in
+            Behavior on opacity { NumberAnimation { duration: root.pk.dBase; easing.type: Easing.OutCubic } }
+        }
+"""),
+    ('        color: "#000000"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)\n',
+     '        color: root.pk.raised   ' + TAG + ': raised, no outline\n'),
+]
+
+
+# ---- v123: macOS-like elevation (ui/PkIslandShadow.qml): none while collapsed on its edge, a soft
+# two-layer shadow when the island opens, shows a toast card or floats; same for the detached panel.
+SHELL += [
+    ('    NotifStack {   ',
+     """    PkIslandShadow {   """ + TAG + """: the island's shadow
+        card: capsule
+        dx: root.dragDX; dy: root.dragDY
+        radius: Math.max(capsule.bottomLeftRadius, capsule.topLeftRadius)
+        lift: (root.expanded && !root.cfg.pillKeepVisible) || root.settingsMode || (root.toastActive && !root.toastCompact) ? 1
+              : root.floating ? 0.55 : 0
+        atTop: root.pillAtTop && capsule.topLeftRadius < 1
+        atBottom: root.pillAtBottom && capsule.bottomLeftRadius < 1
+        atLeft: root.pillAtLeft && capsule.topLeftRadius < 1
+        atRight: root.pillAtRight && capsule.topRightRadius < 1
+    }
+    PkIslandShadow {   """ + TAG + """: the detached panel's shadow
+        z: 49
+        card: detachedPanel
+        radius: root.pk.rIsland
+        lift: 1
+    }
+    NotifStack {   """),
+]
+
+# ---- v124: owner: one hover grey everywhere (the kit's .12), Panacea's own views included
+SHELL += [
+    ('readonly property color colHover:  Qt.rgba(colFg.r, colFg.g, colFg.b, 0.10)',
+     'readonly property color colHover:  Qt.rgba(colFg.r, colFg.g, colFg.b, 0.12)'),
+]
+
 def plan(path, repl):
     """-> (new text, pristine text to save or None), or None if an anchor is missing."""
     cur = open(path, encoding="utf-8").read()
@@ -2552,7 +3727,7 @@ def write(path, text):
 
 
 def main():
-    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL)]
+    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL), (os.path.join(D, "scripts", "agent-approval.py"), AGENT_APPROVAL), (os.path.join(D, "scripts", "agent-notify.py"), AGENT_NOTIFY)]
     plans = []
     for path, repl in targets:
         p = plan(path, repl)
@@ -2563,7 +3738,7 @@ def main():
     changed = False
     here = os.path.dirname(os.path.abspath(__file__))
     kit = sorted(n for n in os.listdir(os.path.join(here, "..", "ui")) if n.startswith("Pk") and n.endswith((".qml", ".js"))) if os.path.isdir(os.path.join(here, "..", "ui")) else []
-    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
+    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "NotifStack.qml", "IslandPill.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
         src = os.path.join(here, name)
         if not os.path.exists(src):
             src = os.path.join(here, "..", "ui", name)   # the design kit (PkMorph)
@@ -2584,6 +3759,15 @@ def main():
                 write(dst + ".pristine", cur)
             write(dst, body)
             changed = True
+    for name, repl in SETPAGES.items():   # v110: optional, page by page
+        path = os.path.join(D, name)
+        if not os.path.exists(path):
+            continue
+        p = plan(path, repl)
+        if p is None:
+            print(f"portal-patch: {name} skipped (Panacea changed it)", file=sys.stderr)
+            continue
+        plans.append((path, p))
     for path, (out, pristine) in plans:   # FilesView first: shell.qml uses its new signal
         if pristine is not None:
             write(path + ".pristine", pristine)

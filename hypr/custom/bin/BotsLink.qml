@@ -16,6 +16,8 @@ Item {
     property bool running: false             // the boopis app is open (even with its Local API off)
     property string why: "closed"            // closed (boopis not running) | off (its Local API is off) | nohome (never set up) | error
     property var bots: []
+    // read the bots' faces ahead (OrbStore.preload), so changing bot never waits on a file
+    onBotsChanged: if (sys && sys.orbs) sys.orbs.preload(bots.map(function (b) { return b.shape; }))
     property string current: ""
     property var threads: ({})               // bot id -> [{id, who, text, done}]
     property var steps: ({})                 // bot id -> [{text, done}] of the turn in progress

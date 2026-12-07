@@ -20,7 +20,7 @@ FocusScope {
     property string chatId: ""
     readonly property bool ready: link.up && link.bots.length > 0
     width: 400
-    implicitHeight: !ready ? empty.implicitHeight + 2 * t.pad
+    implicitHeight: !ready ? empty.implicitHeight + t.pad
                   : sub === "chat" ? Math.min(520, sys.pageMaxH || 545)
                   : sub === "team" ? Math.min(team.item ? team.item.implicitHeight : 200, sys.pageMaxH || 545)
                   : view.implicitHeight
@@ -168,7 +168,7 @@ FocusScope {
     Column {
         id: empty
         visible: !pg.ready
-        x: pg.t.pad; y: pg.t.pad; width: pg.width - 2 * pg.t.pad
+        x: 0; y: pg.t.pad; width: pg.width
         spacing: 10
         BotsGlyph { size: 30; color: pg.t.muted; anchors.horizontalCenter: parent.horizontalCenter }
         PkText { sys: pg.sys; role: "emph"; anchors.horizontalCenter: parent.horizontalCenter

@@ -21,9 +21,10 @@ FocusScope {
     implicitHeight: col.implicitHeight
     focus: true
 
-    readonly property real islandR: sys.cfg.islandRadius > 0 ? sys.cfg.islandRadius : 26
-    readonly property real boxR: Math.max(14, islandR - 6)
-    readonly property real rInner: Math.max(8, boxR - 6)
+    // corners from the kit (DESIGN.md, "Corners and insets"): the field and the rows sit one inset
+    // (12) inside the island, so their radius is rSurface (26 - 12 = 14), G2
+    readonly property real boxR: sys.pk.rSurface
+    readonly property real rInner: sys.pk.rControl
     readonly property string cli: Quickshell.env("HOME") + "/.local/bin/panacea-zen"
     readonly property string focusZen: "hyprctl dispatch 'hl.dsp.focus({ window = \"class:^(zen)$\" })' >/dev/null 2>&1"
     readonly property int maxRows: 8
@@ -315,17 +316,17 @@ FocusScope {
         spacing: 8
 
         // ------------------------------------------------------------ the field
-        Rectangle {
+        PkSquircle {
             Layout.fillWidth: true
             Layout.preferredHeight: 42
-            radius: view.rInner + 4
-            color: input.activeFocus ? Qt.rgba(1, 1, 1, 0.075) : Qt.rgba(1, 1, 1, 0.055)
+            radius: view.boxR
+            color: input.activeFocus ? view.sys.pk.surfaceHover : view.sys.pk.surface
             Behavior on color { ColorAnimation { duration: 150 } }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 12
+                anchors.leftMargin: view.sys.pk.side   // side rule: 24 from the island side
+                anchors.rightMargin: view.sys.pk.side
                 spacing: 10
 
                 Text {
@@ -351,7 +352,7 @@ FocusScope {
                         var c = Qt.color(logoHex);
                         return c.hslLightness < 0.45 ? Qt.hsla(c.hslHue, c.hslSaturation, 0.55, 1) : c;
                     }
-                    color: Qt.rgba(1, 1, 1, chipMa.containsMouse ? 0.14 : 0.10)
+                    color: chipMa.containsMouse ? view.sys.pk.controlHover : view.sys.pk.control
                     Rectangle {
                         anchors.fill: parent
                         radius: parent.radius
@@ -385,7 +386,7 @@ FocusScope {
                     placeholderText: view.claude ? "Send to Claude: search or address" : view.activeTag ? "Search " + view.activeTag.name : view.newTab ? "New tab: search or address" : "Search or address  ·  @ for a site"
                     color: view.sys.colFg
                     placeholderTextColor: view.sys.colMuted
-                    selectionColor: Qt.rgba(1, 1, 1, 0.25)
+                    selectionColor: view.sys.pk.selection
                     selectedTextColor: view.sys.colFg
                     font { family: view.sys.fontFam; pixelSize: 13 }
                     background: null
@@ -443,7 +444,7 @@ FocusScope {
                             scale: Qt.size(16 / 24, 16 / 24)
                             strokeWidth: -1
                             strokeColor: "transparent"
-                            fillColor: view.claude ? "#d97757" : (claudeMa.containsMouse ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(1, 1, 1, 0.28))
+                            fillColor: view.claude ? "#d97757" : (claudeMa.containsMouse ? view.sys.pk.muted : view.sys.pk.faint)
                             Behavior on fillColor { ColorAnimation { duration: 200 } }
                             PathSvg { path: "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" }
                         }
@@ -462,6 +463,8 @@ FocusScope {
         // ------------------------------------------------------------ results
         ListView {
             id: list
+            layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: list }
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(view.rows.length, view.maxRows) * 46
             visible: view.rows.length > 0
@@ -471,22 +474,20 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             spacing: 2
 
-            delegate: Rectangle {
+            delegate: PkSquircle {
                 id: row
                 required property var modelData
                 required property int index
                 width: list.width
                 height: 44
-                radius: view.rInner + 4
-                color: index === view.index ? Qt.rgba(1, 1, 1, 0.10)
-                     : (rowMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
-                Behavior on color { ColorAnimation { duration: 120 } }
+                radius: view.boxR
+                color: index === view.index || rowMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 12
-                    spacing: 12
+                    anchors.leftMargin: view.sys.pk.side   // icon column at 24, text column at 56
+                    anchors.rightMargin: view.sys.pk.side
+                    spacing: view.sys.pk.rowText - 18
 
                     Item {
                         Layout.preferredWidth: 18

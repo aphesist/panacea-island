@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
+import "PkFeatures.js" as Feat
 
 // written by portal-patch.py (panacea-config) - Settings, the frame, built from the Pk kit.
 // Replaces Panacea's SettingsView frame (same props: sys, tab; same pages: Set*.qml, which the
@@ -79,12 +80,12 @@ Item {
         { id: "appearance", title: view.sys.tr("Оформление"),   icon: "palette",            pages: ["look", "weather", "motion"] },
         { id: "controls",   title: view.sys.tr("Управление"),   icon: "sliders-horizontal", pages: ["cc", "launch", "notif"] },
         { id: "devices",    title: view.sys.tr("Устройства"),   icon: "monitor",            pages: ["display", "input"] },
-        { id: "startup",    title: "Startup",                   icon: "rocket-launch",      pages: ["startup"] },
+        { id: "startup",    title: "Startup",                   icon: Feat.icon("startup"), pages: ["startup"] },
         { id: "claude",     title: "Claude",                    icon: "sparkle",            pages: ["claude"] },
         { id: "discord",    title: "Discord",                   icon: "discord-logo",       pages: ["discord"] },
-        { id: "bots",       title: "Bots",                      icon: "robot",              pages: ["bots"] },
-        { id: "vpn",        title: "VPN",                       icon: "shield-check",       pages: ["vpn"] },
-        { id: "security",   title: view.sys.tr("Безопасность"), icon: "lock-simple",        pages: ["lock"] },
+        { id: "bots",       title: "Bots",                      icon: Feat.icon("bots"), pages: ["bots"] },
+        { id: "vpn",        title: "VPN",                       icon: Feat.icon("vpn"), pages: ["vpn"] },
+        { id: "security",   title: view.sys.tr("Безопасность"), icon: Feat.icon("lock"), pages: ["lock"] },
         { id: "system",     title: view.sys.tr("Система"),      icon: "cpu",                pages: ["system"] }
     ]
 
@@ -149,6 +150,8 @@ Item {
 
             ListView {
                 id: nav
+                layer.enabled: nav.contentHeight > nav.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: nav }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -164,18 +167,19 @@ Item {
                     height: shown ? 40 : 0
                     visible: shown
                     radius: height / 2
-                    color: active ? view.t.selected : itemMa.containsMouse ? view.t.hover : "transparent"
-                    Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                    // no pill (BUILD-SPEC): the current group is a filled white icon and a bold white
+                    // name; hover fills the icon and whitens the name; icons are never dimmed
+                    color: itemMa.containsMouse && !active ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current group: filled icon + bold, no pill
                     PkIcon {
-                        sys: view.sys; x: 14; anchors.verticalCenter: parent.verticalCenter
-                        name: item.modelData.icon; size: view.t.iSm; filled: item.active
-                        color: item.active ? view.t.fg : view.t.muted
+                        sys: view.sys; x: view.t.side; anchors.verticalCenter: parent.verticalCenter   // side rule: 24 from the island side
+                        name: item.modelData.icon; size: view.t.iSm; filled: item.active; active: itemMa.containsMouse
+                        color: view.t.fg
                     }
                     Text {
-                        x: 44; width: parent.width - x - 12; anchors.verticalCenter: parent.verticalCenter
+                        x: view.t.side + view.t.rowText; width: parent.width - x - 12; anchors.verticalCenter: parent.verticalCenter
                         text: item.modelData.title; elide: Text.ElideRight
-                        color: item.active ? view.t.fg : itemMa.containsMouse ? view.t.soft : view.t.muted
-                        font { family: view.t.font; pixelSize: view.t.tBody; weight: item.active ? Font.DemiBold : Font.Normal }
+                        color: item.active || itemMa.containsMouse ? view.t.fg : view.t.soft
+                        font { family: view.t.font; pixelSize: view.t.tBody; weight: item.active ? Font.Bold : Font.Normal }
                     }
                     MouseArea { id: itemMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: view.goGroup(item.modelData) }
@@ -191,7 +195,7 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.rightMargin: 12
+                Layout.leftMargin: view.t.side; Layout.rightMargin: view.t.side   // title on the content edge (its cards' content line)
                 spacing: 4
                 Text {
                     Layout.fillWidth: true
@@ -205,8 +209,9 @@ Item {
                 }
             }
 
-            PkSegmented {
+            PkMenuSelect {
                 sys: view.sys
+                Layout.leftMargin: view.t.side - 8   // its value on the content edge
                 visible: view.groupPages.length > 1
                 options: view.groupPages.map(i => ({ id: String(i), text: view.sections[i].title }))
                 value: String(view.tab)
@@ -215,6 +220,8 @@ Item {
 
             Flickable {
                 id: scroll
+                layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: scroll }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -232,7 +239,7 @@ Item {
                 }
                 ColumnLayout {
                     id: pageCol
-                    width: scroll.width - 14
+                    width: scroll.width   // cards reach the 12 inset (the scrollbar floats over their edge)
                     spacing: 12
                     Loader {
                         id: pageLoader

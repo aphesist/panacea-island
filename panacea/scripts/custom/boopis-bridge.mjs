@@ -315,6 +315,15 @@ function notify(n, body) {
   if (b && n.body) setBot(n.profile, { last: firstLine(n.body), lastAt: n.at || Date.now() });
 }
 
+// boopis's "ink" colour (#1d1d1f, the main bot's) is drawn white on a dark theme, as the app does:
+// any near-black bot colour becomes the island's white (the orb's eyes stay dark)
+function onDark(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim());
+  if (!m) return c;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.16 ? "#f4f4f6" : "#" + m[1];
+}
+
 // ---- snapshots ------------------------------------------------------------------------------------
 let lastEventId = 0;
 async function roster() {
@@ -325,7 +334,7 @@ async function roster() {
     if (hidden(x.name)) continue;
     const old = prev.get(x.name);
     const row = { id: x.name, name: x.display_name || x.name, role: x.role || "", model: x.model || "", provider: x.provider || "",
-                  shape: x.look?.shape || "circle", color: x.look?.color || "#a6a6ab",
+                  shape: x.look?.shape || "circle", color: onDark(x.look?.color || "#a6a6ab"),
                   reaction: "idle", word: "", attention: false, activity: "", source: "", session: "", since: 0, summary: old?.summary || "",
                   last: old?.last || "", lastAt: old?.lastAt || 0 };
     if (x.presence) Object.assign(row, presenceFields(x.presence, old));

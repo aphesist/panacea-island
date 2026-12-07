@@ -35,6 +35,8 @@ Item {
 
         ListView {
             id: list
+            layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: list }
             width: parent.width
             visible: view.count > 0
             height: Math.min(contentHeight, (view.sys.pageMaxH || 545) - head.height - view.t.groupGap)

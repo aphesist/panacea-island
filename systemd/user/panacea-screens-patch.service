@@ -1,0 +1,8 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Re-apply the island's round-2 screens (Recording, Power, Files, viewer, widgets, English strings) to Panacea's views after updates
+After=panacea-portal-patch.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.config/hypr/custom/bin/screens-patch.py

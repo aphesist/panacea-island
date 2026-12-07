@@ -64,9 +64,9 @@ FocusScope {
                 id: leave
                 sys: view.sys; interactive: true; width: parent.w; height: 86
                 onClicked: view.dc.disconnect()
-                PkIcon { sys: view.sys; x: 14; y: 14; name: "phone-disconnect"; filled: leave.hovered; size: view.t.iLg; color: view.t.accent }
+                PkIcon { sys: view.sys; x: view.t.side; y: 14; name: "phone-disconnect"; size: view.t.iLg; color: view.t.accent }
                 Column {
-                    x: 14; width: parent.width - 28; anchors.bottom: parent.bottom; anchors.bottomMargin: 12; spacing: 1
+                    x: view.t.side; width: parent.width - 2 * view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 12; spacing: 1
                     PkText { sys: view.sys; role: "label"; width: parent.width; text: "Leave" }
                     PkText { sys: view.sys; role: "sub"; width: parent.width; text: "Disconnect" }
                 }
@@ -80,6 +80,8 @@ FocusScope {
             title: "In voice  ·  " + view.dc.people.count
             ListView {
                 id: list
+                layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: list }
                 width: parent.width
                 height: listH.value
                 clip: true; interactive: contentHeight > view.listMax + 1
@@ -109,15 +111,11 @@ FocusScope {
                     clip: true
                     Component.onDestruction: if (view.openId === uid) view.openId = ""   // they left
 
-                    Rectangle {   // hover: a short tween
-                        anchors.fill: parent; anchors.margins: 2; radius: view.t.rControl
+                    Rectangle {   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): a short tween
+                        width: parent.width; height: view.t.rowH2; radius: view.t.rControl   // the section card's rows: 6 in, r8
                         color: view.t.hover
                         opacity: rowMa.containsMouse && !person.me ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: view.t.dFast } }
-                    }
-                    Rectangle {   // open: follows the row's spring
-                        anchors.fill: parent; anchors.margins: 2; radius: view.t.rControl
-                        color: view.t.selected; opacity: person.room
                     }
                     MouseArea { id: rowMa; width: parent.width; height: view.t.rowH2; hoverEnabled: true
                                 cursorShape: person.me ? Qt.ArrowCursor : Qt.PointingHandCursor
@@ -126,7 +124,7 @@ FocusScope {
                     // avatar, with the ring while they talk
                     Item {
                         id: av
-                        x: 12; y: (view.t.rowH2 - height) / 2; width: 34; height: 34
+                        x: 2; y: (view.t.rowH2 - height) / 2; width: 28; height: 28   // side rule: around the icon column, the name on the text column
                         Rectangle { anchors.centerIn: parent; width: parent.width + 6; height: width; radius: width / 2
                                     color: "transparent"; border.width: 2; border.color: view.ring
                                     opacity: person.speaking && !person.muted ? 1 : 0
@@ -135,9 +133,10 @@ FocusScope {
                                        sourceSize: Qt.size(96, 96); opacity: person.localMute ? 0.4 : 1 }
                     }
                     Column {
-                        anchors.left: av.right; anchors.leftMargin: 12; anchors.right: icons.left; anchors.rightMargin: 8
+                        anchors.left: parent.left; anchors.leftMargin: view.t.side - 6 + view.t.rowText; anchors.right: icons.left; anchors.rightMargin: 8
                         y: (view.t.rowH2 - height) / 2; spacing: 1
-                        PkText { sys: view.sys; role: "body"; width: parent.width; text: person.name + (person.me ? "  (you)" : ""); elide: Text.ElideRight }
+                        PkText { sys: view.sys; role: "body"; width: parent.width; text: person.name + (person.me ? "  (you)" : ""); elide: Text.ElideRight
+                                 font.weight: person.open || (rowMa.containsMouse && !person.me) ? Font.Bold : Font.Normal }   // no wash: open / hover = bold
                         PkText { sys: view.sys; role: "sub"; width: parent.width; elide: Text.ElideRight
                                  visible: text !== ""
                                  text: [person.localMute ? "Muted for you" : (!person.me && person.volume !== 100 ? person.volume + "%" : ""),
@@ -145,20 +144,21 @@ FocusScope {
                     }
                     Row {
                         id: icons
-                        anchors.right: parent.right; anchors.rightMargin: 14; y: (view.t.rowH2 - height) / 2; spacing: 10
+                        anchors.right: parent.right; anchors.rightMargin: view.t.side - 6; y: (view.t.rowH2 - height) / 2; spacing: 10
                         PkIcon { sys: view.sys; visible: person.stream; name: "screencast"; size: view.t.iSm; color: view.t.soft }
                         PkIcon { sys: view.sys; visible: person.video; name: "video-camera"; size: view.t.iSm; color: view.t.soft }
                         PkIcon { sys: view.sys; visible: person.muted && !person.deafened; name: "microphone-slash"; size: view.t.iSm
                                  color: person.serverMute ? view.t.accent : view.t.muted }
                         PkIcon { sys: view.sys; visible: person.deafened; name: "speaker-slash"; size: view.t.iSm; color: view.t.muted }
-                        PkIcon { sys: view.sys; visible: !person.me; name: person.open ? "caret-up" : "caret-down"; size: 13; color: view.t.faint }
+                        PkIcon { sys: view.sys; visible: !person.me; name: person.open ? "caret-up" : "caret-down"; size: 13; active: rowMa.containsMouse
+                                 color: person.open || rowMa.containsMouse ? view.t.fg : view.t.faint }
                     }
 
                     // their volume, for you only
                     Item {
                         visible: person.room > 0.01
                         opacity: person.room * person.room   // shows as far as the row has room
-                        y: view.t.rowH2; x: 12; width: parent.width - 24; height: 44
+                        y: view.t.rowH2; x: view.t.side - 6 - 7; width: parent.width - 2 * (view.t.side - 6) + 7; height: 44
                         PkIconButton { id: lm; sys: view.sys; anchors.verticalCenter: parent.verticalCenter
                                        icon: person.localMute ? "speaker-slash" : "speaker-high"; selected: person.localMute
                                        onClicked: view.dc.toggleLocalMute(person.uid) }

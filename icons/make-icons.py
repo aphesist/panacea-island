@@ -21,7 +21,7 @@ ICONS = {            # file name -> Phosphor glyph (fill style)
     "viewer": "image",
     "passwords": "key",
 }
-js = open(os.path.join(ROOT, "hypr/custom/ui/PkIcons.js")).read()
+js = open(os.path.join(ROOT, "hypr/custom/ui/PkIconsPh.js")).read()
 cmap_names = json.loads(re.search(r"var map = (\{.*?\});", js, re.S).group(1))
 font = TTFont(os.environ.get("PH_FONT", os.path.expanduser("~/.local/share/fonts/phosphor/Phosphor-Fill.ttf")))
 cmap, gs, upm = font.getBestCmap(), font.getGlyphSet(), font["head"].unitsPerEm

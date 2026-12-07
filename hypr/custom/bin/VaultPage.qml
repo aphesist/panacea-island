@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import Quickshell
+import Quickshell.Io
 
 // panacea-local (panacea-island): the password manager, drawn with the kit. Replaces Panacea's
 // VaultView (same `sys` API: vaultUnlocked / vaultEntries [{id,label,login,pw,at,url}] /
@@ -57,6 +59,43 @@ FocusScope {
         });
     }
 
+    // site icons (build 10): Zen's live icons first (sys.zenIcons, panacea-dock.uc.js), else the
+    // ones scripts/custom/site-icons.py saved from the browsers' own favicon store (local, nothing
+    // fetched); a filled key when neither has one
+    readonly property string siteIconDir: Quickshell.env("HOME") + "/.local/share/panacea-island/site-icons"
+    property var siteIcons: ({})
+    FileView {
+        path: view.siteIconDir + "/index.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { view.siteIcons = JSON.parse(text()) || ({}); } catch (e) {} }
+    }
+    property bool siteIconsAsked: false
+    function askSiteIcons() {
+        if (view.siteIconsAsked || !view.sys.vaultUnlocked) return;
+        var have = view.siteIcons || {}, zi = view.sys.zenIcons || {}, want = [], seen = {};
+        var a = view.sys.vaultEntries || [];
+        for (var i = 0; i < a.length; i++) {
+            var h = view.host(a[i].url).toLowerCase();
+            if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || seen[h] || have[h] || zi[h]) continue;
+            seen[h] = true; want.push(h);
+        }
+        view.siteIconsAsked = true;
+        if (want.length)
+            Quickshell.execDetached(["python3", "-I", Quickshell.env("HOME") + "/.config/panacea/scripts/custom/site-icons.py"].concat(want));
+    }
+    onVisibleChanged: if (visible) Qt.callLater(view.askSiteIcons)
+    // {src, dark} for a login's site, or null
+    function siteIcon(u) {
+        var h = view.host(u).toLowerCase();
+        if (!h) return null;
+        var zi = view.sys.zenIcons || {};
+        var f = zi[h] || zi["www." + h] || zi[h.replace(/^www\./, "")];
+        if (f) return { src: "file://" + f, dark: false };
+        var e = (view.siteIcons || {})[h];
+        return e && e.file ? { src: "file://" + view.siteIconDir + "/" + e.file, dark: !!e.dark } : null;
+    }
+
     function host(u) {
         var s = String(u || "").replace(/^[a-z]+:\/\//i, "").replace(/^www\./i, "");
         return s.split(/[\/?#]/)[0];
@@ -92,7 +131,11 @@ FocusScope {
     })
     Connections {
         target: view.sys
-        function onVaultUnlockedChanged() { if (view.sys.vaultUnlocked) Qt.callLater(function () { search.input.forceActiveFocus(); }); }
+        function onVaultUnlockedChanged() {
+            if (view.sys.vaultUnlocked) Qt.callLater(function () { search.input.forceActiveFocus(); });
+            view.siteIconsAsked = false; Qt.callLater(view.askSiteIcons);
+        }
+        function onVaultEntriesChanged() { view.siteIconsAsked = false; Qt.callLater(view.askSiteIcons); }
     }
 
     Column {
@@ -134,12 +177,12 @@ FocusScope {
             }
             Row {
                 visible: view.sys.vaultError.length > 0
-                width: parent.width; spacing: view.t.s2
-                PkIcon { sys: view.sys; name: "warning-circle"; size: view.t.iXs; color: view.t.accentText }
-                PkText { sys: view.sys; role: "label"; width: parent.width - 24; wrapMode: Text.WordWrap
+                x: view.t.side; width: parent.width - 2 * view.t.side; spacing: view.t.rowText - view.t.iMd
+                PkIcon { sys: view.sys; name: "warning-circle"; size: view.t.iMd; color: view.t.accentText }
+                PkText { sys: view.sys; role: "label"; width: parent.width - view.t.rowText; wrapMode: Text.WordWrap
                          color: view.t.accentText; text: view.sys.vaultError }
             }
-            PkText { sys: view.sys; role: "caption"; width: parent.width; wrapMode: Text.WordWrap; color: view.t.faint
+            PkText { sys: view.sys; role: "caption"; x: view.t.side; width: parent.width - 2 * view.t.side; wrapMode: Text.WordWrap; color: view.t.faint
                      horizontalAlignment: Text.AlignHCenter
                      text: view.sys.tr("Хранилище шифруется этим же паролем и закрывается само через 15 минут простоя.") }
         }
@@ -156,10 +199,13 @@ FocusScope {
                 sys: view.sys; width: parent.width
                 title: view.sys.tr("Пароли")
                 sub: view.sys.vaultEntries.length + " " + view.sys.tr("записей") + " · Proton Pass"
-                PkIconButton { sys: view.sys; icon: view.sys.browserScanning ? "spinner-gap" : "browsers"
+                // scan the browsers; while it scans, the spinner turns. The animator stopped mid-turn
+                // used to leave the button (wash and the browsers glyph) tilted: it is set back upright
+                PkIconButton { id: scanBtn; sys: view.sys; icon: view.sys.browserScanning ? "spinner-gap" : "browsers"
                                enabled: !view.sys.browserScanning; onClicked: view.sys.browserScan()
                                RotationAnimator on rotation { running: view.sys.browserScanning; loops: Animation.Infinite
-                                                              from: 0; to: 360; duration: 1400 } }
+                                                              from: 0; to: 360; duration: 1400
+                                                              onRunningChanged: if (!running) scanBtn.rotation = 0 } }
                 PkIconButton { sys: view.sys; icon: "plus"; onClicked: view.startNew() }
                 PkIconButton { sys: view.sys; icon: "lock"
                                onClicked: { view.sys.lockVault(); view.sys.page = "main"; } }
@@ -185,8 +231,11 @@ FocusScope {
                 ListView {
                     visible: view.sys.browserFound.length > 0
                     width: parent.width
+                    id: foundList
                     height: Math.min(contentHeight, 3 * view.t.rowH2)
                     clip: true; interactive: contentHeight > height
+                    layer.enabled: contentHeight > height + 1
+                    layer.effect: PkScrollFade { flick: foundList }
                     boundsBehavior: Flickable.StopAtBounds
                     model: view.sys.browserFound
                     delegate: PkRow {
@@ -207,20 +256,21 @@ FocusScope {
                 }
             }
 
-            // the logins
-            Rectangle {
+            // the logins, straight on black (side rule: rows wash out to the 12 inset, a 24 px
+            // monogram in the icon column, the text on the text column)
+            Item {
                 visible: view.shown.length > 0
                 width: parent.width
-                height: list.height + 12
-                radius: view.t.rSurface
-                color: view.t.surface
+                height: list.height
                 ListView {
                     id: list
-                    x: 6; y: 6; width: parent.width - 12
+                    width: parent.width
                     readonly property real room: view.maxH - listHead.height - search.height - 2 * listPage.spacing
-                                                 - (foundSec.visible ? foundSec.height + listPage.spacing : 0) - 12 - 8
+                                                 - (foundSec.visible ? foundSec.height + listPage.spacing : 0) - 8
                     height: Math.max(view.t.rowH2, Math.min(contentHeight, room))
                     clip: true; interactive: contentHeight > height
+                    layer.enabled: contentHeight > height + 1      // the kit's scroll fade (build 10)
+                    layer.effect: PkScrollFade { flick: list }
                     boundsBehavior: Flickable.StopAtBounds
                     model: view.shown
                     ScrollBar.vertical: ScrollBar {
@@ -232,23 +282,29 @@ FocusScope {
                         required property var modelData
                         required property int index
                         width: list.width; height: view.t.rowH2 + 4
-                        radius: view.t.rControl
-                        color: rowMa.containsMouse ? view.t.hover : "transparent"
-                        Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                        radius: view.t.rSurface
+                        color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                         MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onContainsMouseChanged: if (containsMouse) view.sys.touchVault()
                                     onClicked: view.openCard(row.modelData.id) }
-                        // a monogram tile: the site's first letter (stands in for a favicon)
-                        Rectangle {
+                        // the site's icon, bare like the Zen rows' (no tile), in the 20 px icon column;
+                        // a dark logo on a light plate (ZenTagIcon's rule); else a filled key (status icon)
+                        Item {
                             id: mono
-                            x: 8; anchors.verticalCenter: parent.verticalCenter
-                            width: 34; height: 34; radius: view.t.rSmall
-                            color: view.t.selected
-                            PkText { sys: view.sys; role: "emph"; anchors.centerIn: parent
-                                     text: (String(row.modelData.label || view.host(row.modelData.url) || "?").trim().charAt(0) || "?").toUpperCase() }
+                            readonly property var fav: view.siteIcon(row.modelData.url)
+                            x: view.t.side; anchors.verticalCenter: parent.verticalCenter
+                            width: view.t.iMd; height: view.t.iMd
+                            Rectangle { anchors.fill: parent; radius: Math.round(width * 0.24); color: view.t.on
+                                        visible: favImg.status === Image.Ready && !!mono.fav && mono.fav.dark }
+                            Image { id: favImg; anchors.fill: parent; anchors.margins: mono.fav && mono.fav.dark ? 2 : 0
+                                    source: mono.fav ? mono.fav.src : ""; sourceSize: Qt.size(40, 40)
+                                    fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true; asynchronous: true
+                                    visible: status === Image.Ready }
+                            PkIcon { sys: view.sys; anchors.centerIn: parent; visible: favImg.status !== Image.Ready
+                                     name: "key"; filled: true; size: view.t.iMd; color: view.t.muted }
                         }
                         Column {
-                            x: mono.x + mono.width + 12; width: parent.width - x - copyBtn.width - 14
+                            x: view.t.side + view.t.rowText; width: parent.width - x - copyBtn.width - view.t.side
                             anchors.verticalCenter: parent.verticalCenter; spacing: 2
                             PkText { sys: view.sys; role: "emph"; width: parent.width; elide: Text.ElideRight
                                      text: String(row.modelData.label || view.host(row.modelData.url) || "—") }
@@ -259,7 +315,7 @@ FocusScope {
                         PkIconButton {
                             id: copyBtn
                             property bool done: false
-                            sys: view.sys; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                            sys: view.sys; anchors.right: parent.right; anchors.rightMargin: view.t.side - 7; anchors.verticalCenter: parent.verticalCenter
                             icon: done ? "check" : "copy"; size: view.t.iSm; selected: done
                             onClicked: { view.sys.vaultCopy(String(row.modelData.pw)); done = true; copyDone.restart(); }
                             Timer { id: copyDone; interval: 1200; onTriggered: copyBtn.done = false }
@@ -332,7 +388,7 @@ FocusScope {
                 }
             }
 
-            PkText { sys: view.sys; role: "caption"; width: parent.width; wrapMode: Text.WordWrap; color: view.t.faint
+            PkText { sys: view.sys; role: "caption"; x: view.t.side; width: parent.width - 2 * view.t.side; wrapMode: Text.WordWrap; color: view.t.faint
                      text: "Copied passwords are cleared from the clipboard after a minute." }
 
             PkSection {
@@ -366,28 +422,28 @@ FocusScope {
 
             Column {
                 width: parent.width; spacing: view.t.s2
-                PkText { sys: view.sys; role: "caption"; text: view.sys.tr("Название") }
+                PkText { sys: view.sys; role: "caption"; x: view.t.side; text: view.sys.tr("Название") }
                 PkField { id: fLabel; sys: view.sys; width: parent.width; placeholder: view.sys.tr("Откуда пароль")
                           onAccepted: fLogin.focusIn(); onTextChanged: view.sys.touchVault() }
                 Item { width: 1; height: view.t.s1 }
-                PkText { sys: view.sys; role: "caption"; text: view.sys.tr("Логин") }
+                PkText { sys: view.sys; role: "caption"; x: view.t.side; text: view.sys.tr("Логин") }
                 PkField { id: fLogin; sys: view.sys; width: parent.width; placeholder: view.sys.tr("Логин (необязательно)")
                           onAccepted: fPw.focusIn(); onTextChanged: view.sys.touchVault() }
                 Item { width: 1; height: view.t.s1 }
-                PkText { sys: view.sys; role: "caption"; text: view.sys.tr("Пароль") }
+                PkText { sys: view.sys; role: "caption"; x: view.t.side; text: view.sys.tr("Пароль") }
                 Row {
                     width: parent.width; spacing: view.t.s2
                     PkField { id: fPw; sys: view.sys; width: parent.width - eyeBtn.width - parent.spacing
                               password: !view.reveal; placeholder: view.sys.tr("Пароль")
                               onAccepted: view.saveForm(); onTextChanged: view.sys.touchVault() }
-                    PkIconButton { id: eyeBtn; sys: view.sys; anchors.verticalCenter: parent.verticalCenter
+                    PkIconButton { id: eyeBtn; sys: view.sys; anchors.verticalCenter: parent.verticalCenter   // its glyph lands near w - 24
                                    icon: view.reveal ? "eye-slash" : "eye"; onClicked: view.reveal = !view.reveal }
                 }
             }
 
             Row {
                 anchors.right: parent.right; spacing: view.t.s2
-                PkButton { sys: view.sys; kind: "secondary"; text: view.sys.tr("Отмена"); onClicked: view.goBack() }
+                PkTextButton { sys: view.sys; text: view.sys.tr("Отмена"); anchors.verticalCenter: parent.verticalCenter; onClicked: view.goBack() }
                 PkButton { sys: view.sys; kind: "primary"; text: view.sys.tr("Сохранить")
                            enabled: fPw.text.length > 0 || view.mode === "edit"; onClicked: view.saveForm() }
             }

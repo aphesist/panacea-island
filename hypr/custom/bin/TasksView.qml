@@ -13,12 +13,13 @@ import Quickshell.Io
 FocusScope {
     id: view
     property var sys
+    readonly property var t: sys.pk
     implicitHeight: 680
     focus: true
 
-    readonly property real islandR: sys.cfg.islandRadius > 0 ? sys.cfg.islandRadius : 26
-    readonly property real boxR: Math.max(14, islandR - 6)
-    readonly property real rInner: Math.max(8, boxR - 6)
+    // corners (ui/DESIGN.md): a surface or row directly in the island rSurface (14), a control inside one rControl (8), pills h / 2
+    readonly property real boxR: sys.pk.rSurface
+    readonly property real rInner: sys.pk.rControl
     readonly property string tm: sys.scriptDir + "/custom/taskman.py"
 
     property string tab: "processes"
@@ -47,7 +48,7 @@ FocusScope {
     property string busyAction: ""
 
     function goBack() {
-        if (menu.visible) { menu.visible = false; return true; }
+        if (menu.open) { menu.dismiss(); return true; }
         if (query) { query = ""; search.text = ""; return true; }
         return false;
     }
@@ -101,7 +102,7 @@ FocusScope {
     function signalSel(kind) {
         if (view.selPid <= 0 || act.running) return;
         act.command = ["python3", "-I", view.tm, "signal", String(view.selPid), kind];
-        act.running = true; menu.visible = false;
+        act.running = true; menu.dismiss();
     }
     function unitAction(u, action) {
         if (act.running) return;
@@ -299,39 +300,20 @@ FocusScope {
         id: header
         width: parent.width; height: 40
         Column {
+            x: view.t.side   // side rule: the content edge (24 from the island side)
             anchors.verticalCenter: parent.verticalCenter; spacing: 2
             Text { text: "Task Manager"; color: view.sys.colFg; font { pixelSize: 16; bold: true; family: view.sys.fontBody } }
             Text { text: (view.hw.machine ? view.hw.machine + "  ·  " : "") + (view.snap.count || 0) + " processes  ·  up " + view.fmtUptime(view.snap.uptime || 0)
                           + (view.error ? "  ·  " + view.error : "")
                    color: view.error ? view.sys.colCrit : view.sys.colMuted; font { pixelSize: 11; family: view.sys.fontBody } }
         }
-        Rectangle {
+        PkMenuSelect {   // the three views: a pop-up (ui/DESIGN.md "Choices")
             id: seg
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            width: 330; height: 32; radius: 16; color: Qt.rgba(1, 1, 1, 0.05)
-            readonly property var tabs: [{ k: "processes", t: "Processes" }, { k: "performance", t: "Performance" }, { k: "services", t: "Services" }]
-            Rectangle {
-                y: 3; height: parent.height - 6; radius: height / 2; width: parent.width / 3 - 4
-                x: 2 + (view.tab === "processes" ? 0 : view.tab === "performance" ? 1 : 2) * parent.width / 3
-                color: Qt.rgba(1, 1, 1, 0.14)
-                Behavior on x { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
-            }
-            Repeater {
-                model: seg.tabs
-                delegate: Item {
-                    required property var modelData
-                    required property int index
-                    x: index * seg.width / 3; width: seg.width / 3; height: seg.height
-                    Text { anchors.centerIn: parent; text: parent.modelData.t
-                           color: view.tab === parent.modelData.k || segMa.containsMouse ? view.sys.colFg : view.sys.colMuted
-                           Behavior on color { ColorAnimation { duration: 200 } }
-                           scale: segMa.pressed ? 0.92 : 1
-                           Behavior on scale { NumberAnimation { duration: 140 } }
-                           font { pixelSize: 12; bold: true; family: view.sys.fontBody } }
-                    MouseArea { id: segMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: view.tab = parent.modelData.k }
-                }
-            }
+            sys: view.sys
+            anchors.right: parent.right; anchors.rightMargin: view.t.side - 8; anchors.verticalCenter: parent.verticalCenter
+            options: [{ id: "processes", text: "Processes" }, { id: "performance", text: "Performance" }, { id: "services", text: "Services" }]
+            value: view.tab
+            onPicked: id => view.tab = id
         }
     }
 
@@ -349,13 +331,13 @@ FocusScope {
 
             Rectangle {
                 id: searchBox
-                width: Math.min(360, parent.width * 0.4); height: 36; radius: view.rInner
-                color: search.activeFocus ? Qt.rgba(1, 1, 1, 0.075) : Qt.rgba(1, 1, 1, 0.055)
+                width: Math.min(360, parent.width * 0.4); height: 36; radius: height / 2
+                color: search.activeFocus ? view.t.surfaceHover : view.t.surface
                 TextInput {
                     id: search
-                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                    anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
                     verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true
-                    color: view.sys.colFg; selectionColor: Qt.rgba(1, 1, 1, 0.25)
+                    color: view.sys.colFg; selectionColor: view.t.selection
                     font { pixelSize: 12; family: view.sys.fontFam }
                     onTextChanged: view.query = text
                     Keys.onDownPressed: list.forceActiveFocus()
@@ -369,11 +351,11 @@ FocusScope {
                        text: view.selName + "  ·  " + view.selPid; color: view.sys.colMuted
                        font { pixelSize: 11; family: view.sys.fontFam } }
                 Rectangle {
-                    width: 100; height: 32; radius: view.rInner
+                    width: 100; height: 32; radius: height / 2
                     opacity: view.selPid > 0 ? 1 : 0.35
-                    color: endMa.pressed ? Qt.rgba(1, 1, 1, 0.8) : view.sys.colFg
-                    Text { anchors.centerIn: parent; text: "End task"; color: view.sys.colBg; font { pixelSize: 12; bold: true; family: view.sys.fontBody } }
-                    MouseArea { id: endMa; anchors.fill: parent; enabled: view.selPid > 0; cursorShape: Qt.PointingHandCursor
+                    color: endMa.containsMouse ? Qt.darker(view.t.on, 1.12) : view.t.on   // no press colour
+                    Text { anchors.centerIn: parent; text: "End task"; color: view.t.onInk; font { pixelSize: 12; bold: true; family: view.sys.fontBody } }
+                    MouseArea { id: endMa; anchors.fill: parent; enabled: view.selPid > 0; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: view.signalSel("term") }
                 }
             }
@@ -384,9 +366,10 @@ FocusScope {
                 anchors.top: searchBox.bottom; anchors.topMargin: 12
                 width: parent.width; height: 40
                 readonly property real wPid: 80
-                readonly property real wCpu: 110
-                readonly property real wMem: 130
-                function colX(i) { return i === 0 ? 12 : i === 1 ? width - wMem - wCpu - wPid - 16 : i === 2 ? width - wMem - wCpu - 16 : width - wMem - 16; }
+                readonly property real wCpu: 150
+                readonly property real wMem: 160
+                // side rule: names on the content edge; the heat cells reach the 12 inset, their figures end on w - 24
+                function colX(i) { return i === 0 ? view.t.side : i === 1 ? width - wMem - wCpu - wPid : i === 2 ? width - wMem - wCpu : width - wMem; }
                 function colW(i) { return i === 0 ? width - wMem - wCpu - wPid - 40 : i === 1 ? wPid : i === 2 ? wCpu : wMem; }
                 function total(k) {
                     if (k === "cpu") return Math.round((view.snap.cpu || {}).total || 0) + "%";
@@ -398,7 +381,7 @@ FocusScope {
                     delegate: Item {
                         required property var modelData
                         required property int index
-                        x: cols.colX(index); width: cols.colW(index); height: cols.height
+                        x: cols.colX(index); width: cols.colW(index) - (index === 0 ? 0 : index === 1 ? 4 : 12); height: cols.height
                         Column {
                             anchors.verticalCenter: parent.verticalCenter; width: parent.width
                             Text { width: parent.width; horizontalAlignment: parent.parent.index === 0 ? Text.AlignLeft : Text.AlignRight
@@ -409,13 +392,16 @@ FocusScope {
                                    color: view.sortKey === parent.parent.modelData.k ? view.sys.colFg : view.sys.colMuted
                                    font { pixelSize: 11; family: view.sys.fontBody } }
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: view.sortBy(parent.modelData.k) }
+                        PkHoverWash { sys: view.sys; z: -1; radius: view.t.rSmall; hovered: sortMa.containsMouse }
+                        MouseArea { id: sortMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: view.sortBy(parent.modelData.k) }
                     }
                 }
             }
 
             ListView {
                 id: list
+                layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: list }
                 anchors.top: cols.bottom; anchors.topMargin: 4; anchors.bottom: parent.bottom
                 width: parent.width
                 clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -425,7 +411,7 @@ FocusScope {
                 section.delegate: Item {
                     required property string section
                     width: list.width; height: 34
-                    Text { x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+                    Text { x: view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 8   // side rule: captions on the content edge
                            text: ({ apps: "Apps", background: "Background processes", system: "System" })[parent.section] || parent.section
                            color: view.sys.colMuted; font { pixelSize: 11; bold: true; family: view.sys.fontBody; letterSpacing: 0.3 } }
                 }
@@ -438,7 +424,7 @@ FocusScope {
                     id: nub; policy: ScrollBar.AsNeeded; width: hovered || pressed ? 6 : 3; padding: 0
                     Behavior on width { NumberAnimation { duration: 120 } }
                     background: Item {}
-                    contentItem: Rectangle { implicitWidth: 3; radius: width / 2; color: Qt.rgba(1, 1, 1, nub.pressed ? 0.55 : 0.32)
+                    contentItem: Rectangle { implicitWidth: 3; radius: width / 2; color: nub.pressed ? view.t.muted : view.t.faint
                                              opacity: nub.active || nub.hovered ? 1 : 0
                                              Behavior on opacity { NumberAnimation { duration: 260 } } }
                 }
@@ -456,25 +442,25 @@ FocusScope {
                     required property bool open
                     readonly property bool chosen: view.selPid === pid
                     readonly property real indent: child ? 30 : 0
-                    width: list.width - 8; height: child ? 30 : (sub ? 42 : 36); radius: view.rInner
-                    color: chosen ? Qt.rgba(1, 1, 1, 0.11) : rowMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    width: list.width; height: child ? 30 : (sub ? 42 : 36); radius: view.boxR
+                    color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); chosen: bold white
 
                     // expand arrow for apps that started more than one process
                     Text {
-                        x: 4; anchors.verticalCenter: parent.verticalCenter; width: 14
+                        x: -1 + prow.indent; anchors.verticalCenter: parent.verticalCenter; width: 12   // hangs in the gutter
                         visible: prow.count > 1; text: "›"; color: view.sys.colMuted
                         horizontalAlignment: Text.AlignHCenter
                         rotation: prow.open ? 90 : 0
                         Behavior on rotation { NumberAnimation { duration: 160 } }
                         font { pixelSize: 15; family: view.sys.fontBody }
-                        MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: view.toggleApp(prow.pid) }
+                        PkHoverWash { sys: view.sys; z: -1; anchors.margins: -4; radius: height / 2; hovered: openMa.containsMouse }
+                        MouseArea { id: openMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: view.toggleApp(prow.pid) }
                     }
                     // the app's icon, or its initial on a soft tile
                     Item {
                         id: ic
-                        x: 22 + prow.indent; anchors.verticalCenter: parent.verticalCenter
-                        width: prow.child ? 16 : 22; height: width
+                        x: view.t.side + prow.indent; anchors.verticalCenter: parent.verticalCenter
+                        width: prow.child ? 16 : 20; height: width
                         Image {
                             id: icImg; anchors.fill: parent
                             source: view.iconSource(prow.icon)
@@ -485,49 +471,38 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent; radius: width * 0.3
                             visible: icImg.status !== Image.Ready
-                            color: Qt.rgba(1, 1, 1, 0.08)
+                            color: view.t.control
                             Text { anchors.centerIn: parent; text: prow.name.charAt(0).toUpperCase(); color: view.sys.colMuted
                                    font { pixelSize: parent.width * 0.5; bold: true; family: view.sys.fontBody } }
                         }
                     }
                     Column {
-                        anchors.left: ic.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: ic.right; anchors.leftMargin: view.t.rowText - ic.width; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - cols.wMem - cols.wCpu - cols.wPid - 40 - x
                         Text { width: parent.width; elide: Text.ElideRight
                                text: prow.name + (prow.count > 1 ? "  (" + prow.count + ")" : "")
-                               color: prow.child ? view.sys.colMuted : view.sys.colFg
-                               font { pixelSize: prow.child ? 11 : 12; family: view.sys.fontBody } }
+                               color: prow.child && !prow.chosen ? view.sys.colMuted : view.sys.colFg
+                               font { pixelSize: prow.child ? 11 : 12; family: view.sys.fontBody; bold: prow.chosen } }
                         Text { visible: prow.sub.length > 0; width: parent.width; elide: Text.ElideRight
                                text: prow.sub; color: view.sys.colMuted; font { pixelSize: 10; family: view.sys.fontBody } }
                     }
                     Text { x: cols.colX(1) - 4; width: cols.wPid; anchors.verticalCenter: parent.verticalCenter
-                           horizontalAlignment: Text.AlignRight; text: prow.pid; color: view.sys.colMuted
+                           horizontalAlignment: Text.AlignRight; text: prow.pid; color: prow.chosen ? view.sys.colFg : view.sys.colMuted
                            font { pixelSize: 11; family: view.sys.fontFam } }
-                    // cells that warm with load, like Windows' heat columns (in white)
-                    Rectangle {
-                        x: cols.colX(2) - 4 + 14; width: cols.wCpu - 14; height: parent.height - 8
-                        anchors.verticalCenter: parent.verticalCenter; radius: view.rInner - 4
-                        color: Qt.rgba(1, 1, 1, Math.min(0.28, prow.cpu / 100 * 0.6))
-                        Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                               text: prow.cpu.toFixed(1) + "%"; color: prow.cpu > 0.05 ? view.sys.colFg : view.sys.colMuted
-                               font { pixelSize: 11; family: view.sys.fontFam } }
-                    }
-                    Rectangle {
-                        x: cols.colX(3) - 4 + 14; width: cols.wMem - 14; height: parent.height - 8
-                        anchors.verticalCenter: parent.verticalCenter; radius: view.rInner - 4
-                        color: Qt.rgba(1, 1, 1, Math.min(0.22, prow.mem / (view.memNow.total || 1) * 2))
-                        Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                               text: view.fmtBytes(prow.mem); color: view.sys.colFg; font { pixelSize: 11; family: view.sys.fontFam } }
-                    }
+                    // build 7 (Tasks B): a 5 px bar + the number; the bar brightens with load
+                    PkLoadBar { x: cols.colX(2) - 4 + 14; width: cols.wCpu - 14; anchors.verticalCenter: parent.verticalCenter
+                               sys: view.sys; level: prow.cpu / 100
+                               text: prow.cpu.toFixed(1) + "%"; ink: prow.cpu > 0.05 ? view.sys.colFg : view.sys.colMuted }
+                    PkLoadBar { x: cols.colX(3) - 4 + 14; width: cols.wMem - 14; anchors.verticalCenter: parent.verticalCenter
+                               sys: view.sys; level: prow.mem / (view.memNow.total || 1) * 4
+                               text: view.fmtBytes(prow.mem); ink: view.sys.colFg }
                     MouseArea {
                         id: rowMa; anchors.fill: parent; z: -1; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onDoubleClicked: if (prow.count > 1) view.toggleApp(prow.pid)
                         onClicked: mouse => {
                             list.currentIndex = prow.index; view.selPid = prow.pid; view.selName = prow.name; list.forceActiveFocus();
                             if (mouse.button === Qt.RightButton) {
-                                var pt = mapToItem(view, mouse.x, mouse.y);
-                                menu.x = Math.min(pt.x, view.width - menu.width - 4); menu.y = Math.min(pt.y, view.height - menu.height - 4);
-                                menu.visible = true;
+                                menu.popup(rowMa, mouse.x, mouse.y);
                             }
                         }
                     }
@@ -544,6 +519,8 @@ FocusScope {
 
             Flickable {
                 id: devFlick
+                layer.enabled: devFlick.contentHeight > devFlick.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: devFlick }
                 width: 270; height: parent.height
                 contentHeight: devList.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
                 Column {
@@ -551,21 +528,22 @@ FocusScope {
                     width: parent.width; spacing: 4
                     Repeater {
                         model: ["cpu", "mem", "igpu", "gpu", "disk", "net", "bat"]
-                        delegate: Rectangle {
+                        delegate: PkSquircle {
                             id: dev
                             required property string modelData
-                            width: devList.width; height: 66; radius: view.rInner
-                            color: view.device === modelData ? Qt.rgba(1, 1, 1, 0.1) : devMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                            width: devList.width; height: 66; radius: view.boxR
+                            color: devMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            readonly property bool cur: view.device === modelData
                             Rectangle {
-                                x: 10; anchors.verticalCenter: parent.verticalCenter; width: 70; height: 44; radius: 8
-                                color: Qt.rgba(0, 0, 0, 0.35)
+                                x: view.t.side; anchors.verticalCenter: parent.verticalCenter; width: 70; height: 44; radius: view.rInner
+                                color: "transparent"   // build 7: on black
                                 TasksChart { anchors.fill: parent; anchors.margins: 3; grid: false
                                              values: view.devHist(dev.modelData); values2: view.devHist2(dev.modelData); max: view.devMax(dev.modelData) }
                             }
                             Column {
-                                x: 92; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 10; spacing: 1
-                                Text { text: view.devTitle(dev.modelData); color: view.sys.colFg; font { pixelSize: 13; bold: true; family: view.sys.fontBody } }
+                                x: view.t.side + 70 + view.t.s3; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - view.t.side; spacing: 1
+                                Text { text: view.devTitle(dev.modelData); color: dev.cur || devMa.containsMouse ? view.sys.colFg : view.t.soft
+                                       font { pixelSize: 13; bold: dev.cur; family: view.sys.fontBody } }
                                 Text { width: parent.width; elide: Text.ElideRight; text: view.devPart(dev.modelData); color: view.sys.colMuted
                                        font { pixelSize: 10; family: view.sys.fontBody } }
                                 Text { width: parent.width; elide: Text.ElideRight; text: view.devValue(dev.modelData); color: view.sys.colFg
@@ -578,13 +556,13 @@ FocusScope {
                 }
             }
 
-            Rectangle {
+            PkSquircle {
                 id: detail
                 anchors.left: devFlick.right; anchors.leftMargin: 14; anchors.right: parent.right
                 height: parent.height; radius: view.boxR
-                color: Qt.rgba(1, 1, 1, 0.04)
+                color: "transparent"   // build 7 (Tasks B): the detail sits on black
                 Column {
-                    x: 22; y: 18; width: parent.width - 44; spacing: 14
+                    x: view.t.side; y: 18; width: parent.width - 2 * view.t.side; spacing: 14
                     Item {
                         width: parent.width; height: 46
                         Text { id: dTitle; text: view.devTitle(view.device); color: view.sys.colFg; font { pixelSize: 24; bold: true; family: view.sys.fontBody } }
@@ -594,8 +572,8 @@ FocusScope {
                         Text { anchors.bottom: parent.bottom; text: view.devValue(view.device); color: view.sys.colMuted; font { pixelSize: 12; family: view.sys.fontFam } }
                     }
                     Rectangle {
-                        width: parent.width; height: view.device === "cpu" ? 220 : 270; radius: view.rInner; color: Qt.rgba(0, 0, 0, 0.35)
-                        TasksChart { anchors.fill: parent; anchors.margins: 6
+                        width: parent.width; height: view.device === "cpu" ? 220 : 270; radius: view.rInner; color: "transparent"   // build 7: chart on black
+                        TasksChart { anchors.fill: parent; anchors.margins: 6; gridColor: view.t.divider
                                      values: view.devHist(view.device); values2: view.devHist2(view.device); max: view.devMax(view.device) }
                         Text { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10
                                text: view.device === "disk" ? "read · write" : view.device === "net" ? "down · up" : view.device === "igpu" ? "clock" : "60 s"
@@ -613,9 +591,9 @@ FocusScope {
                                 required property int index
                                 readonly property real v: ((view.snap.cpu || {}).cores || [])[index] || 0
                                 width: Math.max(8, (detail.width - 44) / Math.max(1, view.snap.ncpu || 1) - 4)
-                                height: 50; radius: 4; color: Qt.rgba(1, 1, 1, 0.06)
+                                height: 50; radius: 4; color: view.t.track   // build 7: a bar's empty part = the track
                                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; radius: 4
-                                            height: Math.max(2, parent.height * parent.v / 100); color: Qt.rgba(1, 1, 1, 0.8)
+                                            height: Math.max(2, parent.height * parent.v / 100); color: view.t.soft
                                             Behavior on height { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } } }
                             }
                         }
@@ -644,11 +622,11 @@ FocusScope {
             Behavior on opacity { NumberAnimation { duration: 200 } }
             Rectangle {
                 id: unitSearch
-                width: Math.min(360, parent.width * 0.4); height: 36; radius: view.rInner
-                color: unitInput.activeFocus ? Qt.rgba(1, 1, 1, 0.075) : Qt.rgba(1, 1, 1, 0.055)
+                width: Math.min(360, parent.width * 0.4); height: 36; radius: height / 2
+                color: unitInput.activeFocus ? view.t.surfaceHover : view.t.surface
                 TextInput {
                     id: unitInput
-                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                    anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
                     verticalAlignment: TextInput.AlignVCenter; clip: true
                     color: view.sys.colFg; font { pixelSize: 12; family: view.sys.fontFam }
                     onTextChanged: view.unitQuery = text
@@ -656,10 +634,12 @@ FocusScope {
                            text: "Search services"; color: view.sys.colMuted; font { pixelSize: 12; family: view.sys.fontFam } }
                 }
             }
-            Text { anchors.right: parent.right; anchors.verticalCenter: unitSearch.verticalCenter
+            Text { anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: unitSearch.verticalCenter
                    text: "System services ask for your password"; color: view.sys.colMuted; font { pixelSize: 11; family: view.sys.fontBody } }
             ListView {
                 id: unitList
+                layer.enabled: unitList.contentHeight > unitList.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: unitList }
                 anchors.top: unitSearch.bottom; anchors.topMargin: 12; anchors.bottom: parent.bottom
                 width: parent.width; clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
                 model: unitModel
@@ -674,7 +654,7 @@ FocusScope {
                 ScrollBar.vertical: ScrollBar {
                     id: nub3; policy: ScrollBar.AsNeeded; width: hovered || pressed ? 6 : 3; padding: 0
                     background: Item {}
-                    contentItem: Rectangle { implicitWidth: 3; radius: width / 2; color: Qt.rgba(1, 1, 1, nub3.pressed ? 0.55 : 0.32)
+                    contentItem: Rectangle { implicitWidth: 3; radius: width / 2; color: nub3.pressed ? view.t.muted : view.t.faint
                                              opacity: nub3.active || nub3.hovered ? 1 : 0
                                              Behavior on opacity { NumberAnimation { duration: 260 } } }
                 }
@@ -686,14 +666,14 @@ FocusScope {
                     required property string sub
                     required property string desc
                     readonly property var modelData: ({ scope: scope, unit: unit, active: active, sub: sub, desc: desc })
-                    width: unitList.width - 8; height: 44; radius: view.rInner
-                    color: uMa.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+                    width: unitList.width; height: 44; radius: view.boxR
+                    color: uMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                     MouseArea { id: uMa; anchors.fill: parent; hoverEnabled: true }
-                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5
+                    Rectangle { x: view.t.side + 6; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5   // centred in the icon column
                                 color: urow.modelData.active === "active" ? view.sys.colFg
-                                     : urow.modelData.active === "failed" ? view.sys.colCrit : Qt.rgba(1, 1, 1, 0.22) }
+                                     : urow.modelData.active === "failed" ? view.sys.colCrit : view.t.faint }
                     Column {
-                        x: 32; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 290
+                        x: view.t.side + view.t.rowText; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 290
                         Text { width: parent.width; elide: Text.ElideRight; text: urow.modelData.unit.replace(/\.service$/, "")
                                color: view.sys.colFg; font { pixelSize: 12; family: view.sys.fontBody } }
                         Text { width: parent.width; elide: Text.ElideRight; text: urow.modelData.desc
@@ -704,7 +684,7 @@ FocusScope {
                            font { pixelSize: 11; family: view.sys.fontFam } }
                     Row {
                         id: btns
-                        anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                        anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                         opacity: uMa.containsMouse || hoverBtn ? 1 : 0
                         property bool hoverBtn: false
                         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -712,8 +692,8 @@ FocusScope {
                             model: urow.modelData.active === "active" ? ["restart", "stop"] : ["start"]
                             delegate: Rectangle {
                                 required property string modelData
-                                width: 72; height: 28; radius: view.rInner - 2
-                                color: bMa.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                                width: 72; height: 28; radius: height / 2
+                                color: bMa.containsMouse ? view.t.controlHover : view.t.control
                                 Text { anchors.centerIn: parent
                                        text: view.busyAction === urow.modelData.unit + ":" + parent.modelData ? "···"
                                            : parent.modelData.charAt(0).toUpperCase() + parent.modelData.slice(1)
@@ -730,30 +710,16 @@ FocusScope {
     }
 
     // ------------------------------------------------------------------ right-click menu
-    MouseArea { anchors.fill: parent; visible: menu.visible; z: 40; onClicked: menu.visible = false }
-    Rectangle {
+    // the kit's context menu (PkMenu: raised, G2, rows on its 12 padding, hover pill only on hover,
+    // inside the island and snapped into its corner when near one; BUILD-SPEC "POP-UP MENUS")
+    PkMenu {
         id: menu
-        visible: false; z: 41
-        width: 180; height: menuCol.implicitHeight + 12; radius: view.rInner + 2
-        color: Qt.rgba(0.08, 0.08, 0.08, 0.98)
-        Column {
-            id: menuCol; x: 6; y: 6; width: parent.width - 12
-            Repeater {
-                model: [{ t: "End task", a: "term" }, { t: "Force kill", a: "kill" }, { t: "Copy PID", a: "copy" }]
-                delegate: Rectangle {
-                    required property var modelData
-                    width: menuCol.width; height: 32; radius: view.rInner - 2
-                    color: mMa.containsMouse ? (modelData.a === "kill" ? Qt.rgba(0.84, 0.1, 0.13, 0.22) : Qt.rgba(1, 1, 1, 0.08)) : "transparent"
-                    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.t
-                           color: parent.modelData.a === "kill" ? view.sys.colCrit : view.sys.colFg
-                           font { pixelSize: 12; family: view.sys.fontBody } }
-                    MouseArea { id: mMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (parent.modelData.a === "copy") { copyProc.command = ["wl-copy", String(view.selPid)]; copyProc.running = true; menu.visible = false; }
-                                    else view.signalSel(parent.modelData.a);
-                                } }
-                }
-            }
+        sys: view.sys
+        items: [{ id: "term", text: "End task" }, { id: "copy", text: "Copy PID" },
+                { separator: true }, { id: "kill", text: "Force kill", danger: true }]
+        onTriggered: id => {
+            if (id === "copy") { copyProc.command = ["wl-copy", String(view.selPid)]; copyProc.running = true; }
+            else view.signalSel(id);
         }
     }
     Process { id: copyProc }

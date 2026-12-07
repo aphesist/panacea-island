@@ -1,8 +1,8 @@
 import QtQuick
 
 // The collapsed island while bots are around: the bot that matters most (needs you > working >
-// the one you last talked to), its name and state word; the other bots that are busy as small
-// orbs on the right, a red dot on any that needs you. Orbs here hold still (`live: false`) and only
+// the one you last talked to), its name and a quiet state word, a red dot at the right when it
+// needs you; the other bots that are busy as small orbs, a red dot on any that needs you. Orbs here hold still (`live: false`) and only
 // move when something changes, so a quiet desktop costs no frames.
 Item {
     id: p
@@ -23,28 +23,29 @@ Item {
     readonly property var others: (link ? link.bots || [] : []).filter(function (b) {
         return b !== p.lead && (b.attention || ["working", "thinking", "compute", "speaking"].indexOf(b.reaction) >= 0);
     })
-    implicitWidth: row.implicitWidth + 24
+    implicitWidth: row.implicitWidth + 2 * t.pillPad(38, 24) + (needsDot.visible ? 22 : 0)
     implicitHeight: 38
 
+    // d6: orb, name, a quiet state word; a bot that needs you is told by one red dot at the right
     Row {
         id: row
-        anchors.centerIn: parent; spacing: 8
-        BotOrb { store: p.sys.orbs; size: 22; live: !!(p.lead && p.lead.reaction !== "idle" && p.lead.reaction !== "sleeping")
+        x: p.width > p.implicitWidth + 4 ? 15 : p.t.pillPad(38, 24); anchors.verticalCenter: parent.verticalCenter; spacing: 10   // wider (a card hangs below): in line with it
+        BotOrb { store: p.sys.orbs; size: 24; live: !!(p.lead && p.lead.reaction !== "idle" && p.lead.reaction !== "sleeping")
                  anchors.verticalCenter: parent.verticalCenter
                  botId: p.lead ? p.lead.id : ""; shape: p.lead ? p.lead.shape : "circle"
                  color: p.lead ? p.lead.color : "#a6a6ab"; reaction: p.lead ? p.lead.reaction : "idle" }
         Text { anchors.verticalCenter: parent.verticalCenter; text: p.lead ? p.lead.name : ""
-               color: p.t.fg; font { family: p.t.font; pixelSize: p.t.tBody; weight: Font.DemiBold } }
+               color: p.t.fg; font { family: p.t.font; pixelSize: p.t.tLabel; weight: Font.DemiBold } }
         Text { anchors.verticalCenter: parent.verticalCenter; visible: text !== ""
                text: p.lead ? (p.lead.attention ? "needs you" : p.lead.word) : ""
-               color: p.lead && p.lead.attention ? p.t.accentText : p.t.muted
-               font { family: p.t.font; pixelSize: p.t.tLabel } }
-        Item { width: p.others.length ? 4 : 0; height: 1 }
+               color: p.t.muted
+               font { family: p.t.font; pixelSize: p.t.tCaption } }
+        Item { width: p.others.length ? 2 : 0; height: 1 }
         Row {
             anchors.verticalCenter: parent.verticalCenter; spacing: -4
             Repeater { model: p.others
                 Item { width: 18; height: 18
-                    Rectangle { anchors.centerIn: parent; width: 18; height: 18; radius: 9; color: "#000" }
+                    Rectangle { anchors.centerIn: parent; width: 18; height: 18; radius: 9; color: p.t.bg }
                     BotOrb { anchors.centerIn: parent; store: p.sys.orbs; size: 15; live: false
                              botId: modelData.id; shape: modelData.shape; color: modelData.color; reaction: modelData.reaction }
                     Rectangle { visible: modelData.attention; width: 6; height: 6; radius: 3; color: p.t.accent
@@ -53,4 +54,6 @@ Item {
             }
         }
     }
+    Rectangle { id: needsDot; visible: !!(p.lead && p.lead.attention); width: 6; height: 6; radius: 3; color: p.t.accent
+                anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter }
 }

@@ -160,7 +160,7 @@ is the rulebook (tokens, morphing, components, how to build a page).
   target moves mid-flight). The island's width, height and every corner follow it, so a page
   change is one continuous shape, never a jump.
 - Components: `PkText`, `PkIcon`, `PkCard`, `PkTile`, `PkVSlider`, `PkSlider`, `PkToggle`,
-  `PkButton`, `PkIconButton`, `PkSegmented`, `PkChip`, `PkSearch`, `PkField`, `PkHeader`,
+  `PkButton`, `PkTextButton`, `PkIconButton`, `PkMenuSelect`, `PkPictureChoice`, `PkChip`, `PkSearch`, `PkField`, `PkHeader`,
   `PkSection`, `PkRow`, `PkDotBar`, `PkRoundImage`, `PkNotifCard`.
 - `ui/settings/`: Panacea's settings building blocks (`SetToggle`, `SetSlider`, `SetPick`…)
   redrawn with the kit, same API, so every settings page follows without being touched.
@@ -201,4 +201,8 @@ To undo: `systemctl --user disable --now panacea-portal-patch.path`, then copy e
 ## Credits
 
 Built on [Panacea Shell](https://github.com/EnsixD/Panacea) (MIT), which provides the island,
-the shell around it and much of what it controls. Icons: [Phosphor](https://phosphoricons.com) (MIT).
+the shell around it and much of what it controls. Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons)
+(Microsoft, MIT; `fonts/fluent/LICENSE`); brand marks (Discord, Claude, Zen, Telegram, Spotify, Firefox, Mullvad,
+GitHub, YouTube): [Simple Icons](https://simpleicons.org) (CC0; `hypr/custom/ui/tools/brands/LICENSE`; the marks are
+trademarks of their owners), baked by `hypr/custom/ui/tools/bake-brands.py`; the remaining brand glyphs (Apple, Linux,
+Windows) and the app icons in `icons/`: [Phosphor](https://phosphoricons.com) (MIT).

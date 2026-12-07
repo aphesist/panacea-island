@@ -19,7 +19,7 @@ FocusScope {
     readonly property var pinned: (info.pinned || []).slice(0, 12)
     readonly property var recent: (info.recent || []).slice(0, 5)
     readonly property bool running: !!sys.zenRunning
-    readonly property real boxR: 16
+    readonly property real boxR: sys.pk.rSurface      // one inset inside the island: 26 - 12 = 14 (G2)
 
     function goBack() { return false; }
     function iconUrl(it) { return it && it.icon ? "file://" + it.icon : ""; }
@@ -27,7 +27,7 @@ FocusScope {
     Keys.onEscapePressed: sys.collapse()
 
     // ---------------------------------------------------------------- actions
-    component Action: Rectangle {
+    component Action: PkSquircle {
         id: act
         property string label
         property int glyph: 0
@@ -36,8 +36,7 @@ FocusScope {
         Layout.fillWidth: true
         Layout.preferredHeight: 60
         radius: view.boxR
-        color: actMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.05)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        color: actMa.containsMouse ? view.sys.pk.surfaceHover : view.sys.pk.surface   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
         Column {
             anchors.centerIn: parent
             spacing: 6
@@ -87,7 +86,7 @@ FocusScope {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: view.sys.pk.gap
             Action { label: view.running ? "Open Zen" : "Start Zen"; logo: true; onActivated: view.sys.zenOpenApp() }
             Action { label: "New window"; glyph: 0xF0415; onActivated: view.sys.zenLaunch(["--new-window"]) }
             Action { label: "Private"; glyph: 0xF05E9; onActivated: view.sys.zenLaunch(["--private-window"]) }
@@ -97,7 +96,7 @@ FocusScope {
         // ------------------------------------------------------------ pinned
         SectionLabel {
             Layout.topMargin: 6
-            Layout.leftMargin: 4
+            Layout.leftMargin: view.sys.pk.side
             visible: view.pinned.length > 0
             text: "Pinned"
         }
@@ -105,19 +104,17 @@ FocusScope {
             id: pinFlow
             Layout.fillWidth: true
             visible: view.pinned.length > 0
-            spacing: 8
+            spacing: view.sys.pk.gap
             readonly property real tileW: (width - spacing * 5) / 6
             Repeater {
                 model: view.pinned
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: pin
                     required property var modelData
                     width: pinFlow.tileW
                     height: 62
-                    radius: view.boxR - 2
-                    color: pinMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10)
-                         : pin.modelData.selected ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04)
-                    Behavior on color { ColorAnimation { duration: 140 } }
+                    radius: view.boxR
+                    color: pinMa.containsMouse ? view.sys.pk.surfaceHover : view.sys.pk.surface   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current tab: white bold name, no wash
                     Image {
                         id: pinIcon
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -143,10 +140,10 @@ FocusScope {
                         width: parent.width - 12
                         horizontalAlignment: Text.AlignHCenter
                         text: (pin.modelData.host || "").replace(/^www\./, "") || pin.modelData.title
-                        color: pin.modelData.selected ? view.sys.colFg : view.sys.colMuted
+                        color: pin.modelData.selected || pinMa.containsMouse ? view.sys.colFg : view.sys.colMuted
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        font { family: view.sys.fontFam; pixelSize: 9 }
+                        font { family: view.sys.fontFam; pixelSize: 9; bold: !!pin.modelData.selected }
                     }
                     MouseArea {
                         id: pinMa
@@ -163,21 +160,22 @@ FocusScope {
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 6
-            Layout.leftMargin: 4
+            Layout.leftMargin: view.sys.pk.side
             visible: view.recent.length > 0 || (view.info.closed || 0) > 0
+            Layout.rightMargin: view.sys.pk.side - 9
             SectionLabel { text: "Recent tabs"; Layout.fillWidth: true }
             Rectangle {
                 visible: (view.info.closed || 0) > 0
                 Layout.preferredHeight: 22
                 Layout.preferredWidth: reopenText.implicitWidth + 18
                 radius: 11
-                color: reopenMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.04)
+                color: reopenMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                 Text {
                     id: reopenText
                     anchors.centerIn: parent
                     text: String.fromCodePoint(0xF0B53) + "  Reopen closed"
                     color: reopenMa.containsMouse ? view.sys.colFg : view.sys.colMuted
-                    font { family: view.sys.fontFam; pixelSize: 10 }
+                    font { family: view.sys.fontFam; pixelSize: 10; bold: reopenMa.containsMouse }
                 }
                 MouseArea {
                     id: reopenMa
@@ -193,19 +191,18 @@ FocusScope {
             spacing: 2
             Repeater {
                 model: view.recent
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: row
                     required property var modelData
                     width: parent.width
                     height: 44
-                    radius: view.boxR - 2
-                    color: rowMa.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    radius: view.boxR
+                    color: rowMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 8
-                        spacing: 12
+                        anchors.leftMargin: view.sys.pk.side   // icon column at 24, text column at 56
+                        anchors.rightMargin: view.sys.pk.side - 6
+                        spacing: view.sys.pk.rowText - 18
                         Item {
                             Layout.preferredWidth: 18
                             Layout.preferredHeight: 18
@@ -252,7 +249,7 @@ FocusScope {
                             Layout.preferredHeight: 26
                             radius: 13
                             opacity: rowMa.containsMouse || closeMa.containsMouse ? 1 : 0
-                            color: closeMa.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                            color: closeMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                             Text {
                                 anchors.centerIn: parent
                                 text: String.fromCodePoint(0xF0156)

@@ -47,7 +47,7 @@ Item {
     signal openSettings()
 
     width: 400
-    implicitHeight: col.implicitHeight + 2 * t.pad
+    implicitHeight: col.implicitHeight   // the shell already insets the page (pk.inset): no second padding
 
     // the position dots' easing, kept here by bot id: the roster array is replaced on every update
     // (the Repeater rebuilds its dots), so state inside a dot would restart at its target and snap
@@ -72,6 +72,16 @@ Item {
         }
     }
 
+    // a point of the stage (its HoverHandler's) on the orb's body: the disc it turns in (k: its radius, in sizes)
+    function _overOrb(p, k) {
+        var o = orb.mapToItem(stage, orb.width / 2, orb.height / 2), r = orb.size * (k || 0.46);
+        return (p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y) <= r * r;
+    }
+    // the pointer on the bot (orb 3's hover: it looks at the pointer): from its body, and kept a little
+    // beyond (0.8 sizes), so the look follows the pointer off the edge before it eases home
+    property bool _orbHot: false
+    function _hotNow() { _orbHot = !actions && stageHover.hovered && _overOrb(stageHover.point.position, _orbHot ? 0.8 : 0.46); }
+    onActionsChanged: _hotNow()
     function _toward(x, to, step) { return x < to ? Math.min(to, x + step) : Math.max(to, x - step); }
 
     function cycle(d) {
@@ -110,7 +120,7 @@ Item {
 
     Column {
         id: col
-        x: v.t.pad; y: v.t.pad; width: v.width - 2 * v.t.pad
+        x: 0; y: 0; width: v.width
         spacing: 0
 
         // team · position dots · settings
@@ -119,7 +129,7 @@ Item {
             PkIconButton { id: teamBtn; sys: v.sys; icon: "users-three"; size: v.t.iSm; anchors.verticalCenter: parent.verticalCenter
                            opacity: 1 - v.ap; visible: opacity > 0.01; onClicked: v.openTeam() }
             Rectangle { visible: teamBtn.visible && v.sys.bots && v.sys.bots.pingCount > 0   // a room @mentions you
-                        width: 8; height: 8; radius: 4; color: "#d71921"; opacity: teamBtn.opacity
+                        width: 8; height: 8; radius: 4; color: v.t.accent; opacity: teamBtn.opacity
                         x: teamBtn.x + teamBtn.width - 7; y: teamBtn.y + 1 }
             PkIconButton { sys: v.sys; icon: "caret-left"; size: v.t.iSm; anchors.verticalCenter: parent.verticalCenter
                            opacity: v.ap; visible: opacity > 0.01; onClicked: v.actions = false }
@@ -138,8 +148,8 @@ Item {
                         readonly property real er: sr * sr * (3 - 2 * sr)
                         anchors.verticalCenter: parent.verticalCenter
                         width: 6 + 8 * ek; height: 6; radius: 3; antialiasing: true   // sub-pixel widths, no stepping
-                        readonly property color base: Qt.rgba(1, 1, 1, 0.14 + 0.86 * ek)
-                        color: Qt.rgba(base.r + (0.843 - base.r) * er, base.g + (0.098 - base.g) * er, base.b + (0.129 - base.b) * er,
+                        readonly property color base: Qt.rgba(1, 1, 1, v.t.dotOff.a + (1 - v.t.dotOff.a) * ek)
+                        color: Qt.rgba(base.r + (v.t.accent.r - base.r) * er, base.g + (v.t.accent.g - base.g) * er, base.b + (v.t.accent.b - base.b) * er,
                                        base.a + (1 - base.a) * er)
                     }
                 }
@@ -151,9 +161,9 @@ Item {
                 width: v.t.iSm + 14; height: width
                 opacity: 1 - v.ap; visible: opacity > 0.01
                 Rectangle { anchors.fill: parent; radius: width / 2
-                            color: actMa.pressed ? v.t.pressed : actMa.containsMouse ? v.t.hover : "transparent"
+                            color: actMa.containsMouse ? v.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                             Behavior on color { ColorAnimation { duration: v.t.dFast } } }
-                BotsGlyph { anchors.centerIn: parent; size: v.t.iSm; color: actMa.containsMouse ? v.t.fg : v.t.muted }
+                BotsGlyph { anchors.centerIn: parent; size: v.t.iSm; color: actMa.containsMouse ? v.t.fg : v.t.muted; scale: actMa.pressed ? 0.97 : 1 }
                 MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: v.actions = true }
             }
         }
@@ -167,6 +177,11 @@ Item {
             botId: v.bot ? v.bot.id : ""; shape: v.bot ? v.bot.shape : "circle"
             color: v.bot ? v.bot.color : "#a6a6ab"; reaction: v.shownReaction
             opacity: (v.heroHidden ? 0 : 1) * (1 - v.ap)
+            // orb 3: the pointer on it turns it out of its home pose to look at the pointer. The stage's
+            // HoverHandler (above the column, for the wheel) is the one that gets the hover: a HoverHandler
+            // on the orb never fires
+            hover: v._orbHot
+            pointer: v._orbHot ? orb.mapFromItem(stage, stageHover.point.position.x, stageHover.point.position.y) : null
             MouseArea { anchors.fill: parent; enabled: !v.actions; cursorShape: Qt.PointingHandCursor; onClicked: v.openChat(v.bot.id) }
         }
 
@@ -176,7 +191,7 @@ Item {
         Item { width: 1; height: 4 }
         BotSlideText { id: caption; sys: v.sys; width: parent.width - 40; anchors.horizontalCenter: parent.horizontalCenter
                        marquee: true; dir: v.dir; px: v.t.tLabel; key: v.bot ? v.bot.id : ""; opacity: 1 - v.ap
-                       color: v.bot && v.bot.attention ? v.t.accentText : v.mode === "working" ? Qt.rgba(1, 1, 1, 0.85) : v.t.muted
+                       color: v.bot && v.bot.attention ? v.t.accentText : v.mode === "working" ? v.t.fg : v.t.muted
                        text: v.lineFor(v.bot) }
         Item { width: 1; height: 16 }
 
@@ -234,16 +249,16 @@ Item {
                                 readonly property real j: 0.55 + 0.45 * Math.abs(Math.sin(v._ph * (5.1 + (index % 7) * 0.9) + index * 2.3))
                                 width: 2.4; radius: 1.2; anchors.verticalCenter: parent.verticalCenter
                                 height: Math.max(2.4, (0.08 + 0.92 * env * c * j * parent.parent.on) * 26)
-                                color: Qt.rgba(1, 1, 1, 0.55 + 0.45 * env * c)
+                                color: v.t.veil(0.55 + 0.45 * env * c)
                             }
                         }
                     }
                     Rectangle { anchors.left: parent.left; width: 56; height: parent.height
                                 gradient: Gradient { orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "#000000" } GradientStop { position: 1; color: "#00000000" } } }
+                                    GradientStop { position: 0; color: v.t.bg } GradientStop { position: 1; color: "transparent" } } }
                     Rectangle { anchors.right: parent.right; width: 56; height: parent.height
                                 gradient: Gradient { orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "#00000000" } GradientStop { position: 1; color: "#000000" } } }
+                                    GradientStop { position: 0; color: "transparent" } GradientStop { position: 1; color: v.t.bg } } }
                 }
                 // working: steps, the turn's time, stop
                 Item {
@@ -263,7 +278,7 @@ Item {
                                     readonly property bool on: !!v.workAct && bar.index < v.workAct.of
                                     BotSpring { id: bw; clock: v.sys.clock; to: bar.on ? 26 : 0; ms: v.sys.animMs || 380; still: !!v.sys.noMotion }
                                     width: 26 * Math.max(0, Math.min(1, bw.value / 26 / 0.85)); height: 4; clip: true   // done by 85 %: no tail creep
-                                    Rectangle { width: 22; height: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.14); opacity: Math.min(1, bar.width / 26)
+                                    Rectangle { width: 22; height: 4; radius: 2; color: v.t.track; opacity: Math.min(1, bar.width / 26)
                                         Rectangle { height: parent.height; radius: 2; color: v.t.fg
                                                     // done steps full; the one running fills and empties, calm (no wrap)
                                                     width: !v.workAct ? 0 : bar.index < v.workAct.n - 1 ? parent.width
@@ -272,7 +287,7 @@ Item {
                                text: v.clockText(v.workAct ? v.workAct.since : 0) }
                         Item {
                             width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                            Rectangle { anchors.fill: parent; radius: 12; color: stopMa.containsMouse ? v.t.veil(0.14) : v.t.surface
+                            Rectangle { anchors.fill: parent; radius: 12; color: stopMa.containsMouse ? v.t.controlHover : v.t.surface
                                         Behavior on color { ColorAnimation { duration: v.t.dFast } } }
                             Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 2; color: v.t.fg }
                             MouseArea { id: stopMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -289,7 +304,7 @@ Item {
         id: sheet
         x: col.x; y: col.y + orb.y; width: col.width
         readonly property real h: bottom.y + bottom.height - orb.y
-        columns: 3; spacing: 8
+        columns: 3; spacing: v.t.gap
         opacity: v.ap; visible: opacity > 0.01
         transform: Translate { y: 8 * (1 - Math.min(1, v.ap / 0.85)) }
         Repeater {
@@ -300,13 +315,13 @@ Item {
                 { icon: "stop", label: "Interrupt", ok: v.busy },
                 { icon: "article", label: "Logs", ok: false },
                 { icon: "arrow-square-out", label: "Open in boopis", ok: true } ]
-            Rectangle {
+            PkSquircle {
                 id: tile
                 required property var modelData
                 required property int index
-                width: (sheet.width - 16) / 3; height: (sheet.h - 8) / 2
+                width: (sheet.width - 2 * v.t.gap) / 3; height: (sheet.h - v.t.gap) / 2
                 radius: v.t.rSurface
-                color: tileMa.containsMouse && modelData.ok ? v.t.veil(0.11) : v.t.surface
+                color: tileMa.containsMouse && modelData.ok ? v.t.surfaceHover : v.t.surface   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                 Behavior on color { ColorAnimation { duration: v.t.dFast } }
                 Column {
                     anchors.centerIn: parent; spacing: 7
@@ -339,7 +354,8 @@ Item {
         height: caption.y + caption.height - orb.y + 16
         HoverHandler {
             id: stageHover
-            onHoveredChanged: if (v.sys) v.sys.swipeYield = hovered
+            onHoveredChanged: { if (v.sys) v.sys.swipeYield = hovered; v._hotNow(); }
+            onPointChanged: v._hotNow()
         }
         Component.onDestruction: if (v.sys && stageHover.hovered) v.sys.swipeYield = false
         WheelHandler {

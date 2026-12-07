@@ -49,7 +49,7 @@ ColumnLayout {
             Layout.preferredWidth: Math.min(260, Math.max(140, curText.implicitWidth + 48))
             Layout.preferredHeight: 32
             radius: height / 2
-            color: headMa.containsMouse || pick.open ? pick.t.veil(0.15) : pick.t.veil(0.08)
+            color: headMa.containsMouse || pick.open ? pick.t.controlHover : pick.t.control
             Behavior on color { ColorAnimation { duration: pick.t.dFast } }
             Text {
                 id: curText
@@ -86,13 +86,14 @@ ColumnLayout {
         clip: true
         visible: Layout.preferredHeight > 0
         radius: pick.t.rControl
-        color: pick.t.veil(0.05)
+        color: pick.t.surfaceLow
+        // (a Rectangle: it animates its height every frame; at r 8 G2 makes no visible difference)
         Behavior on Layout.preferredHeight { NumberAnimation { duration: pick.t.dBase; easing.type: Easing.OutCubic } }
 
         Rectangle {
             visible: pick.searchable
             x: 6; y: 6; width: parent.width - 12; height: 34; radius: 17
-            color: pick.t.veil(0.07)
+            color: pick.t.surface
             PkIcon { sys: pick.sys; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: 14; color: pick.t.muted }
             TextField {
                 id: searchField
@@ -108,6 +109,8 @@ ColumnLayout {
         }
         ListView {
             id: list
+            layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: list }
             anchors.fill: parent
             anchors.margins: 6
             anchors.topMargin: pick.searchable ? 46 : 6
@@ -121,19 +124,19 @@ ColumnLayout {
                 readonly property string oid: pick.idOf(opt.modelData)
                 readonly property bool chosen: pick.value === opt.oid
                 width: list.width; height: 34
-                radius: pick.t.rSmall
-                color: optMa.containsMouse ? pick.t.hover : "transparent"
+                radius: pick.t.rNested(pick.t.rControl)
+                color: optMa.containsMouse ? pick.t.hover : "transparent"   // the hover wash; the chosen row: bold + check, no wash
                 Text {
                     anchors.left: parent.left; anchors.leftMargin: 12
                     anchors.right: tick.left; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: pick.textOf(opt.modelData)
-                    color: opt.chosen ? pick.t.fg : pick.t.soft
+                    color: opt.chosen || optMa.containsMouse ? pick.t.fg : pick.t.soft
                     elide: Text.ElideRight
-                    font { family: pick.t.font; pixelSize: pick.t.tLabel; weight: opt.chosen ? Font.DemiBold : Font.Normal }
+                    font { family: pick.t.font; pixelSize: pick.t.tLabel; weight: opt.chosen ? Font.Bold : Font.Normal }
                 }
                 PkIcon { id: tick; sys: pick.sys; visible: opt.chosen; anchors.right: parent.right; anchors.rightMargin: 12
-                         anchors.verticalCenter: parent.verticalCenter; name: "check"; size: 14; color: pick.t.fg }
+                         anchors.verticalCenter: parent.verticalCenter; name: "check"; size: 16; color: pick.t.fg }
                 MouseArea {
                     id: optMa
                     anchors.fill: parent

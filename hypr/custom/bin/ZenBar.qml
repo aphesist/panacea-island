@@ -18,10 +18,19 @@ Item {
     readonly property bool hovered: hover.hovered
 
     readonly property int stripH: 34
+    // corners and insets (DESIGN.md): while hovered the address field (a 28 px pill, r 14) sits one
+    // inset (12) from the island's sides and bottom, and the island's corner is 14 + 12 = 26, the
+    // open island's. Idle (field invisible) it stays the pill: 5 px, corner pillH / 2. The inset
+    // follows the island's animated height, so the field never meets a corner mid-morph.
+    readonly property real fieldH: sys.pillH - 10
+    readonly property real extraH: sys.pk.inset - 5
+    readonly property real grow: Math.max(0, Math.min(1, (height - sys.pillH) / (stripH + extraH)))
+    readonly property real fieldInset: 5 + extraH * grow
+    readonly property real islandR: hovered ? fieldH / 2 + sys.pk.inset : sys.pillH / 2
     readonly property real idleW: Math.max(170, Math.min(sys.zenBarW, metrics.advanceWidth + (icon.visible ? 26 : 0) + 64))
     readonly property real hoverW: Math.max(idleW, Math.min(sys.zenBarW, Math.max(320, tabs.implicitWidth + 48)))
     implicitWidth: hovered ? hoverW : idleW
-    implicitHeight: hovered ? sys.pillH + stripH : sys.pillH
+    implicitHeight: hovered ? sys.pillH + stripH + extraH : sys.pillH
 
     HoverHandler { id: hover }
     // clicks between the tabs and the address stop here: below them, the island's own handler
@@ -50,57 +59,43 @@ Item {
         // `want` only says whether to show it at all; the geometry says how much.
         property real want: bar.hovered ? 1 : 0
         Behavior on want { NumberAnimation { duration: 120 } }
-        readonly property real room: Math.max(0, Math.min(1, (bar.height - bar.sys.pillH) / bar.stripH))
+        readonly property real room: Math.max(0, Math.min(1, (bar.height - bar.sys.pillH) / (bar.stripH + bar.extraH)))
                                    * Math.max(0, Math.min(1, (bar.width - tabs.implicitWidth - 12) / 36))
         opacity: want * room * room
         visible: opacity > 0.01
 
         Repeater {
             // the island's own tab icons: the filled house, Claude's logo, Zen's circles
-            model: [{ page: "main", title: "Home", icon: 0xF02DC },
-                    { page: "chat", title: "Claude", icon: 0, logo: "file://" + Quickshell.env("HOME") + "/.config/panacea-claude/claude-logo.svg" },
-                    { page: "zentab", title: "Zen", icon: 0, logo: Qt.resolvedUrl("zen-logo.svg") }]
-                   .concat(bar.sys.discordTabShown ? [{ page: "discord", title: "Discord", icon: 0, ph: "discord-logo" }] : [])   // v65: while the Discord tab shows
+            model: [{ page: "main", title: "Home", mark: "home" },
+                    { page: "chat", title: "Claude", mark: "claude" },
+                    { page: "zentab", title: "Zen", mark: "zen" }]
+                   .concat(bar.sys.discordTabShown ? [{ page: "discord", title: "Discord", mark: "discord" }] : [])   // v65: while the Discord tab shows
             delegate: Rectangle {
                 id: tabBtn
                 required property var modelData
                 width: tabRow.implicitWidth + 22
                 height: 26
                 radius: 13
-                color: tabMa.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.04)
-                Behavior on color { ColorAnimation { duration: 120 } }
+                color: "transparent"   // a tab strip: the logos always white (BUILD-SPEC); no tab is current here
+                PkHoverWash { sys: bar.sys; radius: height / 2; hovered: tabMa.containsMouse }   // the kit's hover pill (G2)
                 Row {
                     id: tabRow
                     anchors.centerIn: parent
                     spacing: 7
-                    Image {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !tabBtn.modelData.icon && !tabBtn.modelData.ph
-                        width: 13; height: 13
-                        source: tabBtn.modelData.logo || ""
-                        sourceSize: Qt.size(52, 52)
-                        smooth: true; mipmap: true
-                        opacity: tabMa.containsMouse ? 1 : 0.6
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !!tabBtn.modelData.icon
-                        text: tabBtn.modelData.icon ? String.fromCodePoint(tabBtn.modelData.icon) : ""
-                        color: tabMa.containsMouse ? bar.sys.colFg : bar.sys.colMuted
-                        font { family: bar.sys.fontFam; pixelSize: 13 }
-                    }
-                    PkIcon {   // a Phosphor logo (Discord), with the red dot while you're muted
+                    // one icon per tab, the kit's: the house, and the real logos (PkBrands.js) as
+                    // outlines, heavier under the pointer; always white (main navigation)
+                    PkIcon {
                         sys: bar.sys; anchors.verticalCenter: parent.verticalCenter
-                        visible: !!tabBtn.modelData.ph; name: tabBtn.modelData.ph || "circle"; size: 14; filled: true
-                        color: tabMa.containsMouse ? bar.sys.colFg : bar.sys.colMuted
+                        name: tabBtn.modelData.mark; size: 14; active: tabMa.containsMouse
+                        color: bar.sys.colFg
                         Rectangle { visible: tabBtn.modelData.page === "discord" && (bar.sys.discord.mute || bar.sys.discord.deaf)
                                     x: parent.width - 4; y: -2; width: 7; height: 7; radius: 3.5
-                                    color: bar.sys.pk.accent; border.width: 1.5; border.color: "#000000" }
+                                    color: bar.sys.pk.accent; border.width: 1.5; border.color: bar.sys.pk.bg }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: tabBtn.modelData.title
-                        color: tabMa.containsMouse ? bar.sys.colFg : bar.sys.colMuted
+                        color: tabMa.containsMouse ? bar.sys.colFg : bar.sys.pk.soft
                         font { family: bar.sys.fontFam; pixelSize: 11; bold: true }
                     }
                 }
@@ -121,12 +116,12 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 5
-        anchors.rightMargin: 5
-        anchors.bottomMargin: 5
-        height: bar.sys.pillH - 10
+        anchors.leftMargin: bar.fieldInset
+        anchors.rightMargin: bar.fieldInset
+        anchors.bottomMargin: bar.fieldInset
+        height: bar.fieldH
         radius: height / 2
-        color: fieldMa.containsMouse ? Qt.rgba(1, 1, 1, 0.085) : bar.hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+        color: fieldMa.containsMouse ? bar.sys.pk.surfaceHover : bar.hovered ? bar.sys.pk.surface : "transparent"
         Behavior on color { ColorAnimation { duration: 150 } }
 
         Row {

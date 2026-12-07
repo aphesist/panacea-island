@@ -103,14 +103,14 @@ Item {
         PkSearch { id: search; sys: view.sys; width: parent.width; placeholder: "Filter by text, program or unit" }
         Row {
             id: filters
-            width: parent.width; spacing: view.t.s2
-            PkSegmented {
+            x: view.t.side - 8; width: parent.width - x; spacing: view.t.s2   // the values on the content edge
+            PkMenuSelect {
                 sys: view.sys
                 options: [{ id: "all", text: "All" }, { id: "warning", text: "Warnings" }, { id: "error", text: "Errors" }]
                 value: view.level
                 onPicked: id => view.level = id
             }
-            PkSegmented {
+            PkMenuSelect {
                 sys: view.sys
                 options: [{ id: "sys", text: "System" }, { id: "user", text: "User" }]
                 value: view.user ? "user" : "sys"
@@ -118,7 +118,7 @@ Item {
             }
         }
 
-        Rectangle {
+        PkSquircle {   // G2 (ui/DESIGN.md)
             width: parent.width
             height: Math.max(160, Math.min(430, view.maxH - head.height - search.height - filters.height - 3 * col.spacing - 24))
             radius: view.t.rSurface; color: view.t.surface; clip: true
@@ -126,6 +126,8 @@ Item {
                      text: view.level === "error" ? "No errors this boot" : view.level === "warning" ? "No warnings this boot" : "Nothing logged" }
             ListView {
                 id: list
+                layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: list }
                 anchors.fill: parent; anchors.margins: 6
                 model: entries
                 boundsBehavior: Flickable.StopAtBounds
@@ -147,20 +149,21 @@ Item {
                     height: shown ? body.implicitHeight + 16 : 0
                     visible: shown
                     radius: view.t.rControl
-                    color: isOpen ? view.t.selected : rowMa.containsMouse ? view.t.hover : "transparent"
-                    Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                    color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                     MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: view.open = row.isOpen ? -1 : row.seq }
                     // level: red for errors, white for warnings, nothing for the rest
-                    Rectangle { x: 10; y: 14; width: 6; height: 6; radius: 3; visible: row.prio <= 4
-                                color: row.prio <= 3 ? view.t.accent : view.t.soft }
                     Column {
                         id: body
-                        x: 24; y: 8; width: parent.width - x - 10
+                        x: view.t.side - 6; y: 8; width: parent.width - 2 * x   // side rule: 12 into the card
                         spacing: 3
                         Row {
                             spacing: 8; width: parent.width
-                            PkText { sys: view.sys; role: "caption"; text: row.who; color: view.t.fg; width: Math.min(implicitWidth, parent.width * 0.5) }
+                            // level: red for errors, white for warnings, nothing for the rest
+                            Rectangle { width: 6; height: 6; radius: 3; visible: row.prio <= 4; anchors.verticalCenter: parent.verticalCenter
+                                        color: row.prio <= 3 ? view.t.accent : view.t.soft }
+                            PkText { sys: view.sys; role: "caption"; text: row.who; color: view.t.fg; width: Math.min(implicitWidth, parent.width * 0.5)
+                                     font.weight: row.isOpen || rowMa.containsMouse ? Font.Bold : Font.Normal }
                             PkText { sys: view.sys; role: "sub"; text: row.time }
                             PkText { sys: view.sys; role: "sub"; visible: row.isOpen && row.unit !== ""; text: row.unit; color: view.t.faint }
                         }
@@ -175,11 +178,12 @@ Item {
                         }
                         Row {
                             visible: row.isOpen; spacing: 8; topPadding: 4
-                            PkButton { sys: view.sys; small: true; text: "Copy"; icon: "copy"
+                            // inside the card: text buttons, no pill in a pill
+                            PkTextButton { sys: view.sys; text: "Copy"; icon: "copy"
                                        onClicked: view.sys.copyText(row.time + " " + row.who + (row.unit ? " (" + row.unit + ")" : "") + ": " + row.msg) }
-                            PkButton { sys: view.sys; small: true; text: "Ask Claude"; icon: "sparkle"
+                            PkTextButton { sys: view.sys; text: "Ask Claude"; icon: "sparkle"
                                        onClicked: view.ask(row.time + " " + row.who + (row.unit ? " (" + row.unit + ")" : "") + ": " + row.msg) }
-                            PkButton { sys: view.sys; small: true; kind: "ghost"; text: "Only this program"
+                            PkTextButton { sys: view.sys; text: "Only this program"
                                        onClicked: search.text = row.who }
                         }
                     }

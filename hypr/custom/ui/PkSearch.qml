@@ -1,6 +1,7 @@
 import QtQuick
 
 // Panacea kit - a search pill: magnifier, the field, a clear button once there's text.
+// Side rule: spans to the 12 inset; magnifier in the icon column (24), text on the text column (56).
 Rectangle {
     id: se
     property var sys
@@ -11,14 +12,16 @@ Rectangle {
     signal accepted()
     implicitHeight: 34; implicitWidth: 240
     radius: height / 2
-    color: input.activeFocus ? t.veil(0.095) : t.surface
+    color: t.bg   // the composer's look everywhere (owner 2026-12-07): black + a hairline, lighter with focus
+    border.width: 1
+    border.color: input.activeFocus ? t.veil(0.22) : t.stroke
     Behavior on color { ColorAnimation { duration: se.t.dFast } }
-    PkIcon { id: sIcon; sys: se.sys; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: 16
+    PkIcon { id: sIcon; sys: se.sys; x: se.t.side; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: 16
              color: input.activeFocus ? se.t.fg : se.t.muted }
     TextInput {
         id: input
-        x: 36; width: parent.width - x - 34; anchors.verticalCenter: parent.verticalCenter
-        color: se.t.fg; selectionColor: se.t.veil(0.25); selectedTextColor: se.t.fg
+        x: se.t.side + se.t.rowText; width: parent.width - x - 34; anchors.verticalCenter: parent.verticalCenter
+        color: se.t.fg; selectionColor: se.t.selection; selectedTextColor: se.t.fg
         selectByMouse: true; clip: true
         font { family: se.t.font; pixelSize: se.t.tLabel + 1 }
         onAccepted: se.accepted()

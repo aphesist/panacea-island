@@ -23,6 +23,7 @@ Canvas {
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     renderStrategy: Canvas.Cooperative
+    property color gridColor: "transparent"   // the page passes sys.pk.divider
 
     function series(ctx, vals, fillA, lineA) {
         if (!vals || vals.length < 2) return;
@@ -47,7 +48,7 @@ Canvas {
         var ctx = getContext("2d");
         ctx.reset();
         if (grid) {
-            ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.05); ctx.lineWidth = 1;
+            ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
             for (var k = 1; k < 4; k++) {
                 var y = Math.round(height * k / 4) + 0.5;
                 ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();

@@ -23,7 +23,7 @@ Item {
     Behavior on level { enabled: !ma.pressed; NumberAnimation { duration: vs.t.dFast; easing.type: Easing.OutCubic } }
     readonly property real fillH: height * level
 
-    Rectangle {
+    PkSquircle {
         anchors.fill: parent; radius: vs.t.rSurface; color: vs.t.surface
     }
     PkSliderInk { slider: vs; color: vs.t.fg; subColor: vs.t.muted }
@@ -32,7 +32,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width; height: vs.fillH
         clip: true
-        Rectangle { y: -(vs.height - parent.height); width: vs.width; height: vs.height; radius: vs.t.rSurface; color: vs.t.on }
+        PkSquircle { y: -(vs.height - parent.height); width: vs.width; height: vs.height; radius: vs.t.rSurface; color: vs.t.on }
         PkSliderInk { slider: vs; y: -(vs.height - parent.height); color: vs.t.onInk; subColor: vs.t.onSub }
     }
 
@@ -41,7 +41,13 @@ Item {
         anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
         onPressed: m => vs.setFrom(m.y)
         onPositionChanged: m => { if (pressed) vs.setFrom(m.y); }
-        onWheel: w => vs.moved(Math.max(0, Math.min(1, vs.value + (w.angleDelta.y > 0 ? 0.05 : -0.05))))
+        property int acc: 0   // a wheel notch = 1%; a touchpad's small deltas add up to 1% every 12
+        onWheel: w => {
+            var d = w.angleDelta.y, k = 0;
+            if (Math.abs(d) >= 120) { k = Math.round(d / 120); acc = 0; }
+            else { acc += d; k = (acc / 12) | 0; acc -= k * 12; }
+            if (k) vs.moved(Math.max(0, Math.min(1, (Math.round(vs.value * 100) + k) / 100)));
+        }
     }
     // the icon's own hit area (mute, night light)
     MouseArea {

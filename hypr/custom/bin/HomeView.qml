@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
+import "PkFeatures.js" as Feat
 
 // written by portal-patch.py (panacea-config) - the island's Home, built from the Pk kit
 // (hypr/custom/ui, DESIGN.md). Replaces ControlsView for the pages main / wifi / netmenu / bt /
@@ -96,18 +97,20 @@ Item {
             width: parent.width; height: clockCol.implicitHeight + 2
             Column {
                 id: clockCol
+                x: view.t.side   // side rule: the content edge (24 from the island side)
                 spacing: 8
                 DotText {
                     value: view.sys.timeText
                     size: 36
                     color: view.t.fg
-                    MouseArea { anchors.fill: parent; cursorShape: view.sys.cfg.featCalendar ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    PkHoverWash { sys: view.sys; z: -1; anchors.margins: -6; radius: view.t.rSurface; hovered: clockMa.containsMouse }
+                    MouseArea { id: clockMa; anchors.fill: parent; hoverEnabled: view.sys.cfg.featCalendar; cursorShape: view.sys.cfg.featCalendar ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: if (view.sys.cfg.featCalendar) view.sys.togglePage("cal") }
                 }
                 PkText { sys: view.sys; role: "sub"; text: view.sys.dateLong }
             }
             Column {
-                anchors.right: parent.right; y: 6
+                anchors.right: parent.right; anchors.rightMargin: view.t.side; y: 6
                 spacing: 12
                 visible: view.sys.weatherReady && !!view.sys.weatherTemp
                 Row {
@@ -121,15 +124,15 @@ Item {
             // tray apps, small, on the date line (left: open, middle: secondary, right: its menu)
             Row {
                 id: trayRow
-                anchors.right: parent.right; anchors.rightMargin: -4; anchors.bottom: parent.bottom; anchors.bottomMargin: -6
+                anchors.right: parent.right; anchors.rightMargin: view.t.side - 6; anchors.bottom: parent.bottom; anchors.bottomMargin: -6
                 spacing: 0
                 visible: (!!view.sys.trayItems && view.sys.trayItems.values.length > 0) || view.sys.rtxAwake
                 // the RTX is awake (it powers off when idle): click for what keeps it up
                 Rectangle {
                     visible: view.sys.rtxAwake
                     width: 28; height: 28; radius: 14
-                    color: rtxMa.containsMouse ? view.t.hover : "transparent"
-                    PkIcon { sys: view.sys; anchors.centerIn: parent; name: "graphics-card"; filled: true; size: 16; color: view.t.soft }
+                    color: rtxMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    PkIcon { sys: view.sys; anchors.centerIn: parent; name: "graphics-card"; filled: true; size: 16; color: view.t.fg }
                     MouseArea { id: rtxMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: { view.sys.page = "battery"; view.sys.holdOpen = true; } }
                 }
@@ -139,7 +142,8 @@ Item {
                         id: trayBtn
                         required property var modelData
                         width: 28; height: 28; radius: 14
-                        color: trayMa.containsMouse ? view.t.hover : "transparent"
+                        color: trayMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                        scale: trayMa.pressed ? 0.97 : 1
                         Image { anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32)
                                 source: String(trayBtn.modelData.icon || ""); smooth: true }
                         MouseArea {
@@ -201,7 +205,7 @@ Item {
                 PkTile {
                     sys: view.sys; width: tiles.tw; height: ctl.tileH
                     hasPage: true
-                    icon: view.sys.vpnConnected ? "shield-check" : "shield"
+                    icon: Feat.icon("vpn")   // one icon per feature (PkFeatures.js); on = filled
                     on: view.sys.vpnConnected
                     title: "VPN"
                     sub: view.sys.vpnBusy ? "Connecting…" : view.sys.vpnConnected ? (view.sys.vpnCountryName || view.sys.vpnCountry) : "Off"
@@ -211,7 +215,7 @@ Item {
                 PkTile {
                     sys: view.sys; width: tiles.tw; height: ctl.tileH
                     // a plain switch: notifications themselves live behind the bell, top right
-                    icon: "moon"
+                    icon: Feat.icon("dnd")
                     on: view.sys.dnd
                     title: "Focus"
                     sub: view.sys.dnd ? "On" : "Off"
@@ -230,7 +234,7 @@ Item {
                     property real held: -1
                     value: held >= 0 ? held : (a && !a.muted ? a.volume : 0)
                     icon: !a || a.muted || value < 0.01 ? "speaker-x" : value < 0.5 ? "speaker-low" : "speaker-high"
-                    onMoved: v => { held = Math.round(v * 20) / 20; volHold.restart(); if (a) { if (a.muted) a.muted = false; a.volume = held; } }
+                    onMoved: v => { held = Math.round(v * 100) / 100; volHold.restart(); if (a) { if (a.muted) a.muted = false; a.volume = held; } }
                     onIconClicked: if (a) a.muted = !a.muted
                     Timer { id: volHold; interval: 400; onTriggered: vol.held = -1 }
                     MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: view.sys.togglePage("audio") }
@@ -242,7 +246,7 @@ Item {
                     readonly property var b: (view.sys.brightList || [])[0]
                     value: b ? view.clamp(b.pct / 100) : 0
                     icon: "sun"
-                    onMoved: v => { if (b) view.sys.brightSet(b.id, Math.max(5, Math.round(v * 20) * 5)); }
+                    onMoved: v => { if (b) view.sys.brightSet(b.id, Math.max(1, Math.round(v * 100))); }
                     onIconClicked: if (view.sys.nightAvailable) view.sys.toggleNightLight()
                 }
             }
@@ -263,7 +267,8 @@ Item {
                 PkRoundImage { id: art; sys: view.sys; anchors.fill: parent; radius: view.t.rSmall
                                source: view.sys.mediaArt || ""; sourceSize: Qt.size(104, 104) }
                 PkIcon { sys: view.sys; anchors.centerIn: parent; visible: art.status !== Image.Ready; name: "music-note"; filled: true; color: view.t.muted }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: view.sys.togglePage("media") }
+                PkHoverWash { sys: view.sys; radius: view.t.rSmall; hovered: artMa.containsMouse }
+                MouseArea { id: artMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: view.sys.togglePage("media") }
             }
             Column {
                 x: artBox.x + artBox.width + 12; width: ctlRow.x - x - 10
@@ -274,7 +279,7 @@ Item {
             }
             Row {
                 id: ctlRow
-                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: artBox.verticalCenter
+                anchors.right: parent.right; anchors.rightMargin: view.t.side - 9; anchors.verticalCenter: artBox.verticalCenter   // the skip glyph on the card's 12 padding
                 spacing: 4
                 PkIconButton { sys: view.sys; width: 36; height: 36; icon: "skip-back"; selected: true; size: view.t.iSm
                                anchors.verticalCenter: parent.verticalCenter
@@ -282,10 +287,10 @@ Item {
                 // the one shape: play / pause, white
                 Rectangle {
                     width: 38; height: 38; radius: 19; anchors.verticalCenter: parent.verticalCenter
-                    color: playMa.pressed ? Qt.darker(view.t.on, 1.12) : view.t.on
+                    color: playMa.containsMouse ? Qt.darker(view.t.on, 1.12) : view.t.on   // no press colour
                     PkIcon { sys: view.sys; anchors.centerIn: parent; anchors.horizontalCenterOffset: media.p && media.p.isPlaying ? 0 : 1
                              name: media.p && media.p.isPlaying ? "pause" : "play"; filled: true; size: view.t.iSm; color: view.t.onInk }
-                    MouseArea { id: playMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 enabled: !!media.p && media.p.canTogglePlaying; onClicked: media.p.togglePlaying() }
                 }
                 PkIconButton { sys: view.sys; width: 36; height: 36; icon: "skip-forward"; selected: true; size: view.t.iSm
@@ -295,7 +300,7 @@ Item {
             // position: polled while visible; click or drag on the bars seeks
             Item {
                 id: seek
-                x: 14; width: parent.width - 28; height: 28
+                x: view.t.side; width: parent.width - 2 * view.t.side; height: 28
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 10
                 readonly property real dur: media.p ? Math.max(0, media.p.length) : 0
                 readonly property bool usable: !!media.p && dur > 0 && media.p.positionSupported && media.p.canSeek
@@ -346,15 +351,15 @@ Item {
                 width: view.sys.cfg.featRecord ? parent.half : parent.width; height: 76
                 onClicked: view.sys.openSub("battery")
                 Row {
-                    x: 14; y: 14; spacing: 4
+                    x: view.t.side; y: 14; spacing: 4
                     DotText { value: String(view.sys.batteryPct); size: 22; color: view.sys.batteryPct <= 15 && !view.sys.acOnline ? view.t.accentText : view.t.fg }
                     PkText { sys: view.sys; role: "sub"; text: "%"; anchors.bottom: parent.bottom }
                 }
-                PkIcon { sys: view.sys; visible: view.sys.batteryCharging || view.sys.acOnline; anchors.right: parent.right; anchors.rightMargin: 14; y: 14
+                PkIcon { sys: view.sys; visible: view.sys.batteryCharging || view.sys.acOnline; anchors.right: parent.right; anchors.rightMargin: view.t.side; y: 14
                          name: view.sys.batteryCharging ? "lightning" : "plug"; filled: true; size: view.t.iSm; color: view.t.fg }
-                PkText { sys: view.sys; role: "sub"; anchors.right: parent.right; anchors.rightMargin: 14; y: 16
+                PkText { sys: view.sys; role: "sub"; anchors.right: parent.right; anchors.rightMargin: view.t.side; y: 16
                          visible: !view.sys.batteryCharging && !view.sys.acOnline; text: view.batteryTime }
-                PkDotBar { sys: view.sys; x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 16
+                PkDotBar { sys: view.sys; x: view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 16
                            n: 16; level: view.sys.batteryPct / 100; low: view.sys.batteryPct <= 15 && !view.sys.acOnline }
             }
             PkCard {
@@ -362,7 +367,7 @@ Item {
                 visible: !view.sys.batteryPresent
                 width: view.sys.cfg.featRecord ? parent.half : parent.width; height: 76
                 Row {
-                    x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 22
+                    x: view.t.side; anchors.verticalCenter: parent.verticalCenter; spacing: 22
                     Repeater {
                         model: [{ k: "CPU", v: view.sys.loadCpu }, { k: "RAM", v: view.sys.loadMem }, { k: "GPU", v: view.sys.loadGpu }]
                         delegate: Column {
@@ -379,7 +384,7 @@ Item {
                 visible: view.sys.cfg.featRecord
                 width: parent.half; height: 76
                 onClicked: view.sys.togglePage("record")
-                Rectangle { x: 16; y: 18; width: 10; height: 10; radius: 5; color: view.t.accent
+                Rectangle { x: view.t.side + 5; y: 19; width: 10; height: 10; radius: 5; color: view.t.accent   // centred where a tile's icon sits
                             opacity: view.sys.recActive && !view.sys.recPaused ? recBlink.v : 1
                             QtObject { id: recBlink; property real v: 1 }
                             SequentialAnimation on opacity { running: view.sys.recActive && !view.sys.recPaused && !view.t.still; loops: Animation.Infinite
@@ -389,8 +394,8 @@ Item {
                     visible: view.sys.recActive
                     anchors.right: parent.right; anchors.rightMargin: 12; y: 12
                     width: 32; height: 32; radius: 16
-                    color: stopMa.pressed ? Qt.darker(view.t.accent, 1.25) : stopMa.containsMouse ? Qt.lighter(view.t.accent, 1.15) : view.t.accent
-                    scale: stopMa.pressed ? 0.92 : 1
+                    color: stopMa.containsMouse ? Qt.lighter(view.t.accent, 1.15) : view.t.accent
+                    scale: stopMa.pressed ? 0.97 : 1
                     Behavior on color { ColorAnimation { duration: view.t.dFast } }
                     Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.OutCubic } }
                     Rectangle { anchors.centerIn: parent; width: 11; height: 11; radius: 3; color: "white" }
@@ -398,7 +403,7 @@ Item {
                                 onClicked: view.sys.toggleRecord() }
                 }
                 Column {
-                    x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 13; spacing: 1
+                    x: view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 13; spacing: 1
                     PkText { sys: view.sys; role: "label"; text: view.sys.recActive ? view.sys.recTimeText : "Record" }
                     PkText { sys: view.sys; role: "sub"; text: view.sys.recActive ? (view.sys.recPaused ? "Paused" : "Recording") : "Screen" }
                 }
@@ -414,17 +419,17 @@ Item {
             readonly property int per: 5
             readonly property real pageW: width - 12
             readonly property var items: [
-                { icon: "folder", label: "Files", on: false, dot: false, show: view.sys.cfg.featFiles !== false, act: () => view.sys.togglePage("files") },
-                { icon: "gauge", label: "Tasks", on: false, dot: false, show: true, act: () => view.sys.openSub("tasks") },
-                { icon: "key", label: "Passwords", on: false, dot: false, show: true, act: () => view.sys.togglePage("vault") },
-                { icon: "arrow-circle-down", label: "Updates", on: false, dot: view.updates > 0, show: true, act: () => view.sys.togglePage("updates") },
-                { icon: "sun-dim", label: "Night", on: view.sys.nightLight, dot: false, show: view.sys.nightAvailable, act: () => view.sys.toggleNightLight() },
-                { icon: "coffee", label: "Awake", on: view.sys.keepAwake, dot: false, show: true, act: () => { view.sys.keepAwake = !view.sys.keepAwake; } },
-                { icon: "cursor-click", label: "Keep focus", on: view.sys.keepFocus === true, dot: false, show: view.sys.toggleKeepFocus !== undefined, act: () => view.sys.toggleKeepFocus() },
-                { icon: "note-pencil", label: "Editor", on: false, dot: false, show: true, act: () => view.sys.editorOpen("") },
-                { icon: "calculator", label: "Calc", on: false, dot: false, show: true, act: () => view.sys.togglePage("calc") },
-                { icon: "selection", label: "Screen", on: false, dot: false, show: true, act: () => view.sys.togglePage("screen") },
-                { icon: "scroll", label: "Logs", on: false, dot: false, show: true, act: () => view.sys.togglePage("logs") }
+                { icon: Feat.icon("files"), label: "Files", on: false, dot: false, show: view.sys.cfg.featFiles !== false, act: () => view.sys.togglePage("files") },
+                { icon: Feat.icon("tasks"), label: "Tasks", on: false, dot: false, show: true, act: () => view.sys.openSub("tasks") },
+                { icon: Feat.icon("vault"), label: "Passwords", on: false, dot: false, show: true, act: () => view.sys.togglePage("vault") },
+                { icon: Feat.icon("updates"), label: "Updates", on: false, dot: view.updates > 0, show: true, act: () => view.sys.togglePage("updates") },
+                { icon: Feat.icon("night"), label: "Night", on: view.sys.nightLight, dot: false, show: view.sys.nightAvailable, act: () => view.sys.toggleNightLight() },
+                { icon: Feat.icon("awake"), label: "Awake", on: view.sys.keepAwake, dot: false, show: true, act: () => { view.sys.keepAwake = !view.sys.keepAwake; } },
+                { icon: Feat.icon("keepfocus"), label: "Keep focus", on: view.sys.keepFocus === true, dot: false, show: view.sys.toggleKeepFocus !== undefined, act: () => view.sys.toggleKeepFocus() },
+                { icon: Feat.icon("editor"), label: "Editor", on: false, dot: false, show: true, act: () => view.sys.editorOpen("") },
+                { icon: Feat.icon("calc"), label: "Calc", on: false, dot: false, show: true, act: () => view.sys.togglePage("calc") },
+                { icon: Feat.icon("screen"), label: "Screen", on: false, dot: false, show: true, act: () => view.sys.togglePage("screen") },
+                { icon: Feat.icon("logs"), label: "Logs", on: false, dot: false, show: true, act: () => view.sys.togglePage("logs") }
             ].filter(q => q.show)
             readonly property int pages: Math.max(1, Math.ceil(items.length / per))
             property int pageIx: 0
@@ -448,15 +453,16 @@ Item {
                             // the cells of the page sliding in/out fade with the room they have
                             readonly property real cx: quickSlide.value + (index + 0.5) * width
                             opacity: Math.max(0, Math.min(1, Math.min(cx, quickCard.pageW - cx) / (width * 0.5)))
-                            color: qa.modelData.on ? view.t.selected : qaMa.pressed ? view.t.pressed : qaMa.containsMouse ? view.t.hover : "transparent"
-                            Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                            // on = the filled icon and a bold label (no pill); hover = the wash and a heavier outline
+                            color: qaMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); on = filled icon + bold, no wash
                             PkIcon { sys: view.sys; anchors.horizontalCenter: parent.horizontalCenter; y: 9
-                                     name: qa.modelData.icon; filled: qa.modelData.on; size: view.t.iMd + 2
-                                     color: qa.modelData.on || qaMa.containsMouse ? view.t.fg : view.t.soft }
+                                     name: qa.modelData.icon; filled: qa.modelData.on; active: qaMa.containsMouse; size: view.t.iMd + 2
+                                     color: view.t.fg   // main navigation: icons always full white (state = outline / filled)
+                                     scale: qaMa.pressed ? 0.97 : 1; Behavior on scale { NumberAnimation { duration: view.t.dFast } } }
                             Rectangle { visible: qa.modelData.dot; width: 7; height: 7; radius: 3.5; color: view.t.accent
                                         x: parent.width / 2 + 8; y: 7 }
                             PkText { sys: view.sys; role: "caption"; anchors.horizontalCenter: parent.horizontalCenter; y: 37
-                                     text: qa.modelData.label; font.pixelSize: 10
+                                     text: qa.modelData.label; font.pixelSize: 10; font.weight: qa.modelData.on ? Font.Bold : Font.Normal
                                      color: qa.modelData.on || qaMa.containsMouse ? view.t.fg : view.t.muted }
                             MouseArea { id: qaMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: qa.modelData.act() }
@@ -477,10 +483,10 @@ Item {
                         required property int index
                         readonly property bool cur: index === quickCard.pageIx
                         width: cur ? 14 : 5; height: 5; radius: 2.5
-                        color: cur ? view.t.fg : view.t.dotOff
+                        color: cur ? view.t.fg : dotMa.containsMouse ? view.t.soft : view.t.dotOff
                         Behavior on width { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: view.t.dFast } }
-                        MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor
+                        MouseArea { id: dotMa; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: quickCard.go(index) }
                     }
                 }
@@ -663,21 +669,18 @@ Item {
             visible: view.pg === "wifi" && wifiPage.on && (wifiPage.current !== "" || view.sys.wifiConnectingSsid !== "")
             readonly property bool joining: wifiPage.current === "" && view.sys.wifiConnectingSsid !== ""
             onClicked: if (!joining) wifiPage.details(wifiPage.current, true, true)
-            Rectangle {
-                x: 14; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: 22
-                color: hero.joining ? view.t.veil(0.1) : view.t.on
-                PkIcon { sys: view.sys; anchors.centerIn: parent; name: view.wifiIcon(view.sys.wifiQuality); filled: true; size: view.t.iMd
-                         color: hero.joining ? view.t.fg : view.t.onInk }
-            }
+            // side rule: a bare icon in the icon column (no icon in a circle), the name on the text column
+            PkIcon { sys: view.sys; x: view.t.side; anchors.verticalCenter: parent.verticalCenter
+                     name: view.wifiIcon(view.sys.wifiQuality); filled: !hero.joining; size: view.t.iMd; color: view.t.fg }
             Column {
-                x: 70; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 50; spacing: 3
+                x: view.t.side + view.t.rowText; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 50; spacing: 3
                 PkText { sys: view.sys; role: "emph"; width: parent.width; text: hero.joining ? view.sys.wifiConnectingSsid : wifiPage.current }
                 PkText { sys: view.sys; role: "sub"; width: parent.width
                          text: hero.joining ? "Connecting…"
                              : ["Connected", wifiPage.signalWord(view.sys.wifiQuality),
                                 wifiPage.currentNet ? wifiPage.securityWord(wifiPage.currentNet.security) : ""].filter(x => x).join("  ·  ") }
             }
-            PkIcon { sys: view.sys; visible: !hero.joining; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+            PkIcon { sys: view.sys; visible: !hero.joining; anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: parent.verticalCenter
                      name: "info"; size: view.t.iMd; color: hero.hovered ? view.t.fg : view.t.muted }
         }
 
@@ -688,36 +691,38 @@ Item {
             height: pwCol.implicitHeight + 28
             Column {
                 id: pwCol
-                x: 14; y: 14; width: parent.width - 28; spacing: 10
-                PkText { sys: view.sys; role: "label"; text: wifiPage.other ? "Join a hidden network" : "Join “" + wifiPage.passwordFor + "”" }
+                y: 14; width: parent.width; spacing: 10   // fields span the card; text on its 12 padding
+                PkText { sys: view.sys; role: "label"; x: view.t.side; text: wifiPage.other ? "Join a hidden network" : "Join “" + wifiPage.passwordFor + "”" }
                 PkField { id: ssidField; sys: view.sys; width: parent.width; visible: wifiPage.other; placeholder: "Network name"; onAccepted: pw.focusIn() }
                 PkField { id: user; sys: view.sys; width: parent.width; visible: !wifiPage.other && wifiPage.passwordSecurity === "eap"; placeholder: "Username"
                           onAccepted: pw.focusIn() }
                 PkField { id: pw; sys: view.sys; width: parent.width; password: !showPw.selected
                           placeholder: wifiPage.other ? "Password (empty for an open network)" : "Password"
                           onAccepted: wifiPage.connectTyped() }
-                PkText { sys: view.sys; visible: wifiPage.otherError !== ""; width: parent.width; wrapMode: Text.Wrap; text: wifiPage.otherError; color: view.t.accentText }
+                PkText { sys: view.sys; visible: wifiPage.otherError !== ""; x: view.t.side; width: parent.width - 2 * x; wrapMode: Text.Wrap; text: wifiPage.otherError; color: view.t.accentText }
                 Item {
-                    width: parent.width; height: 34
+                    x: view.t.side - 7; width: parent.width - x; height: 34
                     PkIconButton { id: showPw; sys: view.sys; anchors.verticalCenter: parent.verticalCenter; icon: selected ? "eye" : "eye-slash"; size: view.t.iSm
                                    onClicked: selected = !selected }
                     PkText { sys: view.sys; role: "sub"; anchors.left: showPw.right; anchors.leftMargin: 4; anchors.verticalCenter: parent.verticalCenter
                              text: showPw.selected ? "Hide password" : "Show password" }
                     Row {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        PkButton { sys: view.sys; kind: "ghost"; text: "Cancel"; onClicked: wifiPage.cancelJoin() }
+                        PkTextButton { sys: view.sys; text: "Cancel"; anchors.verticalCenter: parent.verticalCenter; onClicked: wifiPage.cancelJoin() }
                         PkButton { sys: view.sys; kind: "primary"; text: hidden.running ? "Joining…" : "Join"; enabled: !hidden.running; onClicked: wifiPage.connectTyped() }
                     }
                 }
             }
             Timer { id: pwFocus; interval: 80; onTriggered: wifiPage.other ? ssidField.focusIn() : wifiPage.passwordSecurity === "eap" ? user.focusIn() : pw.focusIn() }
         }
-        PkText { sys: view.sys; visible: view.pg === "wifi" && !!view.sys.wifiError; x: 6; width: parent.width - 12; wrapMode: Text.Wrap
+        PkText { sys: view.sys; visible: view.pg === "wifi" && !!view.sys.wifiError; x: view.t.side; width: parent.width - 2 * x; wrapMode: Text.Wrap
                  text: view.sys.wifiError || ""; color: view.t.accentText }
 
         // ---- every other network, in a list that scrolls inside the island
         Flickable {
             id: netList
+            layer.enabled: netList.contentHeight > netList.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: netList }
             visible: view.pg === "wifi" && wifiPage.on
             width: parent.width
             readonly property int room: (view.sys.pageMaxH || 545) - wifiHead.height - view.t.groupGap
@@ -751,7 +756,7 @@ Item {
                 anchors.bottom: parent.bottom; width: parent.width; height: 36
                 gradient: Gradient {
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: "#000000" }
+                    GradientStop { position: 1; color: view.t.bg }
                 }
             }
         }
@@ -850,6 +855,8 @@ Item {
         // everything under the header scrolls inside the island
         Flickable {
             id: batScroll
+            layer.enabled: batScroll.contentHeight > batScroll.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: batScroll }
             width: parent.width
             height: Math.min(contentHeight, (view.sys.pageMaxH || 545) - batHead.height - view.t.groupGap)
             contentHeight: batCol.implicitHeight
@@ -862,25 +869,25 @@ Item {
             PkCard {
                 sys: view.sys; width: parent.width; height: 118
                 Row {
-                    x: 16; y: 18; spacing: 6
+                    x: view.t.side; y: 18; spacing: 6
                     DotText { value: String(view.sys.batteryPct); size: 38; color: view.sys.batteryPct <= 15 && !view.sys.acOnline ? view.t.accentText : view.t.fg }
                     PkText { sys: view.sys; role: "sub"; text: "%"; anchors.bottom: parent.bottom }
                 }
                 Column {
-                    anchors.right: parent.right; anchors.rightMargin: 16; y: 20; spacing: 3
+                    anchors.right: parent.right; anchors.rightMargin: view.t.side; y: 20; spacing: 3
                     PkText { sys: view.sys; role: "label"; anchors.right: parent.right
                              text: view.sys.batteryCharging ? "Charging" : view.sys.acOnline ? "Plugged in" : "On battery" }
                     PkText { sys: view.sys; role: "sub"; anchors.right: parent.right; visible: view.batteryTime !== ""
                              text: view.batteryTime + (view.sys.batteryCharging ? " to full" : " left") }
                 }
-                PkDotBar { sys: view.sys; x: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 18
+                PkDotBar { sys: view.sys; x: view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 18
                            n: 24; level: view.sys.batteryPct / 100; low: view.sys.batteryPct <= 15 && !view.sys.acOnline }
             }
-            Column {
-                width: parent.width; spacing: 8; visible: view.sys.showPowerProfiles
-                PkText { sys: view.sys; role: "caption"; x: 6; text: "Power mode" }
-                PkSegmented {
-                    sys: view.sys; width: parent.width
+            Item {   // the mode: a pop-up (ui/DESIGN.md "Choices")
+                width: parent.width; height: 30; visible: view.sys.showPowerProfiles
+                PkText { sys: view.sys; role: "caption"; x: view.t.side; anchors.verticalCenter: parent.verticalCenter; text: "Power mode" }
+                PkMenuSelect {
+                    sys: view.sys; anchors.right: parent.right; anchors.rightMargin: view.t.side - 8; anchors.verticalCenter: parent.verticalCenter
                     options: [{ id: "power-saver", text: "Saver" }, { id: "balanced", text: "Balanced" }, { id: "performance", text: "Performance" }]
                     value: view.sys.powerProfile
                     onPicked: id => view.sys.setPowerProfile(id)
@@ -944,7 +951,7 @@ Item {
                 anchors.bottom: parent.bottom; width: parent.width; height: 36
                 gradient: Gradient {
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: "#000000" }
+                    GradientStop { position: 1; color: view.t.bg }
                 }
             }
         }
@@ -970,7 +977,7 @@ Item {
         // items' own icons when any has one, arrows for submenus, status lines as captions
         readonly property var entries: menuOpener.children ? menuOpener.children.values : []
         readonly property bool anyLead: entries.some(e => !e.isSeparator && ((e.icon && String(e.icon) !== "") || e.buttonType !== QsMenuButtonType.None))
-        Rectangle {
+        PkSquircle {
             width: parent.width; height: menuCol.implicitHeight + 12
             radius: view.t.rSurface; color: view.t.surface
             Column {
@@ -989,14 +996,12 @@ Item {
                         width: parent ? parent.width : 0
                         height: sep ? 13 : info ? 30 : 38
                         visible: sep || label !== "" || !!modelData.icon
-                        Rectangle { visible: me.sep; x: 10; width: parent.width - 20; height: 1; anchors.verticalCenter: parent.verticalCenter; color: view.t.veil(0.1) }
-                        Rectangle { visible: !me.sep; anchors.fill: parent; radius: view.t.rSmall
-                                    color: meMa.containsMouse && me.modelData.enabled ? view.t.hover : "transparent"
-                                    Behavior on color { ColorAnimation { duration: view.t.dFast } } }
+                        Rectangle { visible: me.sep; x: view.t.side - 6; width: parent.width - 2 * x; height: 1; anchors.verticalCenter: parent.verticalCenter; color: view.t.divider }
+                        PkHoverWash { sys: view.sys; visible: !me.sep; radius: view.t.rControl; tone: view.t.hoverPill; hovered: meMa.containsMouse && me.modelData.enabled }   // build 8: the hover pill reads on the card
                         Item {
                             visible: !me.sep && trayPage.anyLead
-                            x: 12; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
-                            PkIcon { sys: view.sys; anchors.centerIn: parent; size: 14; color: view.t.fg
+                            x: view.t.side - 6; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter   // the icon column (24 from the island side)
+                            PkIcon { sys: view.sys; anchors.centerIn: parent; size: 16; color: view.t.fg
                                      visible: me.checkable && me.modelData.checkState === Qt.Checked
                                      name: me.modelData.buttonType === QsMenuButtonType.RadioButton ? "radio-button" : "check"; filled: true }
                             Image { anchors.fill: parent; visible: !me.checkable && status === Image.Ready
@@ -1005,14 +1010,14 @@ Item {
                         }
                         Text {
                             visible: !me.sep
-                            x: trayPage.anyLead ? 42 : 12; width: parent.width - x - 34
+                            x: trayPage.anyLead ? view.t.side - 6 + view.t.rowText : view.t.side - 6; width: parent.width - x - 34
                             anchors.verticalCenter: parent.verticalCenter
                             text: me.label; elide: Text.ElideRight
                             color: me.info ? view.t.muted : me.modelData.enabled ? view.t.fg : view.t.faint
-                            font { family: view.t.font; pixelSize: me.info ? view.t.tLabel : view.t.tBody }
+                            font { family: view.t.font; pixelSize: me.info ? view.t.tLabel : view.t.tBody; weight: me.checkable && me.modelData.checkState === Qt.Checked ? Font.Bold : Font.Normal }   // build 8: bold = the current item, not hover
                         }
-                        PkIcon { sys: view.sys; visible: me.modelData.hasChildren; anchors.right: parent.right; anchors.rightMargin: 12
-                                 anchors.verticalCenter: parent.verticalCenter; name: "caret-right"; size: 13; color: view.t.muted }
+                        PkIcon { sys: view.sys; visible: me.modelData.hasChildren; anchors.right: parent.right; anchors.rightMargin: view.t.side - 6
+                                 anchors.verticalCenter: parent.verticalCenter; name: "caret-right"; size: 13; active: meMa.containsMouse; color: meMa.containsMouse ? view.t.fg : view.t.muted }
                         MouseArea {
                             id: meMa
                             anchors.fill: parent

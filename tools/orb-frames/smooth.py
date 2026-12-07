@@ -1,6 +1,7 @@
-# Post-pass over recorded orb clips: orb2 draws a new pose only every other recorded frame,
-# so fill each 2-frame hold by interpolating to the next keyframe (body points, eye numbers, alpha),
-# and keep the 80 body points' start index continuous (cyclic shift nearest the previous frame).
+# Post-pass over recorded orb clips: keep the body points' start index continuous (cyclic shift nearest
+# the previous frame) and close loop seams. Old orb2 recordings (no "orb": 3) drew a new pose only every
+# other recorded frame: there each 2-frame hold is filled by interpolating to the next keyframe (body
+# points, eye numbers, alpha). record.py now steps orb 3 at 60 fps, so its frames are all fresh.
 import json, re, sys, glob
 import numpy as np
 NUM = re.compile(r'-?\d+(?:\.\d+)?(?:e-?\d+)?')
@@ -19,7 +20,7 @@ def align(prev, b):
     best = min(range(len(B)), key=lambda s: np.abs(np.roll(B, -s, 0) - P).sum())
     if best == 0 or d0 < 1.0 or np.abs(np.roll(B, -best, 0) - P).sum() > 0.5 * d0: return b   # only real index jumps
     return np.roll(B, -best, 0).reshape(-1).round(4).tolist()
-def fix(clip):
+def fix(clip, fill=True):
     f = clip['f']
     for i in range(1, len(f)): f[i]['b'] = align(f[i - 1]['b'], f[i]['b'])
     same = lambda a, b: a['b'] == b['b'] and a['e'] == b['e']
@@ -28,7 +29,7 @@ def fix(clip):
     while i < n - 1:
         j = i + 1
         while j < n and same(f[j], f[i]): j += 1
-        if j - i == 2 and j < n:            # a 2-frame hold followed by a new pose: the throttle
+        if fill and j - i == 2 and j < n:            # a 2-frame hold followed by a new pose: the throttle
             a, b = f[i], f[j]
             a0 = f[i - 1] if i > 0 and not same(f[i - 1], a) else a      # Catmull-Rom midpoint: no velocity kink
             b1 = f[j + 1] if j + 1 < n else b
@@ -50,6 +51,7 @@ def fix(clip):
     return filled
 for p in sys.argv[1:]:
     d = json.load(open(p)); tot = 0
-    for k, c in d['clips'].items(): tot += fix(c)
+    for k, c in d['clips'].items():
+        if 'grid' not in c: tot += fix(c, d.get('orb', 2) < 3)   # the look grid's poses are aligned by record.py
     json.dump(d, open(p, 'w'), separators=(',', ':'))
     print(p, 'filled', tot)

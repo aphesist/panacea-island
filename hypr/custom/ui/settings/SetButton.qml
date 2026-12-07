@@ -16,8 +16,8 @@ Rectangle {
     Layout.preferredHeight: 32
     radius: height / 2
     opacity: btn.enabled ? 1 : 0.4
-    color: btn.primary ? (ma.pressed ? Qt.darker(t.on, 1.12) : ma.containsMouse ? Qt.darker(t.on, 1.05) : t.on)
-                       : (ma.pressed ? t.veil(0.2) : ma.containsMouse ? t.veil(0.15) : t.veil(0.1))
+    color: btn.primary ? (ma.containsMouse ? Qt.darker(t.on, 1.05) : t.on)
+                       : (ma.containsMouse ? t.controlHover : t.control)   // no press colour (owner build 5)
     Behavior on color { ColorAnimation { duration: btn.t.dFast } }
 
     Text {

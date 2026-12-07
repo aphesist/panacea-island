@@ -12,7 +12,7 @@ ScrollBar {
     contentItem: Rectangle {
         implicitWidth: 4
         radius: 2
-        color: sb.t.veil(sb.pressed ? 0.4 : sb.hovered ? 0.3 : 0.18)
+        color: sb.pressed ? sb.t.muted : sb.hovered ? sb.t.faint : sb.t.track
         opacity: sb.size < 1 ? 1 : 0
         Behavior on color { ColorAnimation { duration: sb.t.dFast } }
         Behavior on opacity { NumberAnimation { duration: sb.t.dBase } }

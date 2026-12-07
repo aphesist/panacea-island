@@ -1,0 +1,46 @@
+# phosphor name -> (fluent glyph, active)  ; active: fill | thicken (thicken -> Filled glyph unless a bold svg exists)
+EXTRA = {
+"app-window":("window","fill"), "arrow-bend-up-left":("arrow_reply","thicken"), "arrow-circle-down":("arrow_circle_down","fill"),
+"arrow-clockwise":("arrow_clockwise","thicken"), "arrow-elbow-down-left":("arrow_enter_left","thicken"), "arrow-square-out":("open","thicken"),
+"arrows-clockwise":("arrow_sync","thicken"), "arrows-in-simple":("arrow_minimize","thicken"), "article":("document_text","fill"),
+"at":("mention","thicken"), "backspace":("backspace","fill"), "battery-warning":("battery_warning","fill"),
+"bell-slash":("alert_off","fill"), "bluetooth-slash":("bluetooth_disabled","thicken"), "bookmark":("bookmark","fill"),
+"brain":("brain_circuit","fill"), "broom":("broom","fill"), "browser":("window","fill"), "browsers":("window_multiple","fill"),
+"calculator":("calculator","fill"), "camera":("camera","fill"), "cards":("stack","fill"), "caret-down":("chevron_down","thicken"),
+"caret-left":("chevron_left","thicken"), "caret-up":("chevron_up","thicken"), "cat":("animal_cat","fill"), "chat":("chat","fill"),
+"chat-circle":("chat","fill"), "circle":("circle","fill"), "clipboard-text":("clipboard_text_ltr","fill"), "clock":("clock","fill"),
+"clock-counter-clockwise":("history","thicken"), "cloud":("cloud","fill"), "clover":("leaf_three","fill"), "code":("code","thicken"),
+"coffee":("drink_coffee","fill"), "coins":("money","fill"), "command":("key_command","thicken"), "corners-out":("full_screen_maximize","thicken"),
+"cpu":("developer_board","fill"), "cursor":("cursor","fill"), "cursor-click":("cursor_click","fill"), "desktop":("desktop","fill"),
+"device-mobile":("phone","fill"), "devices":("phone_laptop","fill"), "diamond":("diamond","fill"), 
+"dots-three":("more_horizontal","fill"), "drop":("drop","fill"), "equals":("equal_off","thicken"), "export":("share","thicken"),
+"eye":("eye","fill"), "eye-slash":("eye_off","fill"), "eyedropper":("eyedropper","fill"), "fan":("weather_squalls","thicken"),
+"fast-forward":("fast_forward","fill"), "file":("document","fill"), "file-text":("document_text","fill"), "files":("document_copy","fill"),
+"fingerprint":("fingerprint","thicken"), "fish":("food_fish","fill"), "folder-open":("folder_open","fill"),
+"function":("math_formula","thicken"), "game-controller":("xbox_controller","fill"), "gif":("gif","fill"),
+"globe":("globe","fill"), "graphics-card":("developer_board","fill"), "hard-drives":("hard_drive","fill"), "headphones":("headphones","fill"),
+"hexagon":("hexagon","fill"), "image":("image","fill"), "info":("info","fill"), "island":("tab_desktop","fill"), "keyboard":("keyboard","fill"),
+"lightning":("flash","fill"), "link":("link","thicken"), "list":("text_bullet_list_ltr","thicken"), "list-checks":("task_list_ltr","thicken"),
+"list-numbers":("text_number_list_ltr","thicken"), "lock":("lock_closed","fill"), "lock-simple-open":("lock_open","fill"), "log":("document_bullet_list","fill"),
+"magnifying-glass-minus":("zoom_out","thicken"), "magnifying-glass-plus":("zoom_in","thicken"), "memory":("ram","fill"), "microphone-slash":("mic_off","fill"),
+"minus":("subtract","thicken"), "monitor":("desktop","fill"), "moon":("weather_moon","fill"), "mouse":("cursor_hover","fill"), "music-note":("music_note_2","fill"),
+"network":("network_check","thicken"), "newspaper":("news","fill"), "package":("box","fill"), "palette":("color","fill"), "password":("password","fill"),
+"path":("flow","fill"), "pencil-simple":("edit","fill"), "phone":("call","fill"), "phone-disconnect":("call_end","fill"),
+"pill":("pill","fill"), "playlist":("apps_list","thicken"), "plug":("plug_connected","fill"), "plugs":("plug_disconnected","fill"),
+"radio":("radio_button","fill"), "radio-button":("radio_button","fill"), "rewind":("rewind","fill"), "rocket-launch":("rocket","fill"),
+"screencast":("share_screen_start","fill"), "scroll":("text_bullet_list_square","fill"), "selection":("select_object","thicken"), "shield":("shield","fill"),
+"skip-back":("previous","fill"), "skip-forward":("next","fill"), "sliders-horizontal":("options","fill"), "speaker-hifi":("speaker_2","fill"),
+"speaker-low":("speaker_1","fill"), "speaker-slash":("speaker_off","fill"), "speaker-x":("speaker_mute","fill"), "spinner-gap":("arrow_sync","thicken"),
+"squares-four":("grid","fill"), "star":("star","fill"), "steps":("arrow_trending_lines","thicken"), "subtitles":("closed_caption","fill"),
+"sun-dim":("weather_sunny_low","fill"), "table":("table","fill"), "tag":("tag","fill"), "target":("target","thicken"), "text-align-left":("text_align_left","thicken"),
+"text-t":("text_t","thicken"), "crop":("crop","fill"), "sign-out":("sign_out","fill"), "sun-low":("brightness_low","fill"), "sun-full":("weather_sunny","fill"), "speaker-none":("speaker_0","fill"), "timer":("timer","fill"), "tree":("tree_deciduous","fill"), "triangle":("triangle","fill"), "user":("person","fill"),
+"users-three":("people_community","fill"), "vault":("vault","fill"), "video":("video","fill"), "video-camera":("video","fill"), "warning":("warning","fill"),
+"watch":("smartwatch","fill"), "waveform":("data_line","thicken"), "wifi-low":("wifi_3","thicken"), "wifi-medium":("wifi_2","thicken"), "wifi-slash":("wifi_off","thicken"),
+"star":("star","fill"),
+# kit additions (PkMenuSelect, PkPictureChoice)
+"caret-up-down":("chevron_up_down","thicken"), "check-circle":("checkmark_circle","fill"),
+}
+BRANDS = {"discord-logo","apple-logo","linux-logo","windows-logo"}
+
+# kept on Phosphor on purpose (no Fluent equivalent): calculator symbols
+KEEP = {"divide","percent"}

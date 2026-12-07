@@ -17,7 +17,7 @@ Item {
         Rectangle {
             y: 3; width: parent.height - 6; height: width; radius: width / 2
             x: tg.on ? parent.width - width - 3 : 3
-            color: tg.on ? tg.t.onInk : Qt.rgba(1, 1, 1, 0.6)
+            color: tg.on ? tg.t.onInk : tg.t.soft
             Behavior on x { NumberAnimation { duration: tg.t.dBase; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: tg.t.dBase } }
         }

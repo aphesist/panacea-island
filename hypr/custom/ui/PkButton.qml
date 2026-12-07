@@ -1,7 +1,7 @@
 import QtQuick
 
 // Panacea kit - a pill button. primary: white (the one main action on a screen);
-// secondary: a grey veil; ghost: bare until hovered; danger: red (confirming something
+// secondary: a grey veil; ghost: bare text, the hover wash + white under the pointer; danger: red (confirming something
 // destructive). Optional icon (Phosphor name). small: 28 high.
 Rectangle {
     id: b
@@ -18,11 +18,14 @@ Rectangle {
     implicitWidth: row.implicitWidth + (small ? 22 : 30)
     radius: height / 2
     opacity: enabled ? 1 : 0.4
-    readonly property color ink: kind === "primary" ? t.onInk : t.fg
-    color: kind === "primary" ? (ma.pressed ? Qt.darker(t.on, 1.12) : ma.containsMouse ? Qt.darker(t.on, 1.05) : t.on)
-         : kind === "danger" ? (ma.pressed ? Qt.darker(t.accent, 1.2) : ma.containsMouse ? Qt.lighter(t.accent, 1.1) : t.accent)
-         : kind === "ghost" ? (ma.pressed ? t.pressed : ma.containsMouse ? t.hover : "transparent")
-         : (ma.pressed ? t.veil(0.2) : ma.containsMouse ? t.veil(0.15) : t.veil(0.1))
+    readonly property color ink: kind === "primary" ? t.onInk : kind === "ghost" && !ma.containsMouse ? t.soft : t.fg
+    // no press colour (no grey flash, owner build 5): a press only shrinks it a touch
+    color: kind === "primary" ? (ma.containsMouse ? Qt.darker(t.on, 1.05) : t.on)
+         : kind === "danger" ? (ma.containsMouse ? Qt.lighter(t.accent, 1.1) : t.accent)
+         : kind === "ghost" ? (ma.containsMouse ? t.hover : "transparent")
+         : (ma.containsMouse ? t.controlHover : t.control)
+    scale: ma.pressed ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: b.t.dFast } }
     Behavior on color { ColorAnimation { duration: b.t.dFast } }
     Row {
         id: row

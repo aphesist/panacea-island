@@ -71,6 +71,7 @@ Item {
             title: d.title || ""
             body: d.body || ""
             ping: !!d.ping
+            room: d.room || ""
             onOpened: { var id = d.bot, rid = d.room; isl.next(); if (d.ping && rid) isl.sys.botsOpenRoomNow(rid); else isl.sys.botsOpen(id, true); }
             onClosed: isl.next()
             onReplied: text => { if (d.ping && d.room) isl.link.roomSend(d.room, text); else isl.link.send(d.bot, text); isl.next(); }
@@ -85,7 +86,10 @@ Item {
             bot: b
             command: d.command || ""
             why: d.description || ""
-            origin: b ? b.name + (b.model ? " · " + b.model : "") + (d.origin && d.origin.tool ? " · " + d.origin.tool : "") : ""
+            model: b && b.model ? b.model : ""
+            provider: b && b.provider ? b.provider : ""
+            tool: d.origin && d.origin.tool ? d.origin.tool : ""
+            origin: b ? b.name + (d.origin && d.origin.tool ? " · " + d.origin.tool : "") : ""
             timeout: d.timeout || 0
             allowed: d.answerable || []
             onAnswered: choice => { isl.link.approve(choice, d); isl.next(); }

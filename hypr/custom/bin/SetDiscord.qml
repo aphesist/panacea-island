@@ -72,13 +72,16 @@ ColumnLayout {
             on: page.sys.cfg.discordOverlay
             onToggled: value => page.set("discordOverlay", value)
         }
-        SetSelect {
-            sys: page.sys
+        ColumnLayout {   // a choice you can see: PkPictureChoice (ui/DESIGN.md "Choices")
             visible: page.sys.cfg.discordOverlay
-            label: "Layout"
-            value: page.sys.cfg.discordOverlayLayout || "row"
-            options: [{ id: "row", text: "Pictures in a row" }, { id: "list", text: "List with names" }]
-            onPicked: id => page.set("discordOverlayLayout", id)
+            Layout.fillWidth: true; spacing: 10
+            Text { text: "Layout"; color: page.sys.pk.fg; font { family: page.sys.pk.font; pixelSize: page.sys.pk.tBody } }
+            PkPictureChoice {
+                sys: page.sys
+                value: page.sys.cfg.discordOverlayLayout || "row"
+                options: [{ id: "row", text: "Pictures in a row", icon: "users-three" }, { id: "list", text: "List with names", icon: "list" }]
+                onPicked: id => page.set("discordOverlayLayout", id)
+            }
         }
         SetSelect {
             sys: page.sys
@@ -96,12 +99,16 @@ ColumnLayout {
             value: page.sys.cfg.discordOverlaySize
             onMoved: value => page.set("discordOverlaySize", Math.round(value))
         }
-        SetSelect {
-            sys: page.sys
-            label: "Talking ring"
-            value: page.sys.cfg.discordRing || "green"
-            options: [{ id: "green", text: "Discord green" }, { id: "white", text: "White" }]
-            onPicked: id => page.set("discordRing", id)
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 10
+            Text { text: "Talking ring"; color: page.sys.pk.fg; font { family: page.sys.pk.font; pixelSize: page.sys.pk.tBody } }
+            PkPictureChoice {   // the ring's colour as the mock's ink (Discord green is a brand colour)
+                sys: page.sys
+                value: page.sys.cfg.discordRing || "green"
+                options: [{ id: "green", text: "Discord green", swatch: page.sys.pk.raised, ink: "#23a55a" },
+                          { id: "white", text: "White", swatch: page.sys.pk.raised, ink: page.sys.pk.fg }]
+                onPicked: id => page.set("discordRing", id)
+            }
         }
         SetToggle {
             sys: page.sys

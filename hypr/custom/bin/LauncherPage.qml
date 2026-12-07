@@ -8,7 +8,8 @@ import Quickshell
 
 // panacea-local: the app launcher drawn with the kit (replaces Panacea's LauncherView, same
 // logic: search, recent-first, built-in rows, other systems, web search, calculator, AI ask).
-// Search is a PkSearch pill, rows take the kit's selected veil, built-ins get Phosphor icons.
+// Search is a PkSearch pill; the selected row is bold and white with a filled icon and the enter
+// hint (no veil, BUILD-SPEC); built-ins get kit icons.
 //
 // Лаунчер приложений: поиск, иконки, навигация стрелками, Enter — запуск.
 // Живёт внутри той же пилюли, поэтому раскрывается той же анимацией.
@@ -374,7 +375,7 @@ FocusScope {
             PkText {
                 sys: view.sys; role: "sub"
                 visible: view.results.length > 0 && view.mathResult.length === 0
-                anchors.right: parent.right; anchors.rightMargin: search.text !== "" ? 40 : 16
+                anchors.right: parent.right; anchors.rightMargin: search.text !== "" ? 40 : view.t.side
                 anchors.verticalCenter: parent.verticalCenter
                 text: view.results.length
             }
@@ -386,12 +387,11 @@ FocusScope {
             Layout.preferredHeight: 56
             visible: view.mathResult.length > 0
             radius: view.t.rControl
-            color: calcMa.containsMouse ? view.t.selected : view.t.surface
-            Behavior on color { ColorAnimation { duration: view.t.dFast } }
+            color: calcMa.containsMouse ? view.t.surfaceHover : view.t.surface   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Row {
-                anchors.left: parent.left; anchors.leftMargin: view.t.s4
+                anchors.left: parent.left; anchors.leftMargin: view.t.side
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: view.t.s3
+                spacing: view.t.rowText - view.t.iMd
                 PkIcon { sys: view.sys; name: "equals"; size: view.t.iMd; color: view.t.muted; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     width: col.width - 160
@@ -403,7 +403,7 @@ FocusScope {
                 }
             }
             PkText { sys: view.sys; role: "sub"; text: "Enter to copy"
-                     anchors.right: parent.right; anchors.rightMargin: view.t.s4; anchors.verticalCenter: parent.verticalCenter }
+                     anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: parent.verticalCenter }
             MouseArea { id: calcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: view.copyResult() }
         }
@@ -412,12 +412,15 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             visible: view.isAsk && (view.aiBusy || view.aiAnswer.length > 0)
-            Layout.preferredHeight: Math.min(aiText.implicitHeight + 2 * view.t.s4, 360)
+            Layout.preferredHeight: Math.min(aiText.implicitHeight + 2 * view.t.side, 360)
             radius: view.t.rControl
             color: view.t.surface
             Flickable {
+                id: aiFlick
+                layer.enabled: aiFlick.contentHeight > aiFlick.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: aiFlick }
                 anchors.fill: parent
-                anchors.margins: view.t.s4
+                anchors.margins: view.t.side
                 contentHeight: aiText.implicitHeight
                 clip: true
                 Text {
@@ -435,6 +438,8 @@ FocusScope {
         // ------------------------------------------------------------ results
         ListView {
             id: list
+            layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: list }
             Layout.fillWidth: true
             visible: view.mathResult.length === 0
             Layout.preferredHeight: view.mathResult.length > 0 ? 0
@@ -462,14 +467,13 @@ FocusScope {
 
                 width: list.width
                 height: 48
-                radius: view.t.rControl
-                color: sel ? view.t.selected : (rowMa.containsMouse ? view.t.hover : "transparent")
-                Behavior on color { ColorAnimation { duration: view.t.dFast } }
+                radius: view.t.rSurface   // side rule: the wash reaches the 12 inset
+                color: sel || rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
 
                 // the app's icon from the theme; built-in rows a bare Phosphor icon; else its letter
                 Item {
                     id: iconBox
-                    x: view.t.s3; width: 28; height: 28
+                    x: view.t.side; width: 24; height: 24   // the icon column (24 from the island side)
                     anchors.verticalCenter: parent.verticalCenter
                     Image {
                         id: appIcon
@@ -485,7 +489,7 @@ FocusScope {
                     PkIcon {
                         sys: view.sys; anchors.centerIn: parent
                         visible: row.pk !== ""
-                        name: row.pk; filled: row.sel; size: view.t.iLg
+                        name: row.pk; active: row.sel; size: view.t.iMd
                         color: row.sel ? view.t.fg : view.t.soft
                     }
                     Rectangle {
@@ -503,16 +507,16 @@ FocusScope {
                 }
 
                 Column {
-                    anchors.left: iconBox.right; anchors.leftMargin: view.t.s3
+                    anchors.left: parent.left; anchors.leftMargin: view.t.side + view.t.rowText
                     anchors.right: enterHint.left; anchors.rightMargin: view.t.s2
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
                     Text {
                         width: parent.width
                         text: row.modelData.name || ""
-                        color: view.t.fg
+                        color: row.sel ? view.t.fg : view.t.soft
                         elide: Text.ElideRight
-                        font { family: view.t.font; pixelSize: view.t.tBody; weight: row.sel ? Font.DemiBold : Font.Medium }
+                        font { family: view.t.font; pixelSize: view.t.tBody; weight: row.sel ? Font.Bold : Font.Normal }
                     }
                     Text {
                         width: parent.width
@@ -527,10 +531,10 @@ FocusScope {
                 PkIcon {
                     id: enterHint
                     sys: view.sys
-                    anchors.right: parent.right; anchors.rightMargin: view.t.s4
+                    anchors.right: parent.right; anchors.rightMargin: view.t.side
                     anchors.verticalCenter: parent.verticalCenter
                     name: "arrow-elbow-down-left"; size: view.t.iXs
-                    color: view.t.muted
+                    color: view.t.fg
                     opacity: row.sel ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: view.t.dFast } }
                 }

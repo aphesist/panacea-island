@@ -1,0 +1,17 @@
+Brand marks: Simple Icons (https://simpleicons.org, https://github.com/simple-icons/simple-icons)
+
+The SVG path data in simple-icons.json (and the paths baked from it into ui/PkBrands.js by
+ui/tools/bake-brands.py) comes from Simple Icons, released under CC0 1.0 Universal (public domain
+dedication): https://creativecommons.org/publicdomain/zero/1.0/legalcode
+To the extent possible under law, the Simple Icons contributors have waived all copyright and
+related or neighbouring rights to the icon data.
+
+Disclaimer (from Simple Icons): the icons are trademarks or registered trademarks of their
+respective owners. CC0 covers the drawing data only; it grants no trademark rights. Use of a mark
+here identifies the product or service only and implies no endorsement or affiliation. Each mark's
+owner and brand guidelines are listed in simple-icons.json ("source", "guidelines"):
+Discord, Claude (Anthropic), Zen Browser, Telegram, Spotify, Firefox (Mozilla), Mullvad VPN,
+GitHub, YouTube (Google).
+
+The derived shapes (glyph extracted from its disc, outside outline, thinned and hover weights, the
+GitHub tail fix) are made by bake-brands.py and are released under the same CC0 terms.

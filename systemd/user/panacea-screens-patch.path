@@ -1,0 +1,24 @@
+[Unit]
+Description=Watch Panacea's views and scripts that screens-patch.py changes
+
+[Path]
+PathChanged=%h/.config/panacea/ControlsView.qml
+PathChanged=%h/.config/panacea/AudioView.qml
+PathChanged=%h/.config/panacea/FilesView.qml
+PathChanged=%h/.config/panacea/LaunchpadView.qml
+PathChanged=%h/.config/panacea/MediaView.qml
+PathChanged=%h/.config/panacea/MusicWidget.qml
+PathChanged=%h/.config/panacea/OverviewView.qml
+PathChanged=%h/.config/panacea/PowerView.qml
+PathChanged=%h/.config/panacea/RecordView.qml
+PathChanged=%h/.config/panacea/SetAppearance.qml
+PathChanged=%h/.config/panacea/Translations.qml
+PathChanged=%h/.config/panacea/VaultView.qml
+PathChanged=%h/.config/panacea/WidgetsView.qml
+PathChanged=%h/.config/panacea/scripts/brightness.sh
+PathChanged=%h/.config/panacea/scripts/captive.sh
+PathChanged=%h/.config/panacea/scripts/record.sh
+Unit=panacea-screens-patch.service
+
+[Install]
+WantedBy=default.target

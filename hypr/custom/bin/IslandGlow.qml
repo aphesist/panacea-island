@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
+import "PkSquircle.js" as Sq
 
 // written by portal-patch.py (panacea-config) - the island's activity glow.
 //
@@ -74,24 +75,24 @@ Item {
     readonly property real f: attached ? Math.max(0, flare) : 0
     readonly property bool closed: !attached
     readonly property real q: Math.PI / 2
-    readonly property real len: closed
-        ? 2 * cw + 2 * ch - (2 - q) * (tl + tr + bl + br)
-        : 2 * q * f + 2 * (ch - f) + cw - (2 - q) * (bl + br)
+    // the island's corners are G2 (PkSquircle's clothoid corner, smoothing 0.6); the flares stay circular
+    readonly property var cs: Sq.corners(cw, ch, tl, tr, br, bl, 0.6, ex0, ey0)
+    function pl(a) { var o = ""; for (var i = 0; i < a.length; i++) o += " L " + a[i].x + " " + a[i].y; return o; }
+    // closed: from the top-left corner's end along the top, clockwise
+    readonly property var loopPts: cs.length ? [cs[0][cs[0].length - 1]].concat(cs[1], cs[2], cs[3], cs[0]) : []
+    // attached: down the left side, round the bottom, up the right side (corners reversed)
+    readonly property var openPts: cs.length ? [Qt.point(ex0, ey0 + f)].concat(cs[3].slice().reverse(), cs[2].slice().reverse(), [Qt.point(ex1, ey0 + f)]) : []
+    readonly property real len: closed ? Sq.length(loopPts) : 2 * q * f + Sq.length(openPts)
     readonly property string d: closed
-        ? "M " + (ex0 + tl) + " " + ey0 + " L " + (ex1 - tr) + " " + ey0
-          + " A " + tr + " " + tr + " 0 0 1 " + ex1 + " " + (ey0 + tr)
-          + " L " + ex1 + " " + (ey1 - br) + " A " + br + " " + br + " 0 0 1 " + (ex1 - br) + " " + ey1
-          + " L " + (ex0 + bl) + " " + ey1 + " A " + bl + " " + bl + " 0 0 1 " + ex0 + " " + (ey1 - bl)
-          + " L " + ex0 + " " + (ey0 + tl) + " A " + tl + " " + tl + " 0 0 1 " + (ex0 + tl) + " " + ey0 + " Z"
+        ? "M " + loopPts[0].x + " " + loopPts[0].y + pl(loopPts.slice(1)) + " Z"
         : "M " + (ex0 - f) + " " + ey0
           + " A " + f + " " + f + " 0 0 1 " + ex0 + " " + (ey0 + f)
-          + " L " + ex0 + " " + (ey1 - bl) + " A " + bl + " " + bl + " 0 0 0 " + (ex0 + bl) + " " + ey1
-          + " L " + (ex1 - br) + " " + ey1 + " A " + br + " " + br + " 0 0 0 " + ex1 + " " + (ey1 - br)
-          + " L " + ex1 + " " + (ey0 + f) + " A " + f + " " + f + " 0 0 1 " + (ex1 + f) + " " + ey0
+          + pl(openPts.slice(1))
+          + " A " + f + " " + f + " 0 0 1 " + (ex1 + f) + " " + ey0
     // landmarks along the path: the bottom centre, and (closed) the top centre
-    readonly property real topLen: Math.max(0, cw - tl - tr)
+    readonly property real topLen: closed ? Math.max(0, cs[1][0].x - loopPts[0].x) : 0
     readonly property real bottomMid: closed
-        ? topLen + q * tr + Math.max(0, ch - tr - br) + q * br + Math.max(0, cw - br - bl) / 2
+        ? Sq.length(loopPts.slice(0, 1 + cs[1].length + cs[2].length)) + Math.max(0, cs[2][cs[2].length - 1].x - cs[3][0].x) / 2
         : len / 2
     readonly property real topMid: closed ? topLen / 2 : 0
 

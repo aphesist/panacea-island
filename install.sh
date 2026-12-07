@@ -37,7 +37,8 @@ grep -q 'custom.quiet-shot' "$CFG/hypr/custom/init.lua" 2>/dev/null \
 bash "$HERE/keyrelay/install.sh" >/dev/null 2>&1 && echo "  KeyRelay built" \
     || echo "  KeyRelay not built (needs cmake, qt6-declarative, libxkbcommon): Keep focus works, typing into the island doesn't"
 
-say "Icon fonts (Phosphor, MIT)"
+say "Icon fonts (Fluent UI System Icons, MIT; Phosphor, MIT, for the brand marks)"
+for f in "$HERE"/fonts/fluent/*; do put "${f#$HERE/}" "$DATA/fonts/fluent/$(basename "$f")"; done
 for f in "$HERE"/fonts/phosphor/*; do put "${f#$HERE/}" "$DATA/fonts/phosphor/$(basename "$f")"; done
 fc-cache -f "$DATA/fonts" >/dev/null 2>&1 || true
 
@@ -52,6 +53,7 @@ command -v node >/dev/null || echo "  note: the Bots tab's link to boopis needs 
 say "panacea-island command (~/.local/bin): what the launchers and file links call"
 put bin/panacea-island "$HOME/.local/bin/panacea-island"
 put bin/panacea-ctl "$HOME/.local/bin/panacea-ctl"   # drive the desktop: windows, media, Discord, the island, app controls
+put hypr/custom/bin/post-update.sh "$CFG/panacea/custom/post-update.sh"   # re-patches after a Panacea update
 
 say "The island's screens as apps in the launcher, with their icons; they replace Panacea's broken launchers"
 for f in "$HERE"/applications/*.desktop; do put "${f#$HERE/}" "$DATA/applications/$(basename "$f")"; done
@@ -71,13 +73,17 @@ put portal/panacea.portal "$DATA/xdg-desktop-portal/portals/panacea.portal"
 put portal/org.freedesktop.impl.portal.desktop.panacea.service "$DATA/dbus-1/services/org.freedesktop.impl.portal.desktop.panacea.service"
 put portal/hyprland-portals.conf "$CFG/xdg-desktop-portal/hyprland-portals.conf"
 
-say "systemd user units (portal backend, re-patching after Panacea updates)"
+say "systemd user units (portal backend, re-patching shell.qml and vault.sh after Panacea updates)"
 for f in "$HERE"/systemd/user/*; do put "${f#$HERE/}" "$CFG/systemd/user/$(basename "$f")"; done
 systemctl --user daemon-reload
 systemctl --user enable --now panacea-portal-patch.path
+systemctl --user enable --now panacea-vault-patch.path   # re-hooks vault.sh into the Proton Pass bridge after Panacea updates
+systemctl --user enable --now panacea-screens-patch.path   # re-applies the round-2 screens to Panacea's views after updates
 
 say "Patching Panacea"
 python3 -I "$CFG/hypr/custom/bin/portal-patch.py" || echo "  patch skipped (see the message above) - Panacea stays as it was"
+python3 -I "$CFG/hypr/custom/bin/vault-patch.py" || echo "  vault hook skipped: the vault stays local, without Proton Pass"
+python3 -I "$CFG/hypr/custom/bin/screens-patch.py" || echo "  screens patch partly skipped (see above) - those views stay as Panacea ships them"
 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
 systemctl --user restart panacea-portal.service 2>/dev/null || true
 systemctl --user try-restart xdg-desktop-portal || true

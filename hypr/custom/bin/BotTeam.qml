@@ -51,7 +51,7 @@ Item {
         }
         Repeater {
             model: tm.link.rooms
-            delegate: Rectangle {
+            delegate: PkSquircle {
                 id: row
                 required property var modelData
                 required property int index
@@ -60,13 +60,13 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 64
                 radius: tm.t.rSurface
-                color: rowMa.containsMouse ? tm.t.veil(0.1) : tm.t.surface
+                color: tm.t.surface
                 Behavior on color { ColorAnimation { duration: tm.t.dFast } }
                 MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: tm.open(row.modelData.id) }
                 Row {
                     id: orbs
-                    x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: -8
+                    x: tm.t.side; anchors.verticalCenter: parent.verticalCenter; spacing: -8
                     Repeater { model: row.members.slice(0, 5)
                         Item { required property var modelData; readonly property var b: tm.link.bot(modelData); width: 30; height: 30
                             Rectangle { anchors.fill: parent; radius: 15; color: tm.t.surface }
@@ -79,29 +79,26 @@ Item {
                                      reaction: row.working.indexOf(parent.modelData) >= 0 ? "working" : "idle" } } }
                 }
                 Column {
-                    anchors.left: orbs.right; anchors.leftMargin: 12; anchors.right: chev.left; anchors.rightMargin: 8
+                    anchors.left: orbs.right; anchors.leftMargin: 12; anchors.right: chev.left; anchors.rightMargin: row.unseen > 0 ? 22 : 8
                     anchors.verticalCenter: parent.verticalCenter; spacing: 3
                     Text { width: parent.width; elide: Text.ElideRight; text: row.modelData.name
                            color: tm.sys.colFg; font { family: tm.sys.fontBody; pixelSize: 13; bold: true } }
                     Text { width: parent.width; elide: Text.ElideRight
-                           text: row.unseen > 0 ? "@you · " + (row.ping.last ? ((tm.link.bot(row.ping.last.who) || {}).name || row.ping.last.who) + ": " + String(row.ping.last.text || "").split("\n")[0] : "")
+                           textFormat: row.unseen > 0 ? Text.StyledText : Text.PlainText
+                           function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+                           text: row.unseen > 0 ? "<font color=\"" + tm.t.accentText + "\">to you</font> · " + esc(row.ping.last ? ((tm.link.bot(row.ping.last.who) || {}).name || row.ping.last.who) + ": " + String(row.ping.last.text || "").split("\n")[0] : "")
                                 : row.working.length ? row.working.map(function (i) { var b = tm.link.bot(i); return b ? b.name : i; }).join(", ") + " working"
                                                     : row.modelData.last ? row.modelData.last
                                                     : row.members.map(function (i) { var b = tm.link.bot(i); return b ? b.name : i; }).join(", ")
-                           color: row.unseen > 0 ? "#ff4d55" : tm.sys.colMuted; font { family: tm.sys.fontBody; pixelSize: 11 } }
+                           color: tm.sys.colMuted; font { family: tm.sys.fontBody; pixelSize: 11 } }
                 }
-                // pings for you in this room: a red dot on the group's orbs, a red count by the arrow
+                // pings for you in this room (d6): one red dot by the arrow and "to you" in the line; no outline
                 readonly property var ping: tm.link.pingOf(modelData.id)
                 readonly property int unseen: ping ? ping.unseen : 0
-                Rectangle { visible: row.unseen > 0; width: 10; height: 10; radius: 5; color: "#d71921"
-                            border.width: 2; border.color: tm.t.surface
-                            x: orbs.x + 22; y: orbs.y - 2; z: 5
-                            SequentialAnimation on scale { running: row.unseen > 0; loops: Animation.Infinite
-                                NumberAnimation { to: 1.25; duration: 700; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine } } }
-                border.width: row.unseen > 0 ? 1 : 0; border.color: Qt.rgba(0.843, 0.098, 0.129, 0.5)
+                Rectangle { visible: row.unseen > 0; width: 6; height: 6; radius: 3; color: tm.t.accent
+                            anchors.right: chev.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
                 PkIcon { id: chev; sys: tm.sys; name: "caret-right"; size: 14; color: tm.t.muted
-                         anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter }
+                         anchors.right: parent.right; anchors.rightMargin: tm.t.side; anchors.verticalCenter: parent.verticalCenter }
             }
         }
     }

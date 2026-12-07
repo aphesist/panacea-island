@@ -211,7 +211,7 @@ Item {
         }
 
         // the display: the expression, and the result under it
-        Rectangle {
+        PkSquircle {   // G2 (ui/DESIGN.md)
             width: parent.width; height: 112; radius: view.t.rSurface
             color: view.t.surface
             visible: !view.showHistory
@@ -234,7 +234,9 @@ Item {
                 font { family: view.t.font; pixelSize: view.done ? view.t.tDisplay : 24; weight: view.done ? Font.Medium : Font.Normal }
                 Behavior on font.pixelSize { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
             }
+            PkHoverWash { sys: view.sys; z: -1; radius: view.t.rSurface; hovered: copyMa.containsMouse && view.shown !== "" }
             MouseArea {
+                id: copyMa; hoverEnabled: true
                 anchors.fill: parent; enabled: view.shown !== ""
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: view.copyResult()
@@ -262,10 +264,10 @@ Item {
                     readonly property bool down: ma.pressed || view.lit === modelData.k
                     readonly property bool opNext: kind === "op" && !view.done && view.expr.slice(-1) === modelData.k
                     width: pad.keyW; height: view.keyH; radius: view.t.rControl
-                    color: kind === "eq" ? (down ? Qt.darker(view.t.accent, 1.25) : view.t.accent)
-                         : kind === "op" ? (opNext ? view.t.on : down ? view.t.pressed : view.t.selected)
-                         : down ? view.t.pressed : ma.containsMouse ? view.t.veil(0.11) : kind === "fn" ? view.t.veil(0.05) : view.t.surface
-                    scale: down ? 0.96 : 1
+                    color: kind === "eq" ? view.t.accent   // no press colour (owner build 5): a key shrinks a touch
+                         : kind === "op" ? (opNext ? view.t.on : view.t.selected)
+                         : ma.containsMouse ? view.t.surfaceHover : kind === "fn" ? view.t.surfaceLow : view.t.surface
+                    scale: down ? 0.97 : 1
                     Behavior on color { ColorAnimation { duration: view.t.dFast } }
                     Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.OutCubic } }
                     PkIcon { sys: view.sys; anchors.centerIn: parent; visible: !!key.modelData.icon; name: key.modelData.icon || "circle"
@@ -291,6 +293,8 @@ Item {
             PkText { sys: view.sys; role: "sub"; anchors.centerIn: parent; visible: view.history.length === 0; text: "Nothing calculated yet" }
             Flickable {
                 id: histList
+                layer.enabled: histList.contentHeight > histList.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: histList }
                 anchors.fill: parent; clip: true
                 contentHeight: histCol.height; boundsBehavior: Flickable.StopAtBounds
                 Column {
@@ -302,14 +306,14 @@ Item {
                             id: hrow
                             required property var modelData
                             width: histCol.width; height: 58; radius: view.t.rControl
-                            color: hma.containsMouse ? view.t.hover : "transparent"
+                            color: hma.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                             Column {
                                 anchors { left: parent.left; right: parent.right; margins: 12; verticalCenter: parent.verticalCenter }
                                 spacing: 3
                                 Text { width: parent.width; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
                                        text: hrow.modelData.e; color: view.t.muted; font { family: view.t.font; pixelSize: view.t.tLabel } }
                                 Text { width: parent.width; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
-                                       text: "= " + hrow.modelData.r; color: view.t.fg; font { family: view.t.font; pixelSize: 18 } }
+                                       text: "= " + hrow.modelData.r; color: view.t.fg; font { family: view.t.font; pixelSize: 18; bold: hma.containsMouse } }
                             }
                             MouseArea {
                                 id: hma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

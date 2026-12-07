@@ -3,9 +3,11 @@ import QtQuick.Layouts
 
 // written by portal-patch.py (panacea-island) - a boopis team room (Group Chat: two to six bots
 // who all read the thread), laid out like the island's other chats (BotChat, the Claude chat):
-// a 30 px header (‹, the room, its members), the thread (yours in a bubble; each bot under its orb
-// and name, "→ nina" when it talks to another bot, @names in white; rounds as quiet separators),
-// who's working now, "Continue" when the room waits for you, and the same message box with an
+// (d6) a header (‹, the room over "round 3 · 3 bots", its members' orbs), the thread (yours in a
+// bubble; each bot under its orb and name, "→ nina" when it talks to another bot, @names in white;
+// rounds as a quiet caption), a question to you told only by a red "to you" by the name, with its
+// answers inline (Yes / No / Continue round), who's working as one quiet shimmering line,
+// "Continue" when the room waits for you, and the same message box with an
 // @name picker (Up/Down, Tab or Enter to complete, Esc to dismiss). Writing without an @name asks
 // everyone. Data: sys.bots.room ({id, name, members, working, log, round?, waiting?}).
 Item {
@@ -15,16 +17,15 @@ Item {
     readonly property var link: sys.bots
     readonly property var room: link.room
     signal back()
-    readonly property real islandR: sys.cfg.islandRadius > 0 ? sys.cfg.islandRadius : 26
-    readonly property real boxR: Math.max(14, islandR - 6)
-    readonly property real rInner: Math.max(8, boxR - 6)
+    readonly property real boxR: sys.pk.rSurface       // one inset (12) inside the island: 26 - 12 = 14, G2
+    readonly property real rInner: sys.pk.rControl     // 6 px inside the box: rNested(14) = 8
     readonly property var members: room ? room.members || [] : []
     readonly property var working: room ? room.working || [] : []
     readonly property var log: room ? room.log || [] : []
 
     width: 400
     implicitHeight: 520
-    // pings: messages that @mention you get a red tint and edge; the ones you hadn't seen glow a few times
+    // pings: messages that @mention you say "to you" in red by the name; the ones you hadn't seen pulse a few times
     readonly property var pingRe: /(^|[^\w@])@(user|you|owner|human)\b/i
     property int seenBefore: -1
     function forYou(m) { return !!m && m.who !== "you" && pingRe.test(String(m.text || "")); }
@@ -49,7 +50,7 @@ Item {
         }
         return out;
     }
-    function marked(text) { text = text.replace(/(^|[^\w@`])@(user|you|owner|human)\b/gi, function (all, pre) { return pre + "`@you`"; });
+    function marked(text) { text = text.replace(/(^|[^\w@`*])@(user|you|owner|human)\b/gi, function (all, pre) { return pre + "**@you**"; });   // @you in white, like the other @names
                             return text.replace(/(^|[^\w`*])@([\w-]+)/g, function (all, pre, n) { return members.indexOf(n.toLowerCase()) >= 0 ? pre + "**@" + n + "**" : all; }); }
 
     // ---- the @name picker
@@ -81,39 +82,44 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.bottomMargin: -8
         spacing: 10
 
-        // ‹  room  · who's working                       member orbs
+        // ‹  room / round · bots (or who's working)          member orbs
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 30
-            spacing: 6
+            Layout.preferredHeight: 36
+            spacing: 8
             PkIconButton { sys: rm.sys; icon: "caret-left"; size: 16; Layout.alignment: Qt.AlignVCenter; Layout.leftMargin: -7
                            onClicked: rm.back() }
-            Text { Layout.alignment: Qt.AlignVCenter; text: rm.room ? rm.room.name : ""
-                   color: rm.sys.colFg; font { family: rm.sys.fontBody; pixelSize: 13; bold: true } }
-            Text { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; Layout.leftMargin: 4; elide: Text.ElideRight
-                   text: rm.working.length ? rm.nameList(rm.working) + (rm.working.length > 1 ? " are" : " is") + " working"
-                                           : rm.members.length + " bots" + (rm.room && rm.room.round ? " · round " + rm.room.round : "")
-                   color: rm.sys.colMuted; font { family: rm.sys.fontBody; pixelSize: 11 } }
+            Column {
+                Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
+                spacing: 0
+                Text { width: parent.width; text: rm.room ? rm.room.name : ""; elide: Text.ElideRight; textFormat: Text.PlainText
+                       color: rm.t.fg; font { family: rm.t.font; pixelSize: rm.t.tLabel; weight: Font.Bold } }
+                Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
+                       text: rm.working.length ? rm.nameList(rm.working) + (rm.working.length > 1 ? " are" : " is") + " working"
+                                               : (rm.room && rm.room.round ? "round " + rm.room.round + " · " : "") + rm.members.length + " bots"
+                       color: rm.t.muted; font { family: rm.t.font; pixelSize: 10 } }
+            }
             Row {
-                Layout.alignment: Qt.AlignVCenter; spacing: -4
+                Layout.alignment: Qt.AlignVCenter; spacing: -6
                 Repeater { model: rm.members
                     Item { required property var modelData
                            readonly property var b: rm.link.bot(modelData)
-                           width: 22; height: 22
-                        Rectangle { anchors.fill: parent; radius: 11; color: "#000" }
-                        BotOrb { instantBot: true; anchors.centerIn: parent; size: 18; store: rm.sys.orbs; clock: rm.sys.clock
+                           width: 24; height: 24
+                        Rectangle { anchors.fill: parent; radius: 12; color: rm.t.bg }
+                        BotOrb { instantBot: true; anchors.centerIn: parent; size: 22; store: rm.sys.orbs; clock: rm.sys.clock
                                  botId: parent.modelData; shape: parent.b ? parent.b.shape : "circle"; color: parent.b ? parent.b.color : "#a6a6ab"
                                  reaction: rm.working.indexOf(parent.modelData) >= 0 ? "working" : parent.b ? parent.b.reaction : "idle" }
-                        Rectangle { visible: !!(parent.b && parent.b.attention); width: 7; height: 7; radius: 3.5; color: rm.t.accent
+                        Rectangle { visible: !!(parent.b && parent.b.attention); width: 6; height: 6; radius: 3; color: rm.t.accent
                                     anchors.right: parent.right; anchors.top: parent.top } } }
             }
         }
 
         Flickable {
             id: scroll
+            layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
+            layer.effect: PkScrollFade { flick: scroll }
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -128,7 +134,7 @@ Item {
             Column {
                 id: col
                 width: scroll.width
-                spacing: 16
+                spacing: 14
                 Repeater {
                     model: rm.log
                     delegate: Column {
@@ -141,25 +147,23 @@ Item {
                         readonly property var to: mine ? [] : rm.mentions(String(modelData.text || ""), modelData.who)
                         readonly property var b: mine ? null : rm.link.bot(modelData.who)
                         width: col.width; spacing: 10
-                        // a new round: a quiet line across
+                        // a new round: a quiet caption, no line
                         Item {
                             visible: msg.newRound
-                            width: parent.width; height: 14
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: rm.t.hairline || Qt.rgba(1, 1, 1, 0.08) }
-                            Rectangle { anchors.centerIn: parent; width: roundT.implicitWidth + 16; height: 14; color: "#000" }
-                            Text { id: roundT; anchors.centerIn: parent; text: "Round " + msg.modelData.round
-                                   color: rm.sys.colMuted; font { family: rm.sys.fontBody; pixelSize: 11 } }
+                            width: parent.width; height: visible ? 16 : 0
+                            Text { anchors.centerIn: parent; text: "Round " + msg.modelData.round
+                                   color: rm.t.faint; font { family: rm.t.font; pixelSize: rm.t.tCaption } }
                         }
                         // yours
                         Item {
                             visible: msg.mine
                             width: parent.width; height: visible ? bubble.height : 0
-                            Rectangle {
+                            PkSquircle {
                                 id: bubble
                                 anchors.right: parent.right
-                                width: message.width + 28; height: message.implicitHeight + 20
-                                radius: rm.boxR; color: Qt.rgba(1, 1, 1, 0.1)
-                                Text { id: message; x: 14; y: 10
+                                width: message.width + 28; height: message.implicitHeight + 18
+                                radius: rm.t.rSurface; color: rm.t.bubble
+                                Text { id: message; x: 14; y: 9
                                        width: Math.min(implicitWidth, msg.width * 0.78 - 28)
                                        text: msg.mine ? String(msg.modelData.text || "") : ""; color: rm.sys.colFg; wrapMode: Text.Wrap
                                        textFormat: Text.PlainText; lineHeight: 1.15; font { family: rm.sys.fontBody; pixelSize: 13 } }
@@ -167,107 +171,107 @@ Item {
                         }
                         readonly property bool ping: rm.forYou(modelData)
                         readonly property bool fresh: ping && rm.seenBefore >= 0 && (modelData.seq || 0) > rm.seenBefore
-                        // a bot's: its orb, name (→ who it talks to), the formatted text
+                        // answers inline under the newest question to you (Continue round only while the room waits)
+                        readonly property bool asks: ping && index === rm.log.length - 1
+                        readonly property bool yesNo: asks && /\?\s*$/.test(String(modelData.text || ""))
+                        // a bot's: its orb, name (→ who it talks to, · to you), the formatted text
                         Item {
                             visible: !msg.mine
-                            width: parent.width; height: visible ? Math.max(22, botCol.height) : 0
-                            // a ping for you: red tint, red edge, and a glow while it's new
-                            Rectangle {
-                                visible: msg.ping
-                                x: -10; y: -8; width: parent.width + 20; height: parent.height + 16
-                                radius: rm.rInner + 4
-                                color: Qt.rgba(0.843, 0.098, 0.129, 0.09)
-                                border.width: 1; border.color: Qt.rgba(0.843, 0.098, 0.129, 0.55)
-                                Rectangle { x: 0; y: 8; width: 3; height: parent.height - 16; radius: 1.5; color: "#d71921" }
-                                Rectangle {
-                                    id: glow
-                                    anchors.fill: parent; anchors.margins: -3; radius: parent.radius + 3
-                                    color: "transparent"; border.width: 3; border.color: "#d71921"; opacity: 0
-                                    SequentialAnimation on opacity {
-                                        running: msg.fresh; loops: 4
-                                        NumberAnimation { to: 0.7; duration: 520; easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 0; duration: 720; easing.type: Easing.InOutSine }
-                                    }
-                                }
-                            }
-                            BotOrb { instantBot: true; y: 0; size: 20; store: rm.sys.orbs; clock: rm.sys.clock
-                                     botId: msg.modelData.who; shape: msg.b ? msg.b.shape : "circle"; color: msg.b ? msg.b.color : "#a6a6ab"; reaction: "idle" }
+                            width: parent.width; height: visible ? Math.max(26, botCol.height) : 0
+                            BotOrb { instantBot: true; y: 0; size: 26; store: rm.sys.orbs; clock: rm.sys.clock
+                                     botId: msg.modelData.who; shape: msg.b ? msg.b.shape : "circle"; color: msg.b ? msg.b.color : "#a6a6ab"
+                                     reaction: msg.asks ? "needs" : "idle" }
                             Column {
                                 id: botCol
-                                x: 30; width: parent.width - 30; spacing: 4
+                                x: 36; width: parent.width - 36; spacing: 3
                                 Row {
                                     spacing: 6
-                                    Text { text: msg.b ? msg.b.name : String(msg.modelData.who); color: rm.sys.colFg
-                                           font { family: rm.sys.fontBody; pixelSize: 12; bold: true } }
-                                    Text { visible: msg.to.length > 0; text: "→ " + rm.nameList(msg.to); color: rm.sys.colMuted
-                                           font { family: rm.sys.fontBody; pixelSize: 12 } }
-                                    Text { visible: msg.ping; text: "to you"; color: "#ff4d55"
-                                           font { family: rm.sys.fontBody; pixelSize: 12; bold: true } }
+                                    Text { text: msg.b ? msg.b.name : String(msg.modelData.who); color: rm.t.fg
+                                           font { family: rm.t.font; pixelSize: rm.t.tCaption; weight: Font.Bold } }
+                                    Text { visible: msg.to.length > 0; text: "→ " + rm.nameList(msg.to); color: rm.t.muted
+                                           font { family: rm.t.font; pixelSize: rm.t.tCaption } }
+                                    Text { visible: msg.ping; text: "·"; color: rm.t.muted
+                                           font { family: rm.t.font; pixelSize: rm.t.tCaption } }
+                                    Text { id: toYou; visible: msg.ping; text: "to you"; color: rm.t.accentText
+                                           font { family: rm.t.font; pixelSize: rm.t.tCaption }
+                                           // one you hadn't seen: it pulses a few times, then stays
+                                           SequentialAnimation on opacity {
+                                               running: msg.fresh && !rm.t.still; loops: 4
+                                               NumberAnimation { to: 0.35; duration: 520; easing.type: Easing.InOutSine }
+                                               NumberAnimation { to: 1; duration: 720; easing.type: Easing.InOutSine }
+                                           } }
                                 }
                                 PanaceaClaudeText { width: parent.width; sys: rm.sys; r: rm.rInner
                                                     text: msg.mine ? "" : rm.marked(String(msg.modelData.text || "")) }
+                                Item { width: 1; height: msg.asks ? 5 : 0; visible: msg.asks }
+                                Row {
+                                    visible: msg.asks
+                                    spacing: 6
+                                    PkButton { sys: rm.sys; small: true; kind: "primary"; visible: msg.yesNo; text: "Yes"
+                                               onClicked: if (rm.room) rm.link.roomSend(rm.room.id, "@" + msg.modelData.who + " yes") }
+                                    PkButton { sys: rm.sys; small: true; visible: msg.yesNo; text: "No"
+                                               onClicked: if (rm.room) rm.link.roomSend(rm.room.id, "@" + msg.modelData.who + " no") }
+                                    PkButton { sys: rm.sys; small: true; kind: "ghost"; visible: !!(rm.room && rm.room.waiting); text: "Continue round"
+                                               onClicked: rm.link.roomSend(rm.room.id, "continue") }
+                                }
                             }
                         }
                     }
                 }
-                // who's working now
-                Row {
+                // who's working now: one quiet line, shimmering
+                Item {
                     visible: rm.working.length > 0
-                    spacing: 10
-                    Row { spacing: -4; anchors.verticalCenter: parent.verticalCenter
+                    width: col.width; height: 24
+                    Row { id: workOrbs; spacing: -4; anchors.verticalCenter: parent.verticalCenter
                         Repeater { model: rm.working
                             BotOrb { instantBot: true; required property var modelData; readonly property var b: rm.link.bot(modelData)
-                                     size: 20; store: rm.sys.orbs; clock: rm.sys.clock
-                                     botId: modelData; shape: b ? b.shape : "circle"; color: b ? b.color : "#a6a6ab"; reaction: "working" } } }
-                    Text { anchors.verticalCenter: parent.verticalCenter
-                           text: rm.nameList(rm.working) + (rm.working.length > 1 ? " are" : " is") + " replying"
-                           color: rm.sys.colMuted; font { pixelSize: 12; family: rm.sys.fontBody } }
+                                     size: 16; store: rm.sys.orbs; clock: rm.sys.clock
+                                     botId: modelData; shape: b ? b.shape : "circle"; color: b ? b.color : "#a6a6ab"; reaction: "thinking" } } }
+                    PanaceaClaudeShimmer {
+                        x: workOrbs.width + 8; anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth + 2, parent.width - x); height: 18
+                        sys: rm.sys; size: rm.t.tCaption
+                        text: rm.nameList(rm.working) + (rm.working.length > 1 ? " are" : " is") + " thinking"
+                    }
                 }
             }
         }
 
-        // the room waits for you after a round: carry on, or say something
-        Rectangle {
+        // the room waits for you after a round: carry on, or say something (a quiet line; not when
+        // the question it waits on carries its own answers)
+        readonly property bool inlineAnswers: rm.log.length > 0 && rm.forYou(rm.log[rm.log.length - 1])
+        RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: -3; Layout.rightMargin: -3
-            visible: !!(rm.room && rm.room.waiting) && rm.working.length === 0
-            Layout.preferredHeight: 48
-            radius: rm.boxR
-            color: Qt.rgba(1, 1, 1, 0.055)
-            RowLayout {
-                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 7; spacing: 6
-                Text { Layout.fillWidth: true; elide: Text.ElideRight
-                       text: rm.room && rm.room.round ? "Round " + rm.room.round + " done · your turn" : "Your turn"
-                       color: rm.sys.colMuted; font { pixelSize: 12; family: rm.sys.fontBody } }
-                Rectangle {
-                    Layout.preferredWidth: 90; Layout.preferredHeight: 32; radius: rm.rInner
-                    color: contMa.pressed ? Qt.rgba(1, 1, 1, 0.8) : rm.sys.colFg
-                    Text { anchors.centerIn: parent; text: "Continue"; color: rm.sys.colBg; font { pixelSize: 12; bold: true; family: rm.sys.fontBody } }
-                    MouseArea { id: contMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: rm.link.roomSend(rm.room.id, "continue") }
-                }
-            }
+            visible: !!(rm.room && rm.room.waiting) && rm.working.length === 0 && !parent.inlineAnswers
+            Layout.preferredHeight: 30
+            spacing: 6
+            Text { Layout.fillWidth: true; elide: Text.ElideRight
+                   text: rm.room && rm.room.round ? "Round " + rm.room.round + " done · your turn" : "Your turn"
+                   color: rm.t.muted; font { pixelSize: rm.t.tLabel; family: rm.t.font } }
+            PkButton { sys: rm.sys; small: true; kind: "primary"; text: "Continue round"
+                       onClicked: rm.link.roomSend(rm.room.id, "continue") }
         }
 
         // @name picker, as the Claude chat's / command picker
-        Rectangle {
+        PkSquircle {
             id: picker
             Layout.fillWidth: true
-            Layout.leftMargin: -3; Layout.rightMargin: -3
             visible: rm.pickerShown
-            readonly property real inset: Math.max(4, rm.boxR - 12)
+            readonly property real inset: 6                    // rows at rNested: 14 - 6 = 8
             Layout.preferredHeight: Math.min(rm.picks.length, 4) * 28 + 2 * inset
             radius: rm.boxR
-            color: Qt.tint(rm.sys.colBg, Qt.rgba(1, 1, 1, 0.07))
+            color: rm.t.raised
             ListView {
                 id: pickList
+                layer.enabled: pickList.contentHeight > pickList.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: pickList }
                 anchors.fill: parent; anchors.margins: picker.inset; clip: true
                 model: rm.picks
                 currentIndex: rm.pickIndex
                 highlightMoveDuration: 90; highlightMoveVelocity: -1
                 highlightResizeDuration: 0; highlightResizeVelocity: -1
                 boundsBehavior: Flickable.StopAtBounds
-                highlight: Rectangle { width: pickList.width; height: 28; radius: 14; color: Qt.rgba(1, 1, 1, 0.08) }
+                highlight: Item {}   // no veil (BUILD-SPEC): the current name is white and bold, the rest soft
                 delegate: Item {
                     required property var modelData
                     required property int index
@@ -276,7 +280,8 @@ Item {
                     BotOrb { instantBot: true; x: 8; anchors.verticalCenter: parent.verticalCenter; size: 18; store: rm.sys.orbs
                              botId: parent.modelData; shape: parent.b ? parent.b.shape : "circle"; color: parent.b ? parent.b.color : "#a6a6ab"; reaction: "idle" }
                     Text { id: pickName; x: 34; anchors.verticalCenter: parent.verticalCenter
-                           text: "@" + parent.modelData; color: rm.sys.colFg; font { family: rm.sys.fontFam; pixelSize: 11; bold: true } }
+                           text: "@" + parent.modelData; color: parent.index === rm.pickIndex ? rm.sys.colFg : rm.t.soft
+                            font { family: rm.sys.fontFam; pixelSize: 11; bold: parent.index === rm.pickIndex } }
                     Text { anchors.left: pickName.right; anchors.leftMargin: 10; anchors.right: parent.right; anchors.rightMargin: 10
                            anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
                            text: parent.b ? parent.b.role : ""; color: rm.sys.colMuted; font { pixelSize: 11; family: rm.sys.fontBody } }
@@ -291,9 +296,8 @@ Item {
             id: box
             sys: rm.sys
             Layout.fillWidth: true
-            Layout.leftMargin: -3; Layout.rightMargin: -3
             Layout.preferredHeight: implicitHeight
-            placeholder: "Message the team, @ for one bot"
+            placeholder: "Message the room · @ to address one"
             busy: rm.working.length > 0
             canStop: false
             keyHook: function (e) { return rm.keyHook(e); }
@@ -301,6 +305,8 @@ Item {
             onEscaped: rm.back()
         }
     }
+
+    // the thread fades out at its edges: the kit's PkScrollFade on `scroll` (build 10)
 
     // a room with nothing said yet
     Column {
@@ -312,7 +318,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter; spacing: -8
             Repeater { model: rm.members
                 Item { required property var modelData; readonly property var b: rm.link.bot(modelData); width: 44; height: 44
-                    Rectangle { anchors.fill: parent; radius: 22; color: "#000" }
+                    Rectangle { anchors.fill: parent; radius: 22; color: rm.t.bg }
                     BotOrb { instantBot: true; anchors.centerIn: parent; size: 40; store: rm.sys.orbs; clock: rm.sys.clock; alive: 0
                              botId: parent.modelData; shape: parent.b ? parent.b.shape : "circle"; color: parent.b ? parent.b.color : "#a6a6ab"; reaction: "idle" } } }
         }

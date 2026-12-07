@@ -11,16 +11,36 @@ import QtQuick.Shapes
 // - Frames are interpolated: the recording is 30 fps (60 for the spin); bodies always lerp point
 //   to point, eyes lerp whenever two frames have the same structure.
 // - A state change starts from what is on screen, never from a clip's first frame: the body morphs
-//   from the current pose (a quintic ease, at rest at both ends), the eyes cross-fade if they are alike or blink
-//   (squash to a capsule and open as the new eyes, orb2's own heavy blink) if not, sliding to the
-//   new gaze. Into a state from idle and back to idle use orb2's recorded morphs; the loop after
+//   from the current pose (a quintic ease, at rest at both ends), and so do the eyes, point to point,
+//   whenever both are drawn alike (one set of eyes, never two faint ones); eyes drawn differently
+//   blink (squash to a capsule and open as the new eyes, orb2's own heavy blink) or, on a turn, the
+//   new eyes come in over the old, which go once covered. Where the recording's eyes change drawing
+//   (the rim clipping them on a turn) the nearer frame shows, as recorded. Into a state from idle and
+//   back to idle use orb2's recorded morphs; the loop after
 //   them starts at its best-matching frame.
+// - The orb draws as one layer: a faded parent (a page fading in) fades it whole, so the body never
+//   shows through the eyes and the eyes stay ink.
 // - A change that arrives during a morph waits for it (only the latest is kept).
 // - A new `botId` plays the 360 degree turntable spin: while the face is at the back the silhouette
 //   morphs into the next bot's and the colour blends. A second bot change early in a spin retargets
 //   it; later, the next spin follows from the rest pose the spin ends on (spins start and end there).
 // - `live: false` holds the current frame (a collapsed island: no loop ticking, so no wakeups);
 //   transitions and spins still play.
+//
+// orb 3 (aphesist/orb2 3.0.x; the data says so with a `rest` clip, older data plays as above):
+// - At rest (the idle state, not hovered) the bot holds its home orientation (orb 3's `home`, 38 22 -24),
+//   still apart from a blink: the `rest` clip.
+// - `hover` (the pointer on it) unlocks it from home and it turns to look at the pointer (`pointer`, a
+//   point in the orb's own coordinates), as orb 3's lookAt does: the recorded `look` grid of still poses
+//   over look yaw x pitch, blended round the pointer's direction and followed on orb 3's head spring,
+//   with its blinks; it eases home when the pointer leaves. Data without the grid turns out into the
+//   front-facing lively idle instead (`rest>out`, then `idle`, and `rest>in` home); a turn that is
+//   undone half way plays the opposite turn from the same point of the turn.
+// - Any other state turns out into that state's front-facing life (orb 3's STATE_LIFE), recorded:
+//   `<r>>in` from rest (turn and face together) and `<r>>out` back to rest. Between a hover's idle and
+//   a state the face blends as between two states.
+// - The recordings carry orb 3's own life, so the synthetic life below stays off. Small orbs don't
+//   loop: they hold the rest pose or their state's face (a hovered card looks at the pointer).
 Item {
     id: orb
     property var store
@@ -29,6 +49,8 @@ Item {
     property color color: "#4fc9a8"
     property color eyeColor: "#141418"
     property string reaction: "idle"
+    property bool hover: false                    // the pointer is on it: orb 3 turns out of its home pose
+    property var pointer: null                     // where the pointer is (a point in the orb's coordinates): a hover looks at it
     property bool live: true
     // aliveness by size: big orbs (stage, chat, cards) loop and have orb2's quiet life (breathing,
     // blinks, slow look-arounds, small tilts; fully active only while working); small ones (tab,
@@ -52,6 +74,20 @@ Item {
                                 "needs", "done", "error", "sleeping"]
     function _r(r) { return _kn.indexOf(r) >= 0 ? r : "idle"; }
     function _clipOf(d, n) { return d && d.clips ? d.clips[n] : null; }
+    // orb 3 data: a home pose at rest (see the header)
+    readonly property bool _v3: !!(_data && _data.clips && _data.clips.rest)
+    function _isV3(d) { return !!(d && d.clips && d.clips.rest); }
+    // the state to show: idle at rest is the home pose ("rest") unless hovered
+    function _hasLook(d) { var c = _clipOf(d, "look"); return !!(c && c.grid); }
+    function _wantFor(d) {
+        var r = _r(reaction);
+        if (r !== "idle" || !_isV3(d)) return r;
+        return !hover ? "rest" : _hasLook(d) ? "look" : "idle";
+    }
+    function _want() { return _wantFor(_data); }
+    function _baseState() { return _v3 ? "rest" : "idle"; }       // what `<r>>in` starts from and `<r>>out` ends in
+    // the units drawn across `size`: orb 3's closer camera makes the turned solid larger
+    readonly property real _unit: _v3 ? 2.45 : 2.2
 
     // ---- what plays ---------------------------------------------------------------------------
     property var _data: null
@@ -73,7 +109,7 @@ Item {
     function _load() {
         if (!store) return;
         _data = store.get(shape); _shapeShown = shape; _bot = botId; _col = color; _base = color;
-        _shown = _r(reaction);
+        _shown = _want();
         _src = { clip: _shown, t: 0 };
         _blend = null; _pending = ""; _spin = null; _nextSpin = null; _colFade = null; _vel = null;
         _render();
@@ -95,6 +131,7 @@ Item {
         if (shape !== _shapeShown) {                // the same bot's new look: a blended change
             var snap = _snapshot();
             _data = store.get(shape); _shapeShown = shape;
+            if (_shown === "rest" || _shown === "idle" || _shown === "look") _shown = _want();
             _src = { clip: _shown, t: 0 };
             _startBlend(snap, _frameNow(), 0.34);
         }
@@ -112,19 +149,40 @@ Item {
     onShapeChanged: syncLater.restart()
     onColorChanged: syncLater.restart()
     onReactionChanged: reactLater.restart()
+    onHoverChanged: reactLater.restart()
+    onPointerChanged: if (_shown === "look") _lookWake()
 
     // ---- state changes ------------------------------------------------------------------------
     function _react() {
         if (!_data) return;
-        var to = _r(reaction);
+        var to = _want();
         if (_spin) { _spin.reaction = to; return; }
         if (_blend) { _pending = to; return; }       // wait for the morph on screen to end
         _pending = "";
         if (to === _shown) return;
-        var from = _shown, snap = _snapshot();
+        var from = _shown, snap = _snapshot(), base = _baseState();
+        var turning = _src ? _src.clip : "", q = 1 - _progress();
         _shown = to;
-        if (from === "idle" && _clipOf(_data, to + ">in")) _src = { clip: to + ">in", t: 0 };
-        else if (to === "idle" && _clipOf(_data, from + ">out")) _src = { clip: from + ">out", t: 0 };
+        if (to === "look") {                           // hover: out of home, looking at the pointer (orb 3's HOME_TURN)
+            _lookStart();
+            _src = { clip: "look", t: 0 };
+            _startBlend(snap, _frameNow(), hoverTurn);
+            return;
+        }
+        if (from === "look" && to === "rest") {        // the pointer left: home
+            _src = { clip: "rest", t: _bestStart("rest", snap) / _fps("rest") };
+            _startBlend(snap, _frameNow(), hoverTurn);
+            return;
+        }
+        if (from === "rest" && to === "idle") {        // hover: turn out of home (or undo a turn home)
+            _src = { clip: "rest>out", t: turning === "rest>in" ? _tAt("rest>out", q) : 0 };
+            if (turning === "rest>in") { _startBlend(snap, _frameNow(), 0.2); return; }
+        } else if (from === "idle" && to === "rest") { // the pointer left: turn home
+            _src = { clip: "rest>in", t: turning === "rest>out" ? _tAt("rest>in", q) : 0 };
+            if (turning === "rest>out") { _startBlend(snap, _frameNow(), 0.2); return; }
+        }
+        else if (from === base && _clipOf(_data, to + ">in")) _src = { clip: to + ">in", t: 0 };
+        else if (to === base && _clipOf(_data, from + ">out")) _src = { clip: from + ">out", t: 0 };
         else _src = { clip: to, t: _bestStart(to, snap) / _fps(to) };
         _startBlend(snap, _frameNow(), 0.34);
     }
@@ -135,7 +193,7 @@ Item {
     function _requestSpin() {
         _dbg("requestSpin shape=" + shape + " color=" + color);
         if (_spin) {
-            if (_spin.t < 0.3) { _spin.shape = shape; _spin.b = store.get(shape); _spin.cb = _copy(color); _spin.reaction = _r(reaction); }
+            if (_spin.t < 0.3) { _spin.shape = shape; _spin.b = store.get(shape); _spin.cb = _copy(color); _spin.reaction = _wantFor(_spin.b); }
             else _nextSpin = true;
             return;
         }
@@ -145,7 +203,7 @@ Item {
     function _swapBot() {
         var snap = _snapshot();
         _data = store.get(shape); _shapeShown = shape;
-        _shown = _r(reaction); _src = { clip: _shown, t: 0 };
+        _shown = _want(); _src = { clip: _shown, t: 0 };
         _colFade = { from: _copy(_col), t: 0 }; _base = color;
         _startBlend(snap, _frameNow(), 0.22);
     }
@@ -159,17 +217,20 @@ Item {
     }
     function _beginSpin() {
         var snap = _snapshot();
-        _spin = { a: _data, b: store.get(shape), ca: _copy(_col), cb: _copy(color), shape: shape,
-                  reaction: _r(reaction), t: 0, d: dir < 0 ? -1 : 1 };
+        var nb = store.get(shape);
+        _spin = { a: _data, b: nb, ca: _copy(_col), cb: _copy(color), shape: shape,
+                  reaction: _wantFor(nb), t: 0, d: dir < 0 ? -1 : 1 };
         _pending = ""; _blend = null;
-        _startBlend(snap, _frameNow(), 0.16);       // from the face on screen into the spin's rest pose
+        // from the face on screen into the spin's rest pose: longer from further (a hovered, front-facing bot)
+        var tgt = _frameNow();
+        _startBlend(snap, tgt, snap && snap.b.length === tgt.b.length ? 0.16 + Math.min(0.2, _dist(snap, tgt) * 0.005) : 0.16);
     }
 
     // ---- the clock ----------------------------------------------------------------------------
     function step(dt) { _tick(dt); }
     FrameAnimation {
         running: !orb.manualClock && !(orb.clock && orb.clock.manual) && orb.visible && orb._data !== null
-                 && (orb._loop || orb._spin !== null || orb._blend !== null || orb._colFade !== null
+                 && (orb._loop || orb._spin !== null || orb._blend !== null || orb._colFade !== null || orb._lookBusy
                      || (orb._src !== null && orb._src.clip.indexOf(">") > 0))
         onTriggered: orb._tick(Math.min(frameTime, 0.05) * orb.speed)
     }
@@ -193,20 +254,23 @@ Item {
     function _tick(dt) {
         if (!_data) return;
         _clock += dt; if (dt > 0) _dt = dt;
+        if (_lookBusy && !(_src && _src.clip === "look")) _lookBusy = false;   // not looking: no clock for it
         if (_colFade) { _colFade.t += dt / 0.3; if (_colFade.t >= 1) _colFade = null; }
         if (_spin) {
             var sc = _clipOf(_spin.a, "spin");
             _spin.t += dt / (sc ? (_spinEnd(sc) + 1) / sc.fps * 1.12 : 0.8);   // the eased end takes a little longer
             if (_spin.t >= 1) { _endSpin(); return; }
+        } else if (_src && _src.clip === "look") {
+            _lookTick(dt);
         } else if (_src) {
             var c = _clipOf(_data, _src.clip);
-            if (c && _idleHold > 0 && _src.clip === "idle") _idleHold -= dt;     // big idle: blinks spaced out
+            if (c && _idleHold > 0 && _src.clip === _holdClip) _idleHold -= dt;     // big idle: blinks spaced out
             else if (c) {
                 _src.t += dt;
                 var len = c.f.length / c.fps * (c.loop ? 1 : 1.12);   // one-shot morphs get the eased end
                 if (_src.t >= len) {
                     if (c.loop) { _src.t -= len * Math.floor(_src.t / len); _dbg("wrap " + _src.clip);
-                                  if (_src.clip === "idle" && !small && !still) _idleHold = 1.6 + 2.6 * _rand(); }   // frames lerp across the seam
+                                  if (_src.clip === _holdClip && !small && !still) _idleHold = 1.6 + 2.6 * _rand(); }   // frames lerp across the seam
                     else _afterClip();
                 }
             }
@@ -222,10 +286,13 @@ Item {
         _render();
     }
 
+    // the loop whose blinks are spaced out with a hold: orb 3's still rest pose, else orb2's idle
+    readonly property string _holdClip: _v3 ? "rest" : "idle"
     // an in/out morph ended: carry on in the loop it leads to, at its best-matching frame
     function _afterClip() {
         var c = _clipOf(_data, _src.clip), last = c.f[c.f.length - 1];
-        var to = _src.clip.indexOf(">out") > 0 ? "idle" : _src.clip.split(">")[0];
+        var to = _src.clip === "rest>out" ? "idle" : _src.clip === "rest>in" ? "rest"
+               : _src.clip.indexOf(">out") > 0 ? _baseState() : _src.clip.split(">")[0];
         var snap = _snapshot();
         _src = { clip: to, t: _bestStart(to, _unpack(last)) / _fps(to) };
         var tgt = _frameNow();
@@ -238,12 +305,15 @@ Item {
         _spin = null;
         _data = s.b; _shapeShown = s.shape; _col = s.cb; _base = s.cb;
         if (_nextSpin) { _nextSpin = null; _beginSpin(); _render(); return; }
-        _shown = s.reaction;
-        if (s.reaction !== "idle" && _clipOf(_data, s.reaction + ">in")) _src = { clip: s.reaction + ">in", t: 0 };
-        else _src = { clip: s.reaction, t: _bestStart(s.reaction, snap) / _fps(s.reaction) };
-        _startBlend(snap, _frameNow(), 0.12);
+        _shown = _want();                          // the spin ends in the rest pose (orb 3) or the front idle
+        var sbase = _baseState();
+        if (_shown === "look") { _lookStart(); _src = { clip: "look", t: 0 }; }
+        else if (_shown === "idle" && sbase === "rest") _src = { clip: "rest>out", t: 0 };
+        else if (_shown !== sbase && _clipOf(_data, _shown + ">in")) _src = { clip: _shown + ">in", t: 0 };
+        else _src = { clip: _shown, t: _bestStart(_shown, snap) / _fps(_shown) };
+        _startBlend(snap, _frameNow(), _shown === "look" ? 0.3 : 0.12);   // into a look: a turn, not a snap
         if (!s.self) cycled();
-        if (_r(reaction) !== _shown) _pending = _r(reaction);
+        if (_want() !== _shown) _pending = _want();
         _render();
     }
 
@@ -321,29 +391,20 @@ Item {
             if (al >= 1) return { b: b, g: fb.g, ec: fb.ec };
             return _eyeUnion(b, fa.g, fb.g, al);
         }
+        if (_src && _src.clip === "look" && _hasLook(_data)) return _lookFrame();
         var c = _clipOf(_data, _src ? _src.clip : "idle") || _clipOf(_data, "idle");
         var len = c.f.length, p = (_src ? _src.t : 0) * c.fps;
         if (!c.loop) p = _spinU(Math.min(1, (_src ? _src.t : 0) / (len / c.fps * 1.12))) * (len - 1);   // settle, don't stop dead
         return _streamAt(c, p, len, !!c.loop);
     }
     // a clip at fractional frame p. Eyes whose drawing changes structure between two recorded
-    // frames (orb2 swaps eye styles, the rim clips them) can't be lerped: cross-fade old and new
-    // over _eyeX frames round the change instead of switching in one frame.
-    readonly property real _eyeX: 1.5
+    // frames can't be lerped: the nearer frame shows, as recorded. (They change only on a turn, when
+    // the rim clips them and orb fades them there; a cross-fade of the two drawings, a frame or so
+    // apart on a fast turn, showed as a doubled, see-through flicker of the eyes.)
     function _streamAt(c, p, n, loop) {
         var j = Math.floor(p), wt = p - j, a = Math.min(j, n - 1);
         var nxt = loop ? (a + 1) % n : Math.min(a + 1, n - 1);
-        var fr = _mixFrames(c.f[a], c.f[nxt], wt);
-        for (var q = Math.floor(p - _eyeX); q <= Math.ceil(p + _eyeX); q++) {
-            var q0 = loop ? ((q % n) + n) % n : q, q1 = loop ? (q0 + 1) % n : q + 1;
-            if (q0 < 0 || q1 >= n) continue;
-            var g0 = _eyeNums(c.f[q0]), g1 = _eyeNums(c.f[q1]);
-            if (_sameShape(g0, g1)) continue;
-            var al = _smooth5((p - (q + 0.5 - _eyeX)) / (2 * _eyeX));
-            if (al <= 0 || al >= 1) continue;
-            return _eyeUnion(fr.b, _sameShape(fr.g, g0) ? fr.g : g0, _sameShape(fr.g, g1) ? fr.g : g1, al);
-        }
-        return fr;
+        return _mixFrames(c.f[a], c.f[nxt], wt);
     }
     function _eyeUnion(b, go, gn, al) {
         var g = go.map(function (x) { return { a: x.a * (1 - al), subs: x.subs }; })
@@ -351,13 +412,32 @@ Item {
         var eo = _ec(go), en = _ec(gn);
         return { b: b, g: g, ec: go.length && gn.length ? [eo[0] + (en[0] - eo[0]) * al, eo[1] + (en[1] - eo[1]) * al] : (go.length ? eo : en) };
     }
+    // a turn undone half way: the opposite turn from the same progress (the eased clock inverted)
+    function _progress() {
+        var c = _clipOf(_data, _src ? _src.clip : "");
+        if (!c || c.loop || c.grid) return 1;
+        return _spinU(Math.min(1, _src.t / (c.f.length / c.fps * 1.12)));
+    }
+    function _tAt(clip, q) {
+        var c = _clipOf(_data, clip);
+        if (!c) return 0;
+        var lo = 0, hi = 1, x = Math.max(0, Math.min(1, q));
+        for (var it = 0; it < 30; it++) { var m = (lo + hi) / 2; if (_spinU(m) < x) lo = m; else hi = m; }
+        return lo * c.f.length / c.fps * 1.12;
+    }
     // the loop frame that best continues `f`: same eye structure, nearest body and gaze
     function _bestStart(clip, f) {
         var c = _clipOf(_data, clip);
         if (!c || !f) return 0;
         var best = 1e9, bi = 0;
-        for (var i = 0; i < c.f.length; i++) {
+        var n = c.f.length;
+        for (var i = 0; i < n; i++) {
             var fr = c.f[i], d = 0;
+            if (f.g.length) {                           // not into (or just before) a turn with the face round the back
+                var hidden = false;
+                for (var h = -3; h <= 24 && !hidden; h++) hidden = c.f[((i + h) % n + n) % n].e.length === 0;
+                if (hidden) continue;
+            }
             for (var k = 0; k < fr.b.length; k += 4) d += Math.abs(fr.b[k] - f.b[k]) + Math.abs(fr.b[k + 1] - f.b[k + 1]);
             var en = _eyeNums(fr), e = _ec(en);
             d += 6 * (Math.abs(e[0] - f.ec[0]) + Math.abs(e[1] - f.ec[1])) + (_sameShape(en, f.g) ? 0 : 2);
@@ -378,13 +458,47 @@ Item {
         var d = 0; for (var k = 0; k < a.b.length; k++) d += Math.abs(a.b[k] - b.b[k]);
         return d + 6 * (Math.abs(a.ec[0] - b.ec[0]) + Math.abs(a.ec[1] - b.ec[1]));
     }
+    // the body's points turned (cyclically) to start where another body's do: recordings of a turned
+    // bot (orb 3's home pose) start their outline elsewhere than front-facing ones (a star's top arm
+    // differs), and a morph between them must go arm to arm, not fold the arms in
+    function _bodyShift(a, b) {
+        var n = Math.floor(Math.min(a.length, b.length) / 2);
+        if (a.length !== b.length || n < 8) return 0;
+        var best = 1e9, bs = 0, st = Math.max(1, Math.floor(n / 40));
+        for (var sh = 0; sh < n; sh++) {
+            var d = 0;
+            for (var q = 0; q < n && d < best; q += st) { var r = 2 * ((q + sh) % n); d += Math.abs(a[r] - b[2 * q]) + Math.abs(a[r + 1] - b[2 * q + 1]); }
+            if (d < best) { best = d; bs = sh; }
+        }
+        return bs;
+    }
+    function _rot(a, sh) {
+        if (!sh || !a) return a;
+        var n = a.length / 2, o = new Array(a.length);
+        for (var q = 0; q < n; q++) { var r = 2 * ((q + sh) % n); o[2 * q] = a[r]; o[2 * q + 1] = a[r + 1]; }
+        return o;
+    }
     function _startBlend(snap, target, T) {
         if (!snap) return;
+        var bsh = _bodyShift(snap.b, target.b);
+        if (bsh) {                                 // the frame on screen, renumbered like the target
+            snap.b = _rot(snap.b, bsh); snap.v = _rot(snap.v, bsh);
+            if (_last && _last.b.length === snap.b.length) _last = { b: _rot(_last.b, bsh), g: _last.g, ec: _last.ec };
+            if (_vel && _vel.b.length === snap.b.length) _vel = { b: _rot(_vel.b, bsh), ec: _vel.ec };
+        }
         _dbg("blend T=" + T + " into " + (_spin ? "spin" : _src.clip));
         var alike = _sameShape(snap.g, target.g)
                     && Math.abs(snap.ec[0] - target.ec[0]) + Math.abs(snap.ec[1] - target.ec[1]) < 0.25;
-        _blend = { snap: snap, t: 0, T: T, mode: alike ? "fade" : "blink" };
+        // already there (a turn out of the still rest pose): a blend of no length, which still runs the pending change after it
+        if (alike && _dist(snap, target) < 0.4) { _blend = { snap: snap, t: 0, T: 0.001, mode: "fade", morph: true }; return; }
+        // orb 3 turns without a blink: into a turn (out of home or back) or between eyes drawn alike
+        // the eyes glide across (a cross-fade on the move); unlike eyes still blink, which reads
+        // better than two faces on top of each other
+        var glide = _v3 && !_spin && snap.g.length > 0 && target.g.length > 0
+                    && (_sameShape(snap.g, target.g) || (_src && _src.clip.indexOf("rest>") === 0));
+        _blend = { snap: snap, t: 0, T: T, mode: alike || glide ? "fade" : "blink", morph: _sameShape(snap.g, target.g) };
         if (alike) _blend.T = Math.min(T, 0.2);
+        else if (glide) _blend.T = Math.min(T, 0.26);
     }
 
     // orb2's curves
@@ -409,7 +523,17 @@ Item {
             var px = sx + (cur.ec[0] - sx) * e, py = sy + (cur.ec[1] - sy) * e;
             layA = { g: s.g, ec: s.ec, dx: px - s.ec[0], dy: py - s.ec[1], sy: 1, a: 0 };
             layB = { g: cur.g, ec: cur.ec, dx: px - cur.ec[0], dy: py - cur.ec[1], sy: 1, a: 0 };
-            if (_blend.mode === "fade") { layA.a = 1 - e; layB.a = e; }
+            if (_sameShape(s.g, cur.g)) {
+                // eyes drawn alike morph, point to point: one set, opaque all the way
+                var gm = _lerpGroups(s.g, cur.g, e), em = _ec(gm);
+                layA = { g: [], ec: em, dx: 0, dy: 0, sy: 1, a: 0 };
+                layB = { g: gm, ec: em, dx: px - em[0], dy: py - em[1], sy: 1, a: 1 };
+            }
+            // a morph whose target changed drawing on the way (a spin's eyes reaching the rim): the new
+            // drawing, opaque, where the morph had got to; never the two drawings faint on each other
+            else if (_blend.morph) { layA.a = 0; layB.a = 1; }
+            // the new eyes come in over the old ones, which stay until covered: no see-through middle
+            else if (_blend.mode === "fade") { layA.a = 1 - _smooth5((e - 0.55) / 0.45); layB.a = _smooth5(e / 0.55); }
             else {
                 // a heavy blink: the old eyes close to a capsule, the new ones open from it
                 var u = _blend.t / _blend.T;
@@ -421,6 +545,10 @@ Item {
             shown.g = e < 0.5 ? s.g : cur.g;
             shown.ec = [px, py];
         }
+        if (_shown === "look" && _lookBlinkAmt > 0) {   // orb 3's blink: a heavy capsule
+            layB = Object.assign({}, layB, { sy: layB.sy * (1 - 0.86 * _lookBlinkAmt) });
+            layA = Object.assign({}, layA, { sy: layA.sy * (1 - 0.86 * _lookBlinkAmt) });
+        }
         if (_last && _last.b.length === shown.b.length && _dt > 0) {
             var vb = new Array(shown.b.length);
             for (var q = 0; q < shown.b.length; q++) vb[q] = (shown.b[q] - _last.b[q]) / _dt;
@@ -431,15 +559,140 @@ Item {
             layB = Object.assign({}, layB, { dx: layB.dx + _life.gx, dy: layB.dy + _life.gy });
         }
         _last = shown;
-        var pts = new Array(shown.b.length / 2);
-        for (var j = 0; j < shown.b.length; j += 2) pts[j / 2] = Qt.point(shown.b[j], shown.b[j + 1]);
-        _body = pts;
+        _body = _smoothPath(shown.b, orb.size / orb._unit);
         _layA = layA; _layB = layB;
         _eA = layA.a > 0.003 ? layA.g.map(function (x) { return [x.a, orb._eyeD(x.subs)]; }) : [];
         _eB = layB.a > 0.003 ? layB.g.map(function (x) { return [x.a, orb._eyeD(x.subs)]; }) : [];
         _col = _spin ? _mix(_spin.ca, _spin.cb, _smooth(0.3, 0.7, _spinU(_spin.t)))
              : _colFade ? _mix(_colFade.from, _base, _smooth5(_colFade.t)) : _base;
     }
+    // ---- a hover's look at the pointer (orb 3's lookAt) ------------------------------------------
+    // the look orb 3 takes toward a point (its _update: ly = atan(dx / D) * 1.25, lp = atan(-dy / D) * 1.22),
+    // D scaled to the orb (orb's 250 px floor would leave a small orb nearly still); followed on orb 3's
+    // head spring (68, damping 11.5), blinking every few seconds; the pose is the recorded `look` grid
+    // blended bilinearly round it
+    property var _look: ({ y: 0, p: 0, vy: 0, vp: 0, ty: 0, tp: 0 })
+    // the owner found orb 3's 0.4 s turn and stiff head spring too abrupt on the island: a slower,
+    // eased turn in and out of hover, and a softer spring while it follows the pointer
+    property real hoverTurn: 0.85
+    property real lookK: 26
+    property real lookDamp: 9
+    property bool _lookBusy: false
+    property real _lookBlinkAt: -9
+    property real _lookNextBlink: 3
+    property real _lookBlinkAmt: 0
+    function _lookTarget() {
+        var g = _clipOf(_data, "look"), ty = 0, tp = 0;
+        if (pointer && pointer.x !== undefined) {
+            var D = Math.max(8, size * 1.2), dx = pointer.x - width / 2, dy = pointer.y - height / 2;
+            ty = Math.atan(dx / D) * 1.25; tp = Math.atan(-dy / D) * 1.22;
+        }
+        if (g && g.grid) {
+            ty = Math.max(g.yaw[0], Math.min(g.yaw[g.yaw.length - 1], ty));
+            tp = Math.max(g.pitch[g.pitch.length - 1], Math.min(g.pitch[0], tp));
+        }
+        return [ty, tp];
+    }
+    function _lookStart() {
+        var t = _lookTarget();
+        _look = { y: t[0], p: t[1], vy: 0, vp: 0, ty: t[0], tp: t[1] };
+        _lookNextBlink = _clock + 1.6 + 2.4 * _rand(); _lookBlinkAt = -9; _lookBlinkAmt = 0;
+        _lookBusy = true;
+    }
+    function _lookWake() { var t = _lookTarget(); _look.ty = t[0]; _look.tp = t[1]; _lookBusy = true; }
+    function _lookTick(dt) {
+        var L = _look, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+        for (var i = 0; i < n; i++) {
+            L.vy += (L.ty - L.y) * lookK * h; L.vy *= Math.exp(-lookDamp * h); L.y += L.vy * h;
+            L.vp += (L.tp - L.p) * lookK * h; L.vp *= Math.exp(-lookDamp * h); L.p += L.vp * h;
+        }
+        var settled = Math.abs(L.ty - L.y) < 2e-3 && Math.abs(L.vy) < 2e-2 && Math.abs(L.tp - L.p) < 2e-3 && Math.abs(L.vp) < 2e-2;
+        if (settled) { L.y = L.ty; L.p = L.tp; L.vy = 0; L.vp = 0; }
+        // blinks: orb 3's envelope (0.2 s, sin^0.82), every 2.1 to 5.7 s; still (Reduce motion): none
+        if (!still && _clock >= _lookNextBlink) { _lookBlinkAt = _clock; _lookNextBlink = _clock + 2.1 + 3.6 * _rand(); }
+        var bl = (_clock - _lookBlinkAt) / 0.2;
+        _lookBlinkAmt = bl >= 0 && bl < 1 ? Math.pow(Math.sin(bl * Math.PI), 0.82) : 0;
+        // keep the clock running while it moves or blinks; a big orb's clock runs anyway (_loop)
+        _lookBusy = !settled || _lookBlinkAmt > 0 || (!small && live);
+        if (settled && _lookBlinkAmt === 0) lookIdle.restart();
+    }
+    // a still look still blinks: wake for the next one
+    Timer { id: lookIdle; interval: Math.max(16, (orb._lookNextBlink - orb._clock) * 1000)
+            onTriggered: if (orb._shown === "look") orb._lookBusy = true }
+    function _lookFrame() {
+        var g = _clipOf(_data, "look"), nx = g.grid[0], ny = g.grid[1];
+        var fx = (_look.y - g.yaw[0]) / (g.yaw[1] - g.yaw[0]), fy = (_look.p - g.pitch[0]) / (g.pitch[1] - g.pitch[0]);
+        fx = Math.max(0, Math.min(nx - 1, fx)); fy = Math.max(0, Math.min(ny - 1, fy));
+        var i = Math.min(nx - 2, Math.floor(fx)), j = Math.min(ny - 2, Math.floor(fy)), wx = fx - i, wy = fy - j;
+        var f = g.f;
+        var top = _mixUnpacked(_unpack(f[j * nx + i]), _unpack(f[j * nx + i + 1]), wx);
+        var bot = _mixUnpacked(_unpack(f[(j + 1) * nx + i]), _unpack(f[(j + 1) * nx + i + 1]), wx);
+        return _mixUnpacked(top, bot, wy);
+    }
+    function _mixUnpacked(a, b, w) {
+        var bb = new Array(a.b.length);
+        for (var k = 0; k < a.b.length; k++) bb[k] = a.b[k] + (b.b[k] - a.b[k]) * w;
+        var g = _sameShape(a.g, b.g) ? _lerpGroups(a.g, b.g, w) : (w < 0.5 ? a.g : b.g);
+        return { b: bb, g: g, ec: _ec(g) };
+    }
+    // two sets of eyes drawn alike, point to point; each outline turned to start where the other's
+    // does (the recorder's outlines start anywhere), so a morph never twists
+    // (and each eye to the nearer eye: the recorder lists them in any order)
+    function _lerpGroups(ga, gb, w) {
+        return ga.map(function (grp, gi) {
+            var tb = orb._pairSubs(grp.subs, gb[gi].subs);
+            return { a: grp.a + (gb[gi].a - grp.a) * w, subs: grp.subs.map(function (s, si) { return orb._lerpRing(s, tb[si], w); }) };
+        });
+    }
+    // one outline into another: its middle moves on a line and its shape (seen from the middle, same
+    // winding, turned to start alike) lerps, so an eye keeps its size all the way across the face
+    function _lerpRing(s, t, w) {
+        var n = s.length / 2, cs = _subC(s), ct = _subC(t), o = new Array(s.length);
+        if (n < 3) { for (var k = 0; k < s.length; k++) o[k] = s[k] + (t[k] - s[k]) * w; return o; }
+        var rs = new Array(s.length), rt = new Array(s.length);
+        for (var q = 0; q < n; q++) { rs[2 * q] = s[2 * q] - cs[0]; rs[2 * q + 1] = s[2 * q + 1] - cs[1]; }
+        var rev = (_area(s) > 0) !== (_area(t) > 0);
+        for (q = 0; q < n; q++) { var u = rev ? n - 1 - q : q; rt[2 * q] = t[2 * u] - ct[0]; rt[2 * q + 1] = t[2 * u + 1] - ct[1]; }
+        var sh = _ringShift(rs, rt), mx = cs[0] + (ct[0] - cs[0]) * w, my = cs[1] + (ct[1] - cs[1]) * w;
+        for (q = 0; q < n; q++) {
+            var r = 2 * ((q + sh) % n);
+            o[2 * q] = mx + rs[2 * q] + (rt[r] - rs[2 * q]) * w; o[2 * q + 1] = my + rs[2 * q + 1] + (rt[r + 1] - rs[2 * q + 1]) * w;
+        }
+        return o;
+    }
+    function _area(s) { var a = 0, n = s.length / 2; for (var q = 0; q < n; q++) { var r = 2 * ((q + 1) % n); a += s[2 * q] * s[r + 1] - s[r] * s[2 * q + 1]; } return a; }
+    function _subC(s) { var x = 0, y = 0, n = s.length / 2; for (var k = 0; k < s.length; k += 2) { x += s[k]; y += s[k + 1]; } return n ? [x / n, y / n] : [0, 0]; }
+    // b's outlines in the order that puts each nearest a's, both seen from their own middle (left eye to
+    // left eye however far the gaze moves), greedy, among outlines of the same length
+    function _pairSubs(sa, sb) {
+        if (sa.length < 2) return sb;
+        function rel(cs) { var mx = 0, my = 0; cs.forEach(function (c) { mx += c[0]; my += c[1]; }); mx /= cs.length; my /= cs.length;
+                           return cs.map(function (c) { return [c[0] - mx, c[1] - my]; }); }
+        var ca = rel(sa.map(_subC)), cb = rel(sb.map(_subC)), used = [], out = new Array(sa.length);
+        for (var i = 0; i < sa.length; i++) {
+            var best = -1, bd = 1e9;
+            for (var j = 0; j < sb.length; j++) {
+                if (used[j] || sb[j].length !== sa[i].length) continue;
+                var d = Math.abs(ca[i][0] - cb[j][0]) + Math.abs(ca[i][1] - cb[j][1]);
+                if (d < bd) { bd = d; best = j; }
+            }
+            if (best < 0) return sb;
+            used[best] = true; out[i] = sb[best];
+        }
+        return out;
+    }
+    function _ringShift(s, t) {
+        var n = s.length / 2;
+        if (n < 4) return 0;
+        var best = 1e9, bs = 0, st = Math.max(1, Math.floor(n / 16));
+        for (var sh = 0; sh < n; sh++) {
+            var d = 0;
+            for (var q = 0; q < n && d < best; q += st) { var r = 2 * ((q + sh) % n); d += Math.abs(t[r] - s[2 * q]) + Math.abs(t[r + 1] - s[2 * q + 1]); }
+            if (d < best) { best = d; bs = sh; }
+        }
+        return bs;
+    }
+
     // ---- life ----------------------------------------------------------------------------------
     property real _idleHold: 0
     property real _lifeT: 0
@@ -460,7 +713,7 @@ Item {
     function _lifeTick(dt) {
         if (small && _amp === 0 && !_bias) return;
         _lifeT += dt;
-        var target = (small || still) ? 0 : (_moodAmp[_shown] || 1) * lifeScale;
+        var target = (small || still || _v3) ? 0 : (_moodAmp[_shown] || 1) * lifeScale;   // orb 3: recorded life
         _amp += (target - _amp) * Math.min(1, dt * 2.2);
         if (Math.abs(_amp) < 0.0005 && target === 0) _amp = 0;
         var a = _amp, t = _lifeT, w = Math.max(0, Math.min(1.2, a - 1));        // w: the working part
@@ -504,28 +757,59 @@ Item {
     }
     function resetLife() { _amp = 0; _bias = null; _g = Object.assign({}, _g, { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 }); }
 
-    property var _body: []
+    // the body outline as a closed Catmull-Rom spline through the recorded points (80 in orb2 data,
+    // 160 in orb 3's), in pixels: straight lines show facets at stage size, and tiny path units (the
+    // body is ~2 across, scaled ~30x) made the curve renderer's edges rough
+    property string _body: ""
+    onSizeChanged: if (_last && _last.b) _body = _smoothPath(_last.b, size / _unit)
+    on_UnitChanged: if (_last && _last.b) _body = _smoothPath(_last.b, size / _unit)
+    function _smoothPath(b, k) {
+        // orb 3's 160 points: the spline goes through every other one (80 segments, as smooth, half
+        // the curve renderer's work per frame)
+        var st = b.length > 200 ? 2 : 1, n = Math.floor(b.length / 2 / st);
+        if (n < 3) return "";
+        function X(i) { i = (i + n) % n; return b[2 * i * st] * k; }
+        function Y(i) { i = (i + n) % n; return b[2 * i * st + 1] * k; }
+        var d = "M" + X(0).toFixed(2) + " " + Y(0).toFixed(2);
+        for (var i = 0; i < n; i++) {
+            var c1x = X(i) + (X(i + 1) - X(i - 1)) / 6, c1y = Y(i) + (Y(i + 1) - Y(i - 1)) / 6;
+            var c2x = X(i + 1) - (X(i + 2) - X(i)) / 6, c2y = Y(i + 1) - (Y(i + 2) - Y(i)) / 6;
+            d += "C" + c1x.toFixed(2) + " " + c1y.toFixed(2) + " " + c2x.toFixed(2) + " " + c2y.toFixed(2) + " " + X(i + 1).toFixed(2) + " " + Y(i + 1).toFixed(2);
+        }
+        return d + "Z";
+    }
     property var _layA: ({ a: 0, sy: 1, dx: 0, dy: 0, ec: [0, 0] })
     property var _layB: ({ a: 1, sy: 1, dx: 0, dy: 0, ec: [0, 0] })
     property var _eA: []
     property var _eB: []
 
-    // ---- drawing: orb units around the centre (size = the body, about 2 units, plus a little room)
+    // ---- drawing: orb units around the centre (size = the body, about 2 units, plus a little room),
+    // as one layer (see the header): a little larger than the orb, so nothing at the edge is cut
     Item {
-        x: orb.width / 2; y: orb.height / 2
-        transform: Scale { xScale: orb.size / 2.2; yScale: orb.size / 2.2 }
+        id: canvas
+        x: -orb.width * 0.1; y: -orb.height * 0.1; width: orb.width * 1.2; height: orb.height * 1.2
+        layer.enabled: orb.width > 0
+        layer.smooth: true
+        Item {
+        x: canvas.width / 2; y: canvas.height / 2
         Item {
             transform: [
                 Rotation { angle: orb._life.tilt },
                 Scale { xScale: orb._life.breath; yScale: orb._life.breath },
-                Translate { y: orb._life.bob }
+                Translate { y: orb._life.bob * orb.size / orb._unit }
             ]
-            Shape {
+            Shape {                                   // in pixels (see _smoothPath)
                 preferredRendererType: Shape.CurveRenderer
-                ShapePath { fillColor: orb._col; strokeWidth: -1; strokeColor: "transparent"; PathPolyline { path: orb._body } }
+                ShapePath { fillColor: orb._col; strokeWidth: -1; strokeColor: "transparent"
+                            fillRule: ShapePath.WindingFill    // the star's and cloud's puffs overlap: no seam
+                            PathSvg { path: orb._body } }
             }
-            BotOrbEyes { eyes: orb._eA; lay: orb._layA; ink: orb.eyeColor }
-            BotOrbEyes { eyes: orb._eB; lay: orb._layB; ink: orb.eyeColor }
+            Item {
+                transform: Scale { xScale: orb.size / orb._unit; yScale: orb.size / orb._unit }
+                BotOrbEyes { eyes: orb._eA; lay: orb._layA; ink: orb.eyeColor }
+                BotOrbEyes { eyes: orb._eB; lay: orb._layB; ink: orb.eyeColor }
+            }
+        }
         }
     }
 }

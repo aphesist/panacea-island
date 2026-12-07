@@ -27,6 +27,12 @@ Item {
         cursorShape: Qt.PointingHandCursor; preventStealing: true
         onPressed: m => hs.setFrom(m.x)
         onPositionChanged: m => { if (pressed) hs.setFrom(m.x); }
-        onWheel: w => hs.moved(Math.max(0, Math.min(1, hs.value + (w.angleDelta.y > 0 ? 0.05 : -0.05))))
+        property int acc: 0   // a wheel notch = 1%; a touchpad's small deltas add up to 1% every 12
+        onWheel: w => {
+            var d = w.angleDelta.y, k = 0;
+            if (Math.abs(d) >= 120) { k = Math.round(d / 120); acc = 0; }
+            else { acc += d; k = (acc / 12) | 0; acc -= k * 12; }
+            if (k) hs.moved(Math.max(0, Math.min(1, (Math.round(hs.value * 100) + k) / 100)));
+        }
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick
 
 // Panacea kit - a text field: a pill like PkSearch without the glass. `password` hides the text.
+// Side rule: it spans to the 12 inset; its text starts on the content edge (12 in = 24 from the island).
 Rectangle {
     id: fd
     property var sys
@@ -12,13 +13,15 @@ Rectangle {
     signal accepted()
     implicitHeight: 38; implicitWidth: 240
     radius: height / 2
-    color: input.activeFocus ? t.veil(0.11) : t.surface
+    color: t.bg   // the composer's look everywhere (owner 2026-12-07): black + a hairline, lighter with focus
+    border.width: 1
+    border.color: input.activeFocus ? t.veil(0.22) : t.stroke
     Behavior on color { ColorAnimation { duration: fd.t.dFast } }
     function focusIn() { input.forceActiveFocus(); }
     TextInput {
         id: input
-        x: 16; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter
-        color: fd.t.fg; selectionColor: fd.t.veil(0.25); selectedTextColor: fd.t.fg
+        x: fd.t.side; width: parent.width - 2 * fd.t.side; anchors.verticalCenter: parent.verticalCenter
+        color: fd.t.fg; selectionColor: fd.t.selection; selectedTextColor: fd.t.fg
         selectByMouse: true; clip: true
         echoMode: fd.password ? TextInput.Password : TextInput.Normal
         passwordCharacter: "•"

@@ -1,7 +1,8 @@
 import QtQuick
 
-// Panacea kit - a chip: a filter or tag pill. selected: lifted, white text.
-Rectangle {
+// Panacea kit - a chip: a filter or tag, bare (no capsule at rest, BUILD-SPEC): selected = white bold
+// text and a filled icon, no pill; hover = the wash (a pill), white text, a heavier icon.
+Item {
     id: ch
     property var sys
     readonly property var t: sys.pk
@@ -9,16 +10,15 @@ Rectangle {
     property string icon: ""
     property bool selected: false
     signal clicked()
-    implicitHeight: 32; implicitWidth: chRow.implicitWidth + 24
-    radius: height / 2
-    color: selected ? t.selected : ma.containsMouse ? t.veil(0.095) : t.surface
-    Behavior on color { ColorAnimation { duration: ch.t.dFast } }
+    implicitHeight: 32; implicitWidth: chRow.implicitWidth + 12
+    PkHoverWash { sys: ch.sys; radius: height / 2; hovered: ma.containsMouse; pressed: ma.pressed }
     Row {
         id: chRow; anchors.centerIn: parent; spacing: 6
-        PkIcon { sys: ch.sys; visible: ch.icon !== ""; name: ch.icon; size: 14; filled: ch.selected
-                 color: ch.selected ? ch.t.fg : ch.t.muted; anchors.verticalCenter: parent.verticalCenter }
+        PkIcon { sys: ch.sys; visible: ch.icon !== ""; name: ch.icon; size: 14; filled: ch.selected; active: ma.containsMouse
+                 color: ch.selected || ma.containsMouse ? ch.t.fg : ch.t.soft; anchors.verticalCenter: parent.verticalCenter }
         PkText { sys: ch.sys; role: "label"; text: ch.text; anchors.verticalCenter: parent.verticalCenter
-                 color: ch.selected ? ch.t.fg : ma.containsMouse ? ch.t.soft : ch.t.muted }
+                 font.weight: ch.selected ? Font.Bold : Font.Normal
+                 color: ch.selected || ma.containsMouse ? ch.t.fg : ch.t.muted }
     }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.clicked() }
 }

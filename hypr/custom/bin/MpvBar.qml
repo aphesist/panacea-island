@@ -112,7 +112,7 @@ Item {
         width: parent.width; height: bar.rowH
         MpvIconButton {
             id: playBtn
-            sys: bar.sys; x: 10; anchors.verticalCenter: parent.verticalCenter
+            sys: bar.sys; x: bar.t.pillPad(bar.rowH, bar.t.iMd) - 6; anchors.verticalCenter: parent.verticalCenter   // the glyph under the round end (side rule)
             name: bar.paused ? "play" : "pause"; filled: true; size: bar.t.iMd; tint: bar.t.fg
             onClicked: bar.send(["cycle", "pause"])
         }
@@ -133,7 +133,7 @@ Item {
         }
         Row {
             id: volRow
-            anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right; anchors.rightMargin: bar.t.pillPad(bar.rowH, bar.t.iMd) - 6; anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             Item {
                 width: bar.open ? 84 : 0; height: 32; clip: true
@@ -164,7 +164,7 @@ Item {
     // ---- row 2: the time bar
     Item {
         id: row2
-        x: 18; y: bar.rowH + 2; width: parent.width - 36; height: 24
+        x: bar.t.contentInset; y: bar.rowH + 2; width: parent.width - 2 * x; height: 24   // open: the 24 side rule
         opacity: bar.open ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: bar.t.dFast } }
         Text {
@@ -183,14 +183,14 @@ Item {
                 width: parent.width; height: track.th
                 Behavior on height { NumberAnimation { duration: bar.t.dFast } }
                 Rectangle { anchors.fill: parent; radius: height / 2; color: bar.t.track }
-                Rectangle { width: bar.dur > 0 ? parent.width * Math.min(1, bar.buf / bar.dur) : 0; height: parent.height; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.26) }
+                Rectangle { width: bar.dur > 0 ? parent.width * Math.min(1, bar.buf / bar.dur) : 0; height: parent.height; radius: height / 2; color: bar.t.faint }
                 Rectangle { width: parent.width * track.frac; height: parent.height; radius: height / 2; color: bar.t.fg }
                 Repeater {
                     model: bar.dur > 0 ? bar.chapters : []
                     Rectangle {
                         required property var modelData
                         visible: modelData.time > 0
-                        x: parent.width * modelData.time / bar.dur - 1; width: 2; height: parent.height; color: "#000000"
+                        x: parent.width * modelData.time / bar.dur - 1; width: 2; height: parent.height; color: bar.t.bg
                     }
                 }
             }
@@ -220,7 +220,7 @@ Item {
     // ---- row 3: transport left, options right
     Item {
         id: row3
-        x: 8; y: bar.rowH + 32; width: parent.width - 16; height: 44
+        x: bar.t.contentInset - 6; y: bar.rowH + 32; width: parent.width - 2 * x; height: 44   // the first / last glyph on 24
         opacity: bar.open && bar.menu === "" ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: bar.t.dFast } }
         Row {
@@ -249,14 +249,14 @@ Item {
     // ---- menus inside the island
     Item {
         id: menuBox
-        x: 10; y: bar.rowH + 32; width: parent.width - 20
+        x: bar.t.inset; y: bar.rowH + 32; width: parent.width - 2 * x   // rows wash out to the 12 inset, text on 24
         height: menuBody.implicitHeight + 34
         opacity: bar.menu !== "" ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: bar.t.dFast } }
         Item {
             width: parent.width; height: 30
             Row {
-                x: 4; height: 30; spacing: 6
+                x: bar.t.side; height: 30; spacing: 6
                 PkIcon { sys: bar.sys; anchors.verticalCenter: parent.verticalCenter; name: "caret-left"; size: bar.t.iXs; color: bar.t.muted }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -267,7 +267,7 @@ Item {
             MouseArea { width: 140; height: 30; cursorShape: Qt.PointingHandCursor; onClicked: bar.menu = "" }
             Text {
                 visible: bar.menu === "subs"
-                anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right; anchors.rightMargin: bar.t.side; anchors.verticalCenter: parent.verticalCenter
                 text: "Load file…"; color: lfMa.containsMouse ? bar.t.fg : bar.t.muted
                 font { family: bar.t.font; pixelSize: bar.t.tLabel }
                 MouseArea { id: lfMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -286,14 +286,14 @@ Item {
                     required property var modelData
                     readonly property bool on: !!modelData.selected
                     width: menuBody.width; height: 40; radius: bar.t.rControl
-                    color: on ? bar.t.selected : rowMa.containsMouse ? bar.t.hover : "transparent"
+                    color: rowMa.containsMouse ? bar.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current track: bold + check
                     Text {
-                        x: 14; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
+                        x: bar.t.side; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.id === "no" ? "Off" : bar.trackName(row.modelData); elide: Text.ElideRight
-                        color: row.on ? bar.t.fg : bar.t.soft
-                        font { family: bar.t.font; pixelSize: bar.t.tBody; weight: row.on ? Font.DemiBold : Font.Normal }
+                        color: row.on || rowMa.containsMouse ? bar.t.fg : bar.t.soft
+                        font { family: bar.t.font; pixelSize: bar.t.tBody; weight: row.on ? Font.Bold : Font.Normal }
                     }
-                    PkIcon { sys: bar.sys; visible: row.on; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                    PkIcon { sys: bar.sys; visible: row.on; anchors.right: parent.right; anchors.rightMargin: bar.t.side; anchors.verticalCenter: parent.verticalCenter
                              name: "check"; size: bar.t.iSm; color: bar.t.fg }
                     MouseArea {
                         id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -311,11 +311,11 @@ Item {
                         id: chip
                         required property var modelData
                         readonly property bool on: Math.abs(bar.speed - modelData) < 0.01
-                        width: chipText.implicitWidth + 22; height: 30; radius: 15
-                        color: on ? bar.t.on : chipMa.containsMouse ? bar.t.pressed : bar.t.surface
+                        width: chipText.implicitWidth + 14; height: 30; radius: 15
+                        color: chipMa.containsMouse ? bar.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current speed: bold white
                         Text { id: chipText; anchors.centerIn: parent; text: chip.modelData + "×"
-                               color: chip.on ? bar.t.onInk : bar.t.soft
-                               font { family: bar.t.font; pixelSize: bar.t.tLabel; weight: chip.on ? Font.DemiBold : Font.Normal } }
+                               color: chip.on || chipMa.containsMouse ? bar.t.fg : bar.t.muted
+                               font { family: bar.t.font; pixelSize: bar.t.tLabel; weight: chip.on ? Font.Bold : Font.Normal } }
                         MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: bar.send(["set_property", "speed", chip.modelData]) }
                     }

@@ -1,0 +1,744 @@
+{
+ "meta": {
+  "fonts": {
+   "regular": "FluentSystemIcons-Regular.ttf",
+   "filled": "FluentSystemIcons-Filled.ttf"
+  },
+  "sizes": "use 20 for <=20 px (toolbar, rows, inline), 24 for tiles/tabs; 16 where present",
+  "custom_stroke": "1.5 px @24, round caps/joins (Fluent regular)",
+  "active": "fill = switch to Filled font glyph (or filledSvg when present); thicken = use bold[20|24] SVG (Fluent Filled + extra 0.3/0.35 stroke, ~1.6x Regular weight); none = brand logo, only label/veil change"
+ },
+ "icons": {
+  "home": {
+   "label": "Home",
+   "phosphor": "house",
+   "active": "fill",
+   "kind": "svg",
+   "regular": "custom/home-outline.svg",
+   "filled": "custom/home-filled.svg",
+   "why": "softer roof apex + door as an opening in one continuous outline (X-like); Fluent stroke 1.5 / round caps"
+  },
+  "claude": {
+   "label": "Claude/spark",
+   "phosphor": "sparkle",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "sparkle",
+   "regular": {
+    "16": 60210,
+    "20": 60211,
+    "24": 60212
+   },
+   "filled": {
+    "16": 60219,
+    "20": 60220,
+    "24": 60221
+   }
+  },
+  "browser": {
+   "label": "Zen/browser",
+   "phosphor": "compass",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "compass_northwest",
+   "regular": {
+    "16": 62223,
+    "20": 62224,
+    "24": 62225
+   },
+   "filled": {
+    "16": 62223,
+    "20": 62224,
+    "24": 62225
+   }
+  },
+  "bots": {
+   "label": "Bots",
+   "phosphor": "robot",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "bot",
+   "regular": {
+    "16": 985021,
+    "20": 57784,
+    "24": 61945
+   },
+   "filled": {
+    "16": 985146,
+    "20": 57804,
+    "24": 61945
+   }
+  },
+  "discord": {
+   "label": "Discord",
+   "phosphor": "discord-logo",
+   "active": "fill",
+   "kind": "svg",
+   "regular": "discord-outline.svg",
+   "filled": "discord-filled.svg",
+   "why": "Fluent has no brand logos; Phosphor discord-logo Regular/Fill (MIT) gives a real outline->filled pair"
+  },
+  "settings": {
+   "label": "Settings",
+   "phosphor": "gear-six",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "settings",
+   "regular": {
+    "16": 63144,
+    "20": 63145,
+    "24": 63146
+   },
+   "filled": {
+    "16": 63153,
+    "20": 63154,
+    "24": 63155
+   }
+  },
+  "bell": {
+   "label": "Notifications",
+   "phosphor": "bell",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "alert",
+   "regular": {
+    "16": 57364,
+    "20": 61716,
+    "24": 61717
+   },
+   "filled": {
+    "16": 57364,
+    "20": 61716,
+    "24": 61717
+   }
+  },
+  "power": {
+   "label": "Power",
+   "phosphor": "power",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "power",
+   "regular": {
+    "20": 62990,
+    "24": 62991
+   },
+   "filled": {
+    "20": 63000,
+    "24": 63001
+   },
+   "bold": {
+    "20": "bold/power_20.svg",
+    "24": "bold/power_24.svg"
+   }
+  },
+  "wifi": {
+   "label": "Wi-Fi",
+   "phosphor": "wifi-high",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "wifi_1",
+   "regular": {
+    "20": 63660,
+    "24": 63661
+   },
+   "filled": {
+    "20": 63684,
+    "24": 63685
+   },
+   "bold": {
+    "20": "bold/wifi_20.svg",
+    "24": "bold/wifi_24.svg"
+   }
+  },
+  "bluetooth": {
+   "label": "Bluetooth",
+   "phosphor": "bluetooth",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "bluetooth",
+   "regular": {
+    "16": 62876,
+    "20": 61918,
+    "24": 61919
+   },
+   "filled": {
+    "16": 62887,
+    "20": 61918,
+    "24": 61919
+   },
+   "bold": {
+    "20": "bold/bluetooth_20.svg",
+    "24": "bold/bluetooth_24.svg"
+   }
+  },
+  "vpn": {
+   "label": "VPN",
+   "phosphor": "shield-check",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "shield_checkmark",
+   "regular": {
+    "16": 60103,
+    "20": 60104,
+    "24": 60105
+   },
+   "filled": {
+    "16": 60112,
+    "20": 60113,
+    "24": 60114
+   }
+  },
+  "focus": {
+   "label": "Focus/DND",
+   "phosphor": "moon",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "weather_moon",
+   "regular": {
+    "16": 60996,
+    "20": 63613,
+    "24": 63614
+   },
+   "filled": {
+    "16": 60996,
+    "20": 63637,
+    "24": 63638
+   }
+  },
+  "volume": {
+   "label": "Volume",
+   "phosphor": "speaker-high",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "speaker_2",
+   "regular": {
+    "16": 60225,
+    "20": 60226,
+    "24": 60227
+   },
+   "filled": {
+    "16": 60234,
+    "20": 60235,
+    "24": 60236
+   }
+  },
+  "brightness": {
+   "label": "Brightness",
+   "phosphor": "sun",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "brightness_high",
+   "regular": {
+    "16": 57846,
+    "20": 57847,
+    "24": 57848
+   },
+   "filled": {
+    "16": 57866,
+    "20": 57867,
+    "24": 57868
+   },
+   "bold": {
+    "20": "bold/brightness_20.svg",
+    "24": "bold/brightness_24.svg"
+   }
+  },
+  "mic": {
+   "label": "Mic",
+   "phosphor": "microphone",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "mic",
+   "regular": {
+    "16": 59384,
+    "20": 59385,
+    "24": 59386
+   },
+   "filled": {
+    "16": 59398,
+    "20": 59399,
+    "24": 59400
+   }
+  },
+  "record": {
+   "label": "Record",
+   "phosphor": "record",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "record",
+   "regular": {
+    "16": 63072,
+    "20": 63073,
+    "24": 63074
+   },
+   "filled": {
+    "16": 62138,
+    "20": 62139,
+    "24": 62140
+   },
+   "filledGlyph": "circle"
+  },
+  "battery": {
+   "label": "Battery",
+   "phosphor": "battery-high",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "battery_8",
+   "regular": {
+    "20": 61899,
+    "24": 61900
+   },
+   "filled": {
+    "20": 61899,
+    "24": 61900
+   },
+   "filledSvg": "custom/battery-filled.svg"
+  },
+  "folder": {
+   "label": "Files",
+   "phosphor": "folder",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "folder",
+   "regular": {
+    "16": 58947,
+    "20": 62488,
+    "24": 62489
+   },
+   "filled": {
+    "16": 58960,
+    "20": 62492,
+    "24": 62493
+   }
+  },
+  "gauge": {
+   "label": "Tasks/gauge",
+   "phosphor": "gauge",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "gauge",
+   "regular": {
+    "16": 985940,
+    "20": 62663,
+    "24": 62664
+   },
+   "filled": {
+    "16": 986066,
+    "20": 62673,
+    "24": 62674
+   }
+  },
+  "key": {
+   "label": "Passwords",
+   "phosphor": "key",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "key",
+   "regular": {
+    "16": 59200,
+    "20": 62646,
+    "24": 62647
+   },
+   "filled": {
+    "16": 59214,
+    "20": 62656,
+    "24": 62657
+   }
+  },
+  "download": {
+   "label": "Updates",
+   "phosphor": "download-simple",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "arrow_download",
+   "regular": {
+    "16": 61775,
+    "20": 61776,
+    "24": 61777
+   },
+   "filled": {
+    "16": 61775,
+    "20": 61776,
+    "24": 61777
+   },
+   "bold": {
+    "20": "bold/download_20.svg",
+    "24": "bold/download_24.svg"
+   }
+  },
+  "night": {
+   "label": "Night light",
+   "phosphor": "moon-stars",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "weather_sunny_low",
+   "regular": {
+    "20": 61010,
+    "24": 61011
+   },
+   "filled": {
+    "20": 61010,
+    "24": 61011
+   }
+  },
+  "lock": {
+   "label": "Lock",
+   "phosphor": "lock-simple",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "lock_closed",
+   "regular": {
+    "16": 59278,
+    "20": 59279,
+    "24": 59280
+   },
+   "filled": {
+    "16": 59292,
+    "20": 59293,
+    "24": 59294
+   }
+  },
+  "plus": {
+   "label": "Plus",
+   "phosphor": "plus",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "add",
+   "regular": {
+    "16": 61704,
+    "20": 61705,
+    "24": 61706
+   },
+   "filled": {
+    "16": 61704,
+    "20": 61705,
+    "24": 61706
+   },
+   "bold": {
+    "20": "bold/plus_20.svg",
+    "24": "bold/plus_24.svg"
+   }
+  },
+  "attach": {
+   "label": "Attach",
+   "phosphor": "paperclip",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "attach",
+   "regular": {
+    "16": 61864,
+    "20": 61865,
+    "24": 61866
+   },
+   "filled": {
+    "16": 61864,
+    "20": 61865,
+    "24": 61866
+   },
+   "bold": {
+    "20": "bold/attach_20.svg",
+    "24": "bold/attach_24.svg"
+   }
+  },
+  "images": {
+   "label": "Images",
+   "phosphor": "images",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "image_multiple",
+   "regular": {
+    "16": 59172,
+    "20": 59173,
+    "24": 59174
+   },
+   "filled": {
+    "16": 59185,
+    "20": 59186,
+    "24": 59187
+   }
+  },
+  "compose": {
+   "label": "New chat",
+   "phosphor": "note-pencil",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "compose",
+   "regular": {
+    "16": 62227,
+    "20": 62228,
+    "24": 62229
+   },
+   "filled": {
+    "16": 62227,
+    "20": 62228,
+    "24": 62229
+   },
+   "bold": {
+    "20": "bold/compose_20.svg",
+    "24": "bold/compose_24.svg"
+   }
+  },
+  "send": {
+   "label": "Send",
+   "phosphor": "arrow-up",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "arrow_up",
+   "regular": {
+    "16": 61876,
+    "20": 61851,
+    "24": 61852
+   },
+   "filled": {
+    "16": 61876,
+    "20": 61851,
+    "24": 61852
+   },
+   "bold": {
+    "20": "bold/send_20.svg",
+    "24": "bold/send_24.svg"
+   }
+  },
+  "stop": {
+   "label": "Stop",
+   "phosphor": "stop",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "stop",
+   "regular": {
+    "16": 63273,
+    "20": 63274,
+    "24": 63275
+   },
+   "filled": {
+    "16": 63297,
+    "20": 63298,
+    "24": 63299
+   }
+  },
+  "search": {
+   "label": "Search",
+   "phosphor": "magnifying-glass",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "search",
+   "regular": {
+    "16": 60028,
+    "20": 63119,
+    "24": 63120
+   },
+   "filled": {
+    "16": 60036,
+    "20": 63129,
+    "24": 63130
+   },
+   "bold": {
+    "20": "bold/search_20.svg",
+    "24": "bold/search_24.svg"
+   }
+  },
+  "x": {
+   "label": "Close",
+   "phosphor": "x",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "dismiss",
+   "regular": {
+    "16": 62312,
+    "20": 62313,
+    "24": 62314
+   },
+   "filled": {
+    "16": 62312,
+    "20": 62313,
+    "24": 62314
+   },
+   "bold": {
+    "20": "bold/x_20.svg",
+    "24": "bold/x_24.svg"
+   }
+  },
+  "check": {
+   "label": "Check",
+   "phosphor": "check",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "checkmark",
+   "regular": {
+    "16": 58117,
+    "20": 62100,
+    "24": 62101
+   },
+   "filled": {
+    "16": 58137,
+    "20": 62100,
+    "24": 62101
+   },
+   "bold": {
+    "20": "bold/check_20.svg",
+    "24": "bold/check_24.svg"
+   }
+  },
+  "chevron": {
+   "label": "Chevron",
+   "phosphor": "caret-right",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "chevron_right",
+   "regular": {
+    "16": 62127,
+    "20": 62128,
+    "24": 62129
+   },
+   "filled": {
+    "16": 62127,
+    "20": 62128,
+    "24": 62129
+   },
+   "bold": {
+    "20": "bold/chevron_20.svg",
+    "24": "bold/chevron_24.svg"
+   }
+  },
+  "copy": {
+   "label": "Copy",
+   "phosphor": "copy",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "copy",
+   "regular": {
+    "16": 62250,
+    "20": 62251,
+    "24": 62252
+   },
+   "filled": {
+    "16": 62250,
+    "20": 62251,
+    "24": 62252
+   }
+  },
+  "trash": {
+   "label": "Trash",
+   "phosphor": "trash",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "delete",
+   "regular": {
+    "16": 58491,
+    "20": 62284,
+    "24": 62285
+   },
+   "filled": {
+    "16": 58503,
+    "20": 62284,
+    "24": 62285
+   }
+  },
+  "play": {
+   "label": "Play",
+   "phosphor": "play",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "play",
+   "regular": {
+    "16": 59792,
+    "20": 62981,
+    "24": 62982
+   },
+   "filled": {
+    "16": 59810,
+    "20": 62991,
+    "24": 62992
+   }
+  },
+  "pause": {
+   "label": "Pause",
+   "phosphor": "pause",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "pause",
+   "regular": {
+    "16": 62880,
+    "20": 62881,
+    "24": 62882
+   },
+   "filled": {
+    "16": 62890,
+    "20": 62891,
+    "24": 62892
+   }
+  },
+  "calendar": {
+   "label": "Calendar",
+   "phosphor": "calendar-blank",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "calendar",
+   "regular": {
+    "16": 983683,
+    "20": 983684,
+    "24": 983685
+   },
+   "filled": {
+    "16": 983702,
+    "20": 983703,
+    "24": 983704
+   }
+  },
+  "clipboard": {
+   "label": "Clipboard",
+   "phosphor": "clipboard",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "clipboard",
+   "regular": {
+    "16": 58178,
+    "20": 62153,
+    "24": 62154
+   },
+   "filled": {
+    "16": 58199,
+    "20": 62153,
+    "24": 62154
+   }
+  },
+  "terminal": {
+   "label": "Terminal",
+   "phosphor": "terminal-window",
+   "active": "thicken",
+   "kind": "font",
+   "glyph": "code",
+   "regular": {
+    "16": 62265,
+    "20": 62191,
+    "24": 62192
+   },
+   "filled": {
+    "16": 62265,
+    "20": 62191,
+    "24": 62192
+   },
+   "bold": {
+    "20": "bold/terminal_20.svg",
+    "24": "bold/terminal_24.svg"
+   }
+  },
+  "warning": {
+   "label": "Warning",
+   "phosphor": "warning-circle",
+   "active": "fill",
+   "kind": "font",
+   "glyph": "warning",
+   "regular": {
+    "16": 63592,
+    "20": 63593,
+    "24": 63594
+   },
+   "filled": {
+    "16": 63616,
+    "20": 63617,
+    "24": 63618
+   }
+  }
+ }
+}

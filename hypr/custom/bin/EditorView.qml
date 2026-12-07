@@ -131,9 +131,9 @@ Item {
         PkCard {
             id: confirmCard
             sys: view.sys; width: parent.width; height: 52; visible: view.confirmClose
-            PkText { sys: view.sys; role: "label"; x: 16; anchors.verticalCenter: parent.verticalCenter; text: "Save your changes?" }
+            PkText { sys: view.sys; role: "label"; x: view.t.side; anchors.verticalCenter: parent.verticalCenter; text: "Save your changes?" }
             Row {
-                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                 PkButton { sys: view.sys; small: true; kind: "ghost"; text: "Keep editing"; onClicked: { view.confirmClose = false; view.after = ""; ta.forceActiveFocus(); } }
                 PkButton { sys: view.sys; small: true; kind: "danger"; text: "Discard"
                            onClicked: { view.sys.editorDirty = false; view.sys.editorBuffer = ""; view.proceed(); } }
@@ -141,7 +141,7 @@ Item {
             }
         }
 
-        PkText { id: errText; sys: view.sys; visible: view.error !== ""; x: 6; text: view.error; color: view.t.accentText }
+        PkText { id: errText; sys: view.sys; visible: view.error !== ""; x: view.t.side; text: view.error; color: view.t.accentText }
 
         // no file: a path, and the recent ones
         Column {
@@ -175,7 +175,7 @@ Item {
         }
 
         // the text
-        Rectangle {
+        PkSquircle {   // G2 (ui/DESIGN.md)
             id: page
             visible: !!view.path
             width: parent.width
@@ -189,8 +189,9 @@ Item {
             Text {
                 id: gutter
                 visible: !view.wrap
-                x: 10; y: 10 - fl.contentY + ta.topPadding
-                width: 34
+                // side rule: the numbers in the icon column (24 from the island side), the code on the text column (56)
+                x: view.t.side - 6; y: 10 - fl.contentY + ta.topPadding
+                width: 30
                 horizontalAlignment: Text.AlignRight
                 color: view.t.faint
                 font: ta.font
@@ -200,7 +201,7 @@ Item {
             Flickable {
                 id: fl
                 anchors.fill: parent; anchors.margins: 10
-                anchors.leftMargin: view.wrap ? 12 : 52
+                anchors.leftMargin: view.wrap ? view.t.side : view.t.side + view.t.rowText
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -209,7 +210,7 @@ Item {
                     background: null
                     leftPadding: 0; rightPadding: 8; topPadding: 0; bottomPadding: 40
                     color: view.t.fg
-                    selectionColor: view.t.veil(0.22); selectedTextColor: view.t.fg
+                    selectionColor: view.t.selection; selectedTextColor: view.t.fg
                     selectByMouse: true; persistentSelection: true
                     textFormat: TextEdit.PlainText
                     wrapMode: view.wrap ? TextEdit.Wrap : TextEdit.NoWrap
@@ -256,7 +257,7 @@ Item {
         Row {
             id: statusRow
             visible: !!view.path
-            x: 6; spacing: 14
+            x: view.t.side; spacing: 14
             PkText { sys: view.sys; role: "sub"; text: "Ln " + (ta.text.slice(0, ta.cursorPosition).split("\n").length) + ", Col " + (ta.cursorPosition - ta.text.lastIndexOf("\n", ta.cursorPosition - 1)) }
             PkText { sys: view.sys; role: "sub"; text: ta.lineCount + " lines" }
             PkText { sys: view.sys; role: "sub"; text: "Ctrl+S save  ·  Ctrl+F find  ·  Ctrl+N new" ; color: view.t.faint }

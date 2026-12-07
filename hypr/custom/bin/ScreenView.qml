@@ -69,7 +69,7 @@ Item {
                         width: (col.width - 2 * view.t.gap) / 3; height: 92
                         onClicked: view.run(cap.modelData.m)
                         PkIcon { sys: view.sys; anchors.horizontalCenter: parent.horizontalCenter; y: 20
-                                 name: cap.modelData.icon; size: view.t.iXl; filled: cap.hovered; color: view.t.fg }
+                                 name: cap.modelData.icon; size: view.t.iXl; color: view.t.fg }
                         PkText { sys: view.sys; role: "label"; anchors.horizontalCenter: parent.horizontalCenter
                                  anchors.bottom: parent.bottom; anchors.bottomMargin: 16; text: cap.modelData.label }
                     }
@@ -77,10 +77,10 @@ Item {
             }
             Item {
                 width: parent.width; height: 34
-                PkText { sys: view.sys; role: "sub"; x: 6; anchors.verticalCenter: parent.verticalCenter
+                PkText { sys: view.sys; role: "sub"; x: view.t.side; anchors.verticalCenter: parent.verticalCenter
                          text: "Saved to Pictures/Screenshots and copied" }
-                PkSegmented {
-                    sys: view.sys; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                PkMenuSelect {
+                    sys: view.sys; anchors.right: parent.right; anchors.rightMargin: view.t.side - 8; anchors.verticalCenter: parent.verticalCenter
                     options: [{ id: "0", text: "Now" }, { id: "3", text: "3 s" }, { id: "10", text: "10 s" }]
                     value: view.delay
                     onPicked: id => view.delay = id
@@ -103,18 +103,20 @@ Item {
         Column {
             width: parent.width; spacing: view.t.s2
             visible: view.colors.length > 0
-            PkText { sys: view.sys; role: "caption"; x: 6; text: "Colours" }
+            PkText { sys: view.sys; role: "caption"; x: view.t.side; text: "Colours" }
             Row {
-                spacing: view.t.s2
+                x: view.t.side - 6; spacing: view.t.s2   // the first swatch on the content edge
                 Repeater {
                     model: view.colors
                     delegate: Rectangle {
                         id: sw
                         required property string modelData
-                        width: swText.implicitWidth + 40; height: 30; radius: 15
-                        color: swMa.containsMouse ? view.t.selected : view.t.surface
+                        // bare: the swatch and its value, no capsule (BUILD-SPEC); hover = bold white text
+                        width: swText.implicitWidth + 34; height: 30
+                        color: "transparent"
                         Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: 9; color: sw.modelData }
-                        PkText { id: swText; sys: view.sys; role: "label"; x: 30; anchors.verticalCenter: parent.verticalCenter; text: sw.modelData }
+                        PkText { id: swText; sys: view.sys; role: "label"; x: 30; anchors.verticalCenter: parent.verticalCenter; text: sw.modelData
+                                 color: swMa.containsMouse ? view.t.fg : view.t.soft; font.weight: swMa.containsMouse ? Font.Bold : Font.Normal }
                         MouseArea { id: swMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: view.sys.copyText(sw.modelData) }
                     }
@@ -126,7 +128,7 @@ Item {
         Column {
             width: parent.width; spacing: view.t.s2
             visible: shots.count > 0
-            PkText { sys: view.sys; role: "caption"; x: 6; text: "Recent" }
+            PkText { sys: view.sys; role: "caption"; x: view.t.side; text: "Recent" }
             Row {
                 spacing: view.t.gap
                 Repeater {
@@ -139,7 +141,8 @@ Item {
                         radius: view.t.rSmall; color: "transparent"
                         PkRoundImage { sys: view.sys; anchors.fill: parent; radius: view.t.rSmall
                                        source: th.path ? "file://" + th.path : ""; sourceSize: Qt.size(240, 150) }
-                        Rectangle { anchors.fill: parent; radius: parent.radius; color: thMa.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent" }
+                        scale: thMa.pressed ? 0.97 : 1
+                        Behavior on scale { NumberAnimation { duration: view.t.dFast } }
                         MouseArea { id: thMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: { Quickshell.execDetached(["xdg-open", th.path]); view.sys.collapse(); } }
                     }

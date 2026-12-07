@@ -93,10 +93,10 @@ Item {
         id: mediaC
         Item {
             readonly property var p: half.sys.player
-            implicitWidth: Math.min(260, mt.implicitWidth) + 14 + 22 + 10 + 16
+            implicitWidth: Math.min(260, mt.implicitWidth) + 2 * half.t.pillPad(half.pillH, half.t.iSm) + 22 + 10
             implicitHeight: half.pillH
             PkIcon {
-                id: mi; x: 14; anchors.verticalCenter: parent.verticalCenter
+                id: mi; x: half.t.pillPad(half.pillH, half.t.iSm); anchors.verticalCenter: parent.verticalCenter   // under the round end (side rule)
                 sys: half.sys; filled: true; size: half.t.iSm; color: half.t.fg
                 name: parent.p && parent.p.isPlaying ? "pause" : "play"
                 MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: if (half.sys.player) half.sys.player.togglePlaying() }
@@ -114,9 +114,9 @@ Item {
     Component {
         id: voiceC
         Item {
-            implicitWidth: vr.implicitWidth + 30; implicitHeight: half.pillH
+            implicitWidth: vr.implicitWidth + 2 * half.t.pillPad(half.pillH, half.t.iSm); implicitHeight: half.pillH
             Row {
-                id: vr; x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                id: vr; x: half.t.pillPad(half.pillH, half.t.iSm); anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 PkIcon { sys: half.sys; name: "discord-logo"; filled: true; size: half.t.iSm; color: half.t.fg; anchors.verticalCenter: parent.verticalCenter }
                 Text { text: "In a call"; color: half.t.fg; anchors.verticalCenter: parent.verticalCenter
                        font { family: half.t.font; pixelSize: half.t.tLabel; weight: Font.DemiBold } }
@@ -127,9 +127,9 @@ Item {
     Component {
         id: recC
         Item {
-            implicitWidth: rr.implicitWidth + 30; implicitHeight: half.pillH
+            implicitWidth: rr.implicitWidth + 2 * half.t.pillPad(half.pillH, 8); implicitHeight: half.pillH
             Row {
-                id: rr; x: 15; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                id: rr; x: half.t.pillPad(half.pillH, 8); anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Rectangle { width: 8; height: 8; radius: 4; color: half.t.accent; anchors.verticalCenter: parent.verticalCenter }
                 Text { text: "Recording"; color: half.t.fg; anchors.verticalCenter: parent.verticalCenter
                        font { family: half.t.font; pixelSize: half.t.tLabel; weight: Font.DemiBold } }

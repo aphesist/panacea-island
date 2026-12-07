@@ -77,9 +77,11 @@ Item {
                     required property var modelData
                     required property int index
                     sys: view.sys; interactive: true
-                    hot: index === 0
+                    hot: index === 0   // the default: bold, with the thick check (no wash, BUILD-SPEC)
                     image: view.iconFor(modelData.e); icon: image == "" ? "app-window" : ""
                     title: modelData.e.name
+                    PkIcon { sys: view.sys; visible: index === 0; name: "check"; size: 16; color: view.t.fg
+                             anchors.verticalCenter: parent.verticalCenter }
                     sub: modelData.id === String(view.spec.last || "").replace(/\.desktop$/, "") ? "Last used"
                          : (modelData.e.genericName || modelData.e.comment || "")
                     onClicked: view.pick(modelData.id)
@@ -135,7 +137,7 @@ Item {
         }
 
         Row {
-            anchors.right: parent.right
+            anchors.right: parent.right; anchors.rightMargin: view.t.side - 11   // the label ends on the content edge (w - 24)
             PkButton { sys: view.sys; small: true; kind: "ghost"; text: "Cancel"; onClicked: view.sys.endAppChoose("") }
         }
     }

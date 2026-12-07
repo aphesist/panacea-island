@@ -102,7 +102,7 @@ Item {
             sys: view.sys; width: parent.width
             height: view.restart.length > 0 ? 104 : 80
             Row {
-                x: 18; y: 18; spacing: 14
+                x: view.t.side; y: 18; spacing: 14
                 DotText { anchors.verticalCenter: parent.verticalCenter; size: 30; color: view.t.fg
                           value: !view.info ? "-" : String(view.info.count) }
                 Column {
@@ -118,7 +118,7 @@ Item {
             }
             Row {
                 visible: view.restart.length > 0
-                x: 18; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; spacing: 8
+                x: view.t.side; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; spacing: 8
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: view.t.accent }
                 PkText { sys: view.sys; role: "sub"; width: hero.width - 60; elide: Text.ElideRight
                          text: "Restart afterwards  ·  " + view.restart.join(", ") }
@@ -126,7 +126,7 @@ Item {
             PkButton {
                 sys: view.sys; kind: "primary"; text: "Update all"; icon: "download-simple"
                 visible: !!view.info && view.info.count > 0
-                anchors.right: parent.right; anchors.rightMargin: 14; y: 20
+                anchors.right: parent.right; anchors.rightMargin: view.t.side; y: 20   // side rule: the card's 12 padding
                 onClicked: view.inTerminal("yay -Syu")
             }
         }
@@ -144,10 +144,10 @@ Item {
                     required property var modelData
                     sys: view.sys; width: news.width; height: 48; interactive: true
                     onClicked: { Quickshell.execDetached(["xdg-open", nw.modelData.link]); view.sys.collapse(); }
-                    PkIcon { sys: view.sys; x: 16; anchors.verticalCenter: parent.verticalCenter; name: "newspaper"; size: view.t.iSm; color: view.t.accentText }
-                    PkText { sys: view.sys; x: 44; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 110
+                    PkIcon { sys: view.sys; x: view.t.side; anchors.verticalCenter: parent.verticalCenter; name: "newspaper"; size: view.t.iSm; color: view.t.accentText }
+                    PkText { sys: view.sys; x: view.t.side + view.t.rowText; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 110
                              elide: Text.ElideRight; text: nw.modelData.title }
-                    PkText { sys: view.sys; role: "sub"; anchors.right: parent.right; anchors.rightMargin: 16
+                    PkText { sys: view.sys; role: "sub"; anchors.right: parent.right; anchors.rightMargin: view.t.side
                              anchors.verticalCenter: parent.verticalCenter; text: view.ago(nw.modelData.at) }
                 }
             }
@@ -162,8 +162,8 @@ Item {
                                          + (house.visible ? house.height + view.t.groupGap : 0) + 2 * view.t.groupGap
             readonly property int listH: Math.max(3 * view.rowH, Math.min(view.pkgs.length * view.rowH, view.maxH - fixed - 58))
             height: 58 + listH
-            PkSegmented {
-                x: 12; y: 12
+            PkMenuSelect {
+                x: view.t.side - 8; y: 12   // its value lands on the card's 12 padding
                 options: [{ id: "all", text: "All  " + (view.repo.length + view.aur.length) },
                           { id: "repo", text: "Official  " + view.repo.length },
                           { id: "aur", text: "AUR  " + view.aur.length }].filter(o => o.id !== "aur" || view.aur.length > 0)
@@ -173,6 +173,8 @@ Item {
             }
             ListView {
                 id: list
+                layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
+                layer.effect: PkScrollFade { flick: list }
                 x: 0; y: 54; width: parent.width; height: listCard.listH
                 clip: true; boundsBehavior: Flickable.StopAtBounds
                 model: view.pkgs
@@ -181,17 +183,17 @@ Item {
                     required property var modelData
                     readonly property var v: view.split(String(modelData.from), String(modelData.to))
                     width: list.width; height: view.rowH
-                    Rectangle { anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: view.t.rSmall
-                                color: prMa.containsMouse ? view.t.hover : "transparent" }
                     MouseArea { id: prMa; anchors.fill: parent; hoverEnabled: true }
-                    Rectangle { visible: view.needsRestart(pr.modelData.n); x: 12; anchors.verticalCenter: parent.verticalCenter
+                    PkHoverWash { sys: view.sys; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: view.t.rControl; hovered: prMa.containsMouse }
+                    Rectangle { visible: view.needsRestart(pr.modelData.n); x: 3;   // hangs in the gutter (Mail's unread dot)
+                anchors.verticalCenter: parent.verticalCenter
                                 width: 5; height: 5; radius: 2.5; color: view.t.accent }
                     Text {
-                        x: 22; anchors.verticalCenter: parent.verticalCenter
+                        x: view.t.side; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width * 0.44 - x
                         elide: Text.ElideRight
-                        text: pr.modelData.n
-                        color: view.t.fg; font { family: view.t.font; pixelSize: view.t.tBody }
+                        text: pr.modelData.n   // no hover wash (BUILD-SPEC): the name under the pointer is bold
+                        color: view.t.fg; font { family: view.t.font; pixelSize: view.t.tBody; weight: prMa.containsMouse ? Font.Bold : Font.Normal }
                     }
                     // the new version: what stays muted, what changes white
                     Text {
@@ -203,20 +205,24 @@ Item {
                         color: view.t.soft; font { family: view.t.font; pixelSize: view.t.tLabel }
                     }
                     Text {
-                        anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right; anchors.rightMargin: view.t.side; anchors.verticalCenter: parent.verticalCenter
                         text: pr.modelData.repo === "aur" ? "AUR" : view.size(pr.modelData.size)
                         color: view.t.muted; font { family: view.t.font; pixelSize: view.t.tCaption }
                     }
                 }
             }
             // a soft edge where the list continues
-            Rectangle {
+            // (clipped to the card's G2 corner: a circular fade would show past it)
+            PkSquircleClip {
                 visible: !list.atYEnd
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 1; x: 1; width: parent.width - 2; height: 28
-                radius: parent.radius
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: Qt.rgba(0.075, 0.075, 0.075, 0.95) }
+                anchors.bottom: parent.bottom; x: 0; width: parent.width; height: 28
+                topLeftRadius: 0; topRightRadius: 0; bottomLeftRadius: listCard.radius; bottomRightRadius: listCard.radius
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 1; color: view.t.surfaceSolid }
+                    }
                 }
             }
         }
@@ -240,10 +246,10 @@ Item {
                     interactive: modelData.on
                     opacity: modelData.on ? 1 : 0.5
                     onClicked: view.inTerminal(hc.modelData.cmd)
-                    PkIcon { sys: view.sys; x: 16; anchors.verticalCenter: parent.verticalCenter; name: hc.modelData.icon
-                             size: view.t.iMd; filled: hc.hovered; color: view.t.fg }
+                    PkIcon { sys: view.sys; x: view.t.side; anchors.verticalCenter: parent.verticalCenter; name: hc.modelData.icon
+                             size: view.t.iMd; color: view.t.fg }
                     Column {
-                        x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 12; spacing: 2
+                        x: view.t.side + view.t.rowText; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - view.t.side; spacing: 2
                         PkText { sys: view.sys; role: "label"; text: hc.modelData.title }
                         PkText { sys: view.sys; role: "sub"; width: parent.width; elide: Text.ElideRight; text: hc.modelData.sub }
                     }
