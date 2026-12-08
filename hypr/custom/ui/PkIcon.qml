@@ -41,7 +41,7 @@ Text {
     // one weight for the whole set (owner 2026-12-07: Fluent's 1 px outlines read as another icon set):
     // every font glyph, outline or filled, is its own shape widened by `weight`, drawn the same way in
     // both states, so selecting never moves it
-    readonly property real weight: size * 0.028
+    property real weight: size * (key === "gauge" ? 0.005 : 0.017)   // the gauge is dense: more fills it in
     readonly property bool shaped: !!e && !drawn && !soft && !thick && glyph !== ""
     readonly property color ink: Qt.rgba(color.r, color.g, color.b, 1)
     readonly property string key: brand ? "" : Icons.icons[name] ? name : (Icons.byPhosphor[name] || "")

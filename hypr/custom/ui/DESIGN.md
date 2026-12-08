@@ -389,4 +389,4 @@ the marks are trademarks of their owners), baked by `tools/bake-brands.py`; Appl
 Hover is ONLY the pill behind the control (PkHoverWash). No heavier icon, no fill, no scale or nudge.
 
 ## Icon weight (2026-12-07)
-Every Fluent glyph, outline or filled, is drawn as its own shape widened by size*0.028, the same way in both states (nothing moves on selection). Claude = the official spark, stroked heavier when selected; Zen = its about-logo.svg rings (graduated), heavier when selected. Both are drawn in PkIcon, not baked.
+Every Fluent glyph, outline or filled, is drawn as its own shape widened by size*0.017 (the dense gauge 0.005), the same way in both states (nothing moves on selection). Claude = the official spark, stroked heavier when selected; Zen = its about-logo.svg rings (graduated), heavier when selected. Both are drawn in PkIcon, not baked.
