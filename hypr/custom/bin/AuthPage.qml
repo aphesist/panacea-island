@@ -111,7 +111,7 @@ Item {
             }
         }
         // the details: a well that reaches the inset, its text on the content edge
-        Rectangle {
+        PkSquircle {
             visible: view.showDetails
             width: parent.width
             height: detText.implicitHeight + 2 * view.t.s2

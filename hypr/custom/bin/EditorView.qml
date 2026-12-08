@@ -202,7 +202,8 @@ Item {
                 id: fl
                 anchors.fill: parent; anchors.margins: 10
                 anchors.leftMargin: view.wrap ? view.t.side : view.t.side + view.t.rowText
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 clip: true
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 TextArea.flickable: TextArea {

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""appimage-install FILE | --remove NAME | --list
+
+Install an AppImage the way macOS / Windows install an app: it moves into ~/Applications/<name>/, gets a menu
+entry (so the launcher and the app-icon patcher see it) and its icon. Nothing in the file is run: the
+launcher entry and icon are read out of its image with 7z. Installing the same app again updates it in place."""
+import glob, os, re, shutil, struct, subprocess, sys, tempfile
+
+HOME = os.path.expanduser("~")
+APPS = f"{HOME}/Applications"
+DESK = f"{HOME}/.local/share/applications"
+ICONS = f"{HOME}/.local/share/icons/hicolor"
+
+
+def say(msg): print(msg, flush=True)
+
+
+def seven(args, cwd):
+    return subprocess.run(["7z"] + args, cwd=cwd, capture_output=True, text=True)
+
+
+def is_appimage(path):
+    try:
+        with open(path, "rb") as f:
+            h = f.read(16)
+        return h[:4] == b"\x7fELF" and h[8:10] == b"AI"
+    except OSError:
+        return False
+
+
+def read_desktop(path):
+    keys, lines = {}, open(path, encoding="utf-8", errors="replace").read().splitlines()
+    sec = ""
+    for ln in lines:
+        if ln.startswith("["):
+            sec = ln
+        elif sec == "[Desktop Entry]" and "=" in ln and not ln.startswith("#"):
+            k, v = ln.split("=", 1)
+            keys.setdefault(k, v)
+    return keys, lines
+
+
+def png_size(p):
+    with open(p, "rb") as f:
+        d = f.read(24)
+    return struct.unpack(">II", d[16:24]) if d[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+
+
+def slugify(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "app"
+
+
+def install(src):
+    src = os.path.abspath(src)
+    if not os.path.isfile(src) or not is_appimage(src):
+        say(f"Not an AppImage: {src}"); return 2
+    tmp = tempfile.mkdtemp(prefix="appimage-")
+    try:
+        # the launcher entry and the icons, read without running anything
+        seven(["x", "-y", "-bso0", "-bsp0", src, "*.desktop", ".DirIcon", "usr/share/icons/*"], tmp)
+        desks = glob.glob(f"{tmp}/*.desktop")
+        if not desks:
+            say("No launcher entry inside that AppImage."); return 3
+        keys, lines = read_desktop(desks[0])
+        name = keys.get("Name") or os.path.splitext(os.path.basename(src))[0]
+        icon_name = keys.get("Icon", "")
+        base = os.path.basename(src)
+        # the same file name already in ~/Applications/<dir>/ is the same app: update it in place
+        have = glob.glob(f"{APPS}/*/{base}")
+        slug = os.path.basename(os.path.dirname(have[0])) if have else slugify(re.sub(r"\(.*?\)", "", name))
+        dest_dir = f"{APPS}/{slug}"
+        os.makedirs(dest_dir, exist_ok=True)
+        for old in glob.glob(f"{dest_dir}/*.AppImage") + glob.glob(f"{dest_dir}/*.appimage"):
+            if os.path.abspath(old) != src: os.remove(old)
+        dest = f"{dest_dir}/{base}"
+        if os.path.abspath(dest) != src:
+            shutil.move(src, dest)
+        os.chmod(dest, 0o755)
+
+        # icon: svg if there is one, else the biggest png
+        cands = glob.glob(f"{tmp}/usr/share/icons/**/{icon_name}.*", recursive=True) + glob.glob(f"{tmp}/{icon_name}.*") + glob.glob(f"{tmp}/.DirIcon")
+        svg = [c for c in cands if c.endswith(".svg")]
+        pngs = sorted((c for c in cands if png_size(c)[0] > 0), key=lambda c: png_size(c)[0])
+        if svg:
+            os.makedirs(f"{ICONS}/scalable/apps", exist_ok=True); shutil.copy(svg[0], f"{ICONS}/scalable/apps/{slug}.svg")
+        elif pngs:
+            w, h = png_size(pngs[-1]); os.makedirs(f"{ICONS}/{w}x{h}/apps", exist_ok=True)
+            shutil.copy(os.path.realpath(pngs[-1]), f"{ICONS}/{w}x{h}/apps/{slug}.png")
+        else:
+            say("(no icon found inside; the launcher will pick a plain one)")
+
+        # the menu entry: the AppImage's own, pointed at the installed file
+        out, sec = [], ""
+        for ln in lines:
+            if ln.startswith("["): sec = ln
+            if sec == "[Desktop Entry]":
+                k = ln.split("=", 1)[0]
+                if k == "Exec":
+                    rest = ln.split("=", 1)[1].split(None, 1)
+                    ln = f'Exec="{dest}"' + (" " + rest[1] if len(rest) > 1 else " %U"); 
+                elif k == "Icon": ln = f"Icon={slug}"
+                elif k in ("TryExec", "NoDisplay") or k.startswith("X-AppImage"): continue
+            out.append(ln)
+        os.makedirs(DESK, exist_ok=True)
+        with open(f"{DESK}/appimage-{slug}.desktop", "w") as f:
+            f.write("\n".join(out) + "\nX-Panacea-AppImage=" + dest + "\n")
+        subprocess.run(["update-desktop-database", DESK], capture_output=True)
+        say(f"Installed {name} -> {dest}")
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def remove(name):
+    slug = slugify(name)
+    hits = [d for d in glob.glob(f"{DESK}/appimage-*.desktop") if slug in os.path.basename(d) and "X-Panacea-AppImage" in open(d).read()]
+    if not hits: say(f"No installed AppImage called {name}."); return 1
+    for d in hits:
+        s = os.path.basename(d)[len("appimage-"):-len(".desktop")]
+        shutil.rmtree(f"{APPS}/{s}", ignore_errors=True); os.remove(d)
+        for i in glob.glob(f"{ICONS}/*/apps/{s}.*"): os.remove(i)
+        say(f"Removed {s}")
+    subprocess.run(["update-desktop-database", DESK], capture_output=True)
+    return 0
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help"): print(__doc__); return 0
+    if a[0] == "--list":
+        for d in sorted(glob.glob(f"{DESK}/appimage-*.desktop")):
+            k, _ = read_desktop(d)
+            if "X-Panacea-AppImage" not in open(d).read(): continue
+            say(f"{k.get('Name', '?')}  ({os.path.basename(d)[9:-8]})")
+        return 0
+    if a[0] == "--remove" and len(a) > 1: return remove(a[1])
+    return install(a[0])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -21,7 +21,7 @@ PkSquircle {
     // off, a touch dimmer white on (BUILD-SPEC "HOVER vs SELECTED")
     color: on ? (ma.containsMouse ? Qt.darker(t.on, 1.12) : t.on)
               : (ma.containsMouse ? t.surfaceHover : t.surface)   // no press colour (owner build 5)
-    Behavior on color { ColorAnimation { duration: tl.t.dBase } }
+    Behavior on color { ColorAnimation { duration: tl.t.dFast } }   // hover: the one hover timing
     PkIcon { sys: tl.sys; x: tl.t.side; y: 14; name: tl.icon; filled: tl.on; active: ma.containsMouse; size: tl.t.iLg; color: tl.on ? tl.t.onInk : tl.t.fg }
     PkIcon { sys: tl.sys; visible: tl.hasPage; anchors.right: parent.right; anchors.rightMargin: 12; y: 16
              name: "caret-right"; size: 13; color: tl.on ? tl.t.onSub : tl.t.faint }

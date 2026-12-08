@@ -43,7 +43,7 @@ Menu {
             }
         }
         background: PkHoverWash {   // the hover pill under the pointer only (BUILD-SPEC "POP-UP MENUS"); no press grey
-            sys: m.sys; radius: m.t.rControl; tone: m.t.hoverPill
+            sys: m.sys; radius: m.t.concentric(m.t.rSurface, 6); tone: m.t.hoverPill
             hovered: mi.highlighted && mi.enabled
         }
     }

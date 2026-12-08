@@ -2,7 +2,7 @@
 import QtQuick
 
 // Panacea kit - the scroll fade, as glass: near an edge with more beyond it the content softens into a
-// blur and then dissolves (ui/shaders/PkEdgeBlur.frag, one pass; only the edge band costs anything), over `len` px. Works on black,
+// blur and then dissolves (ui/shaders/PkEdgeBlur.frag, a progressive gaussian in two passes; only the edge band costs anything), over `len` px. Works on black,
 // on a raised menu and on a card alike. Used as the Flickable's own layer effect, so the layer exists
 // only while the list can scroll (zero cost otherwise):
 //
@@ -32,8 +32,15 @@ Item {
     Behavior on headA { NumberAnimation { duration: sf.ms; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
     Behavior on tailA { NumberAnimation { duration: sf.ms; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
 
-    ShaderEffect {
+    // sampled between pixels: without this the blur steps and shimmers while it scrolls
+    Binding { target: sf.flick; property: "layer.smooth"; value: true; when: sf.flick !== null }
+
+    ShaderEffect {            // pass 1: along x, into its own layer
+        id: passX
         anchors.fill: parent
+        visible: false
+        layer.enabled: true
+        layer.smooth: true
         property var source: sf.source
         property real len: sf.len
         property real blur: sf.blur
@@ -41,6 +48,20 @@ Item {
         property real headA: sf.headA
         property real tailA: sf.tailA
         property real horizontal: sf.horizontal ? 1 : 0
+        property real second: 0
+        property size size: Qt.size(width, height)
+        fragmentShader: Qt.resolvedUrl("PkEdgeBlur.frag.qsb")
+    }
+    ShaderEffect {            // pass 2: along y, and the dissolve
+        anchors.fill: parent
+        property var source: passX
+        property real len: sf.len
+        property real blur: sf.blur
+        property real headLen: sf.headLen
+        property real headA: sf.headA
+        property real tailA: sf.tailA
+        property real horizontal: sf.horizontal ? 1 : 0
+        property real second: 1
         property size size: Qt.size(width, height)
         fragmentShader: Qt.resolvedUrl("PkEdgeBlur.frag.qsb")
     }

@@ -265,7 +265,7 @@ FocusScope {
         if (!rows.length) return;
         view.picked = true;
         index = Math.max(0, Math.min(rows.length - 1, index + d));
-        list.positionViewAtIndex(index, ListView.Contain);
+        if (index <= 0) list.positionViewAtBeginning(); else list.positionViewAtIndex(index, ListView.Contain);
     }
 
     function glyphFor(t) {
@@ -321,8 +321,9 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredHeight: 42
             radius: view.boxR
-            color: input.activeFocus ? view.sys.pk.surfaceHover : view.sys.pk.surface
-            Behavior on color { ColorAnimation { duration: 150 } }
+            outerInset: view.sys.pk.inset   // the parallel of the island's corner
+            color: view.sys.pk.veil(0.08)
+            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
 
             RowLayout {
                 anchors.fill: parent
@@ -384,7 +385,7 @@ FocusScope {
                     id: input
                     focus: true
                     Layout.fillWidth: true
-                    placeholderText: view.claude ? "Send to Claude: search or address" : view.activeTag ? "Search " + view.activeTag.name : view.newTab ? "New tab: search or address" : "Search or address  ·  @ for a site"
+                    placeholderText: view.claude ? "Send to AI: search or address" : view.activeTag ? "Search " + view.activeTag.name : view.newTab ? "New tab: search or address" : "Search or address  ·  @ for a site"
                     color: view.sys.colFg
                     placeholderTextColor: view.sys.colMuted
                     selectionColor: view.sys.pk.selection
@@ -466,13 +467,18 @@ FocusScope {
             id: list
             layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
             layer.effect: PkScrollFade { flick: list }
+            Layout.topMargin: -8               // the rows run up to the box above and down to the island's edge
+            Layout.bottomMargin: -view.sys.pk.inset
+            header: Item { width: 1; height: 8 }
+            footer: Item { width: 1; height: view.sys.pk.inset }
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(view.rows.length, view.maxRows) * 46
+            Layout.preferredHeight: Math.min(view.rows.length, view.maxRows) * 46 + 8 + view.sys.pk.inset
             visible: view.rows.length > 0
             clip: true
             model: view.rows
             currentIndex: view.index
-            boundsBehavior: Flickable.StopAtBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             spacing: 2
 
             delegate: PkSquircle {
@@ -482,7 +488,8 @@ FocusScope {
                 width: list.width
                 height: 44
                 radius: view.boxR
-                color: index === view.index || rowMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
+                color: index === view.index || rowMa.containsMouse ? view.sys.pk.hover : view.sys.pk.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
+                Behavior on color { ColorAnimation { duration: PkMotion.hover } }
 
                 RowLayout {
                     anchors.fill: parent

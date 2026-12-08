@@ -108,7 +108,7 @@ Item {
                     Item { required property var modelData
                            readonly property var b: rm.link.bot(modelData)
                            width: 24; height: 24
-                        Rectangle { anchors.fill: parent; radius: 12; color: rm.t.bg }
+                        PkSquircle { anchors.fill: parent; radius: 12; color: rm.t.bg }
                         BotOrb { instantBot: true; anchors.centerIn: parent; size: 22; store: rm.sys.orbs; clock: rm.sys.clock
                                  botId: parent.modelData; shape: parent.b ? parent.b.shape : "circle"; color: parent.b ? parent.b.color : "#a6a6ab"
                                  reaction: rm.working.indexOf(parent.modelData) >= 0 ? "working" : parent.b ? parent.b.reaction : "idle" }
@@ -120,17 +120,18 @@ Item {
         Flickable {
             id: scroll
             layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
-            layer.effect: PkScrollFade { flick: scroll; len: 32; headLen: scroll.under + 8 }
+            layer.effect: PkScrollFade { flick: scroll; len: 36; headLen: scroll.under + 44 }
             // up under its own header, never under the tabs
-            readonly property real under: 36 + 10
+            readonly property real under: 36 + 32   // up to just under the tabs
             Layout.topMargin: -under
-            Layout.bottomMargin: -10   // down to the box: the fade ends on its edge
+            Layout.bottomMargin: -22   // behind the box's top edge: the fade ends on it
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             contentWidth: width
             contentHeight: col.height
-            boundsBehavior: Flickable.StopAtBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             property real lastH: 0
             onContentHeightChanged: {
                 if (contentY >= lastH - height - 40) contentY = Math.max(0, contentHeight - height);
@@ -139,7 +140,7 @@ Item {
             Column {
                 id: col
                 width: scroll.width
-                bottomPadding: 10
+                bottomPadding: 22
                 spacing: 14
                 Item { width: 1; height: Math.max(0, scroll.under - 14) }   // the first message starts below the header
                 Repeater {
@@ -264,7 +265,7 @@ Item {
             id: picker
             Layout.fillWidth: true
             visible: rm.pickerShown
-            readonly property real inset: 6                    // rows at rNested: 14 - 6 = 8
+            readonly property real inset: 6                    // rows concentric at this inset
             Layout.preferredHeight: Math.min(rm.picks.length, 4) * 28 + 2 * inset
             radius: rm.boxR
             color: rm.t.raised
@@ -277,7 +278,8 @@ Item {
                 currentIndex: rm.pickIndex
                 highlightMoveDuration: 90; highlightMoveVelocity: -1
                 highlightResizeDuration: 0; highlightResizeVelocity: -1
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 highlight: Item {}   // no veil (BUILD-SPEC): the current name is white and bold, the rest soft
                 delegate: Item {
                     required property var modelData
@@ -325,7 +327,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter; spacing: -8
             Repeater { model: rm.members
                 Item { required property var modelData; readonly property var b: rm.link.bot(modelData); width: 44; height: 44
-                    Rectangle { anchors.fill: parent; radius: 22; color: rm.t.bg }
+                    PkSquircle { anchors.fill: parent; radius: 22; color: rm.t.bg }
                     BotOrb { instantBot: true; anchors.centerIn: parent; size: 40; store: rm.sys.orbs; clock: rm.sys.clock; alive: 0
                              botId: parent.modelData; shape: parent.b ? parent.b.shape : "circle"; color: parent.b ? parent.b.color : "#a6a6ab"; reaction: "idle" } } }
         }

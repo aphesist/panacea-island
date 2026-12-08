@@ -161,7 +161,7 @@ Item {
                 width: v.t.iSm + 14; height: width
                 opacity: 1 - v.ap; visible: opacity > 0.01
                 Rectangle { anchors.fill: parent; radius: width / 2
-                            color: actMa.containsMouse ? v.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            color: actMa.containsMouse ? v.t.hover : v.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                             Behavior on color { ColorAnimation { duration: v.t.dFast } } }
                 BotsGlyph { anchors.centerIn: parent; size: v.t.iSm; color: actMa.containsMouse ? v.t.fg : v.t.muted; scale: actMa.pressed ? 0.97 : 1 }
                 MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: v.actions = true }
@@ -287,7 +287,7 @@ Item {
                                text: v.clockText(v.workAct ? v.workAct.since : 0) }
                         Item {
                             width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
-                            Rectangle { anchors.fill: parent; radius: 12; color: stopMa.containsMouse ? v.t.controlHover : v.t.surface
+                            PkSquircle { anchors.fill: parent; radius: 12; color: stopMa.containsMouse ? v.t.controlHover : v.t.surface
                                         Behavior on color { ColorAnimation { duration: v.t.dFast } } }
                             Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 2; color: v.t.fg }
                             MouseArea { id: stopMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

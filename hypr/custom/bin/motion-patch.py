@@ -59,6 +59,27 @@ def ease(text):
     return PAT.sub(sub, text)
 
 
+HOVER_FROM = re.compile(r'((?:\w+\.)+)(hover|hoverPill) : "transparent"')
+HOVER_DUR = re.compile(r"(Behavior on color \{ ColorAnimation \{ duration: )(?:1[0-9]{2}|2[0-4]0)((?:; easing\.type: Easing\.OutCubic)?)( \} \})")
+HOVER_LINE = re.compile(r"^\s*color:.*\.(?:hover|hoverPill)\b.*veil\(0\)\)?\s*(?://.*)?$")
+
+
+def hover(text):
+    """One hover timing everywhere (ui/PkMotion.hover): a wash fades from its own rgb at alpha 0 (not from
+    "transparent", which blends through dark grey and trails the text), on the same 120 ms linear
+    ColorAnimation as the text / icon colour; a hover wash with no Behavior of its own gets one."""
+    text = HOVER_FROM.sub(lambda m: m[0].replace('"transparent"', m[1] + "veil(0)"), text)
+    text = HOVER_DUR.sub(r"\1PkMotion.hover\3", text)
+    L = text.split("\n")
+    out = []
+    for i, l in enumerate(L):
+        out.append(l)
+        nxt = L[i + 1].lstrip()[:1] if i + 1 < len(L) else ""
+        if HOVER_LINE.match(l) and nxt not in ("?", ":") and "Behavior on color" not in "\n".join(L[max(0, i - 4):i + 5]):
+            out.append(re.match(r"\s*", l)[0] + "Behavior on color { ColorAnimation { duration: PkMotion.hover } }")
+    return "\n".join(out)
+
+
 def main():
     for src in glob.glob(os.path.join(HERE, "..", "ui", "shaders", "*.qsb")):
         data = open(src, "rb").read()
@@ -78,7 +99,7 @@ def main():
         # screens-patch anchors on the original lines: never get there before it
         if os.path.basename(path) in waiting and "panacea-local screens patch" not in cur:
             continue
-        out = ease(cur)
+        out = ease(hover(cur))
         if os.path.basename(path) == "shell.qml":
             for pat, rep in SHELL:
                 out = re.sub(pat, rep, out)

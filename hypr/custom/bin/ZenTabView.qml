@@ -169,7 +169,8 @@ FocusScope {
                 Layout.preferredHeight: 22
                 Layout.preferredWidth: reopenText.implicitWidth + 18
                 radius: 11
-                color: reopenMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                color: reopenMa.containsMouse ? view.sys.pk.hover : view.sys.pk.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                 Text {
                     id: reopenText
                     anchors.centerIn: parent
@@ -197,7 +198,8 @@ FocusScope {
                     width: parent.width
                     height: 44
                     radius: view.boxR
-                    color: rowMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    color: rowMa.containsMouse ? view.sys.pk.hover : view.sys.pk.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: view.sys.pk.side   // icon column at 24, text column at 56
@@ -249,7 +251,8 @@ FocusScope {
                             Layout.preferredHeight: 26
                             radius: 13
                             opacity: rowMa.containsMouse || closeMa.containsMouse ? 1 : 0
-                            color: closeMa.containsMouse ? view.sys.pk.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            color: closeMa.containsMouse ? view.sys.pk.hover : view.sys.pk.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                             Text {
                                 anchors.centerIn: parent
                                 text: String.fromCodePoint(0xF0156)

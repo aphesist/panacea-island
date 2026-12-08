@@ -3,6 +3,11 @@ Description=Watch for newly installed apps (app-icons.py)
 
 [Path]
 PathChanged=/usr/share/applications
+PathChanged=%h/.local/share/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
+PathChanged=%h/.local/share/flatpak/exports/share/applications
+PathChanged=%h/.local/share/icons/hicolor/scalable/apps
+PathChanged=%h/.local/share/icons/hicolor/512x512/apps
 
 [Install]
 WantedBy=default.target

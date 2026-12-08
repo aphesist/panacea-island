@@ -50,7 +50,7 @@ ColumnLayout {
             x: 9; width: parent.width - 18; height: 4; radius: 2
             anchors.verticalCenter: parent.verticalCenter
             color: sl.t.track
-            Rectangle { width: parent.width * bar.frac; height: parent.height; radius: 2; color: sl.t.fg }
+            Rectangle { width: parent.width * bar.frac; height: parent.height; radius: 2; color: sl.t.accentFull }
         }
         Rectangle {
             x: (bar.width - 18) * bar.frac

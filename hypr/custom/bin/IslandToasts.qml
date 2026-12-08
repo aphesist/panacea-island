@@ -86,6 +86,7 @@ Item {
         still: !!tt.sys.noMotion
         rTL: tt.rTL; rTR: tt.rTR; rBL: tt.rBL; rBR: tt.rBR
         closed: tt.rTL > 0.5
+        deepC: tt.t.chargeDeep; brightC: tt.t.chargeBright   // system accent (white in Monochrome)
     }
     RowLayout {
         id: chargeRow

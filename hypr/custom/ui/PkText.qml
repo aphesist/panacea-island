@@ -6,6 +6,7 @@ Text {
     readonly property var t: sys.pk
     property string role: "body"
     color: role === "sub" || role === "caption" ? t.muted : role === "soft" ? t.soft : t.fg
+    Behavior on color { ColorAnimation { duration: t.dFast } }   // hover: lightens in step with the wash (PkHoverWash)
     elide: Text.ElideRight
     textFormat: Text.PlainText
     font.family: t.font

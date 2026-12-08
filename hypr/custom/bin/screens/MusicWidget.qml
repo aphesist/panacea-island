@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 
 // panacea-local screens patch (build 7, Widgets A / B): the desktop player as a piece of the island.
-// No background of its own: WidgetsView puts it in a Card (Glass / Black, r26 G2, no stroke).
-// Album art at the card's 12 inset, concentric (r 26 - 12 = 14); title, artist, a thin white line;
+// No background of its own: WidgetsView puts it in a Card (Glass / Black, rIsland G2, no stroke).
+// Album art at the card's inset, concentric (rSurface = rIsland - inset); title, artist, a thin white line;
 // the one white disc = play / pause; previous / next as bare glyphs on hover.
 Item {
     id: card
@@ -17,6 +17,7 @@ Item {
     readonly property real duration: player ? Math.max(0, player.length) : 0
     readonly property real progress: duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0
     readonly property bool hovered: hov.hovered
+    readonly property real inset: card.t ? card.t.inset : 10
     implicitWidth: 300
     implicitHeight: 84
 
@@ -40,8 +41,8 @@ Item {
 
     PkSquircleClip {
         id: artBox
-        x: 12; y: 12; width: card.height - 24; height: width
-        radius: 14
+        x: inset; y: inset; width: card.height - 2 * inset; height: width
+        radius: card.t ? card.t.rSurface : 22
         Rectangle { anchors.fill: parent; color: card.t ? card.t.control : "#222" }
         PkIcon { anchors.centerIn: parent; sys: card.sys; name: "music-note"; size: 24; color: card.t ? card.t.muted : "#888"
                  visible: art.status !== Image.Ready }

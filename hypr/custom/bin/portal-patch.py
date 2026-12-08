@@ -12,9 +12,17 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v126"
+VERSION = "v132"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
+
+def _zc(text):
+    """every plain rounded surface becomes a PkSquircle (screens/mod_zcorners.py, ui/DESIGN.md "Corners")."""
+    import importlib.util as _u
+    _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screens", "mod_zcorners.py")
+    _s = _u.spec_from_file_location("mod_zcorners", _p); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m)
+    return _m.convert(text)[0]
+
 
 SHELL = [
     ("    signal chatFilesPicked(var paths)\n",
@@ -147,7 +155,7 @@ SHELL = [
             }
 """),
     # the island's chat tab is Claude's: "Claude" and its logo
-    ('{page:"chat", title:root.tr("Чат"), icon:0xF0181}', '{page:"chat", title:"Claude", icon:0xF0181}, {page:"zentab", title:"Zen", icon:0xF059F}'),
+    ('{page:"chat", title:root.tr("Чат"), icon:0xF0181}', '{page:"chat", title:"AI", icon:0xF0181}, {page:"zentab", title:"Zen", icon:0xF059F}'),
     ("""IslandTabIcon { anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; kind: modelData.page === "main" ? "home" : "chat"; tint: root.page === modelData.page ? root.colFg : root.colMuted }""", """IslandTabIcon { anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; kind: modelData.page === "main" ? "home" : "chat"; tint: root.page === modelData.page ? root.colFg : root.colMuted
                                         visible: modelData.page === "chat" && tabClaudeLogo.status !== Image.Ready }
                         // """ + TAG + """: Home is the filled house, like the Zen-only bar's strip
@@ -271,9 +279,11 @@ SHELL = [
      '    // agents that asked (glow IPC / panacea-glow), Claude while it works, the VPN while it connects.\n'
      '    property var glowExternal: ({})      // id -> { colors: [...], at: ms, until: ms }\n'
      '    property bool claudeWorking: false\n'
+     '    property string claudeLab: ""         // the lab that is answering (live.json): the edge glows in ITS colours, never Claude\'s orange for another model\n'
      '    readonly property var claudeGlowColors: ["#f4b28f", "#d97757", "#a8492a"]\n'
+     '    readonly property var labGlowColors: ({ gemini: ["#8ab4ff", "#3186ff", "#1a5fd0"] })\n'
      '    FileView { id: glowClaudeFile; path: Quickshell.env("HOME") + "/.cache/panacea-claude/live.json"; printErrors: false\n'
-     '        onLoaded: { try { root.claudeWorking = !!JSON.parse(text()).busy; } catch (e) {} } }\n'
+     '        onLoaded: { try { var cj = JSON.parse(text()); root.claudeWorking = !!cj.busy; root.claudeLab = String(cj.lab || ""); } catch (e) {} } }\n'
      '    Timer { interval: 900; repeat: true; triggeredOnStart: true; running: root.cfg.glowEnabled && root.cfg.glowClaude\n'
      '            onTriggered: glowClaudeFile.reload(); onRunningChanged: if (!running) root.claudeWorking = false }\n'
      '    Timer { interval: 5000; repeat: true; running: Object.keys(root.glowExternal).length > 0\n'
@@ -287,7 +297,7 @@ SHELL = [
      '            for (var k in glowExternal) if (!best || glowExternal[k].at > best.at) best = glowExternal[k];\n'
      '            if (best) return best.colors;\n'
      '        }\n'
-     '        if (cfg.glowClaude && claudeWorking) return claudeGlowColors;\n'
+     '        if (cfg.glowClaude && claudeWorking) return (claudeLab === "" || claudeLab === "claude") ? claudeGlowColors : (labGlowColors[claudeLab] || ["#ffffff", "#e8e8e8", "#bdbdbd"]);\n'
      '        if (cfg.glowVpn && vpnBusy) return ["#ffffff", "#e8e8e8", "#bdbdbd"];\n'
      '        return null;\n'
      '    }\n'
@@ -721,8 +731,8 @@ MOTION = [
         SetToggle {
             sys: page.sys
             visible: page.sys.cfg.glowEnabled
-            label: "Claude"
-            sub: "Orange while Claude works in the island."
+            label: "AI"
+            sub: "Orange while the AI works in the island."
             on: page.sys.cfg.glowClaude
             onToggled: value => { page.sys.cfg.glowClaude = value; page.sys.saveCfg(); }
         }
@@ -978,7 +988,7 @@ SHELL += [
      "            y: keysY.value\n"
      "            width: keysW.value\n"
      "            height: keysH.value\n"
-     "            radius: Math.min(26, Math.min(width, height) / 2)\n"
+     "            radius: Math.min(root.pk.rIsland, Math.min(width, height) / 2)\n"
      "            PkMorph { id: keysX; to: root.keysWindowOpen ? (keysCard.parent.width - keysCard.fullW) / 2 : root.pillRectX; ms: root.animMs; still: root.noMotion }\n"
      "            PkMorph { id: keysY; to: root.keysWindowOpen ? (keysCard.parent.height - keysCard.fullH) / 2 : root.pillRectY; ms: root.animMs; still: root.noMotion }\n"
      "            PkMorph { id: keysW; to: root.keysWindowOpen ? keysCard.fullW : Math.max(8, root.pillRectW); ms: root.animMs; still: root.noMotion }\n"
@@ -3095,7 +3105,7 @@ _TOAST_NEW = r'''        // ------------------------------------------ свёр�
                     Layout.preferredWidth: 36; Layout.preferredHeight: 36
                     Layout.alignment: Qt.AlignTop
                     radius: root.pk.rSurface   // concentric: the card's 26 - the 12 inset
-                    kind: root.notifKind; source: root.notifImage; urgent: root.notifUrgent
+                    kind: root.notifKind; lab: Who.lab(root.notifApp); source: root.notifImage; urgent: root.notifUrgent
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -3254,6 +3264,10 @@ SHELL += [
      '                : root.toastActive ? root.pk.rIsland   ' + TAG + ': the toast card is r26, its tile r14 at the inset\n'
      '                : (root.cfg.islandRadius > 0 && !root.cfg.notchMode\n'
      '                   ? root.cfg.islandRadius : root.zenBarShown'),
+    ("                                      ? (root.cfg.islandRadius > 0 ? root.cfg.islandRadius : 26)\n",
+     "                                      ? (root.cfg.islandRadius > 0 ? root.cfg.islandRadius : root.pk.rIsland)   " + TAG + ": one island radius, the token\n"),
+    ("                ? (root.cfg.islandRadius > 0 && !root.cfg.notchMode ? root.cfg.islandRadius : 26)\n",
+     "                ? (root.cfg.islandRadius > 0 && !root.cfg.notchMode ? root.cfg.islandRadius : root.pk.rIsland)\n"),
     (_TOAST_OLD.replace("@TAG@", TAG), _TOAST_NEW.replace("@TAG@", TAG)),
     ('            visible: root.toastActive && root.approvalToast\n'
      '            color: root.pk.track   ' + TAG + '\n',
@@ -3333,7 +3347,7 @@ SHELL += [
      '                                source: "file://" + Quickshell.env("HOME") + "/.config/panacea-claude/claude-logo.svg"\n'
      '                                opacity: 1 }   ' + TAG + ': logos never dimmed\n',
      '                        PkIcon { visible: modelData.page === "chat"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the real logo, outline / solid\n'
-     '                                 name: "claude"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
+     '                                 name: "sparkle"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
     ('                        Image { visible: modelData.page === "zentab" && status === Image.Ready\n'
      '                                anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17\n'
      '                                sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true\n'
@@ -3551,7 +3565,8 @@ SHELL += [
                     visible: filesWrap.saving
                     Layout.fillWidth: true; Layout.preferredHeight: 34
                     radius: height / 2
-                    color: nameField.activeFocus ? root.pk.surfaceHover : root.pk.surface
+                    color: root.pk.bg
+                    border.width: 1; border.color: nameField.activeFocus ? root.pk.veil(0.22) : root.pk.stroke
                     TextInput {
                         id: nameField
                         anchors { fill: parent; leftMargin: root.pk.side; rightMargin: root.pk.side }
@@ -3698,8 +3713,8 @@ SHELL += [
      "        if (!cfg.glowEnabled) return null;\n"
      "        if (chargeGlow) return chargeGlow;\n"),
     ('    property var glowLast: ["#ffffff"]',
-     '    property var chargeGlow: null   ' + TAG + ': a few seconds of green round the edge on plugging in\n'
-     '    function chargePulse() { chargeGlow = ["#38f27e", "#0fd6b0", "#b6ff6a"]; chargeGlowTimer.restart(); }\n'
+     '    property var chargeGlow: null   ' + TAG + ': a few seconds of the accent round the edge on plugging in\n'
+     '    function chargePulse() { chargeGlow = root.pk.chargeGlowColors; chargeGlowTimer.restart(); }\n'
      '    Timer { id: chargeGlowTimer; interval: 2200; onTriggered: root.chargeGlow = null }\n'
      '    property var glowLast: ["#ffffff"]'),
     ("if (root.acOnline && !root.acPrev && root.isLaptop) root.showAcToast();",
@@ -3725,7 +3740,7 @@ SHELL += [
      "        // " + TAG + ": 0 while the island is 40 px or more off its edge, 1 once it sits on it\n"
      "        readonly property real landed: !root.notchOn ? 1 : Math.max(0, Math.min(1, 1 - Math.max(anchors.topMargin,\n"
      "                anchors.bottomMargin, anchors.leftMargin, anchors.rightMargin) / 40))\n"
-     "        readonly property real landR: 26 * (1 - landed)\n"
+     "        readonly property real landR: root.pk.rIsland * (1 - landed)\n"
      "        readonly property real flareR: Math.round(root.cornerRv * landed)\n"
      "        topLeftRadius:     Math.max(morphTL.value, landR)\n"
      "        topRightRadius:    Math.max(morphTR.value, landR)\n"
@@ -3768,6 +3783,8 @@ def plan(path, repl):
             print(f"portal-patch: anchor not found in {os.path.basename(path)}: {old.strip()[:50]!r}", file=sys.stderr)
             return None
         out = out.replace(old, new, 1)
+    if os.path.basename(path) == "shell.qml":
+        out = _zc(out)
     return out, (src if TAG_PREFIX not in src else None)
 
 
@@ -3779,6 +3796,67 @@ def write(path, text):
         f.write(text)
         f.truncate()
 
+
+# ---- cards that move and resize (Settings, Files, Tasks; ui/PkCardFrame.qml), notifications one at a time
+SHELL += [
+    ("            property bool   islBattery: true    " + TAG + ": battery icon and number\n",
+     "            property bool   islBattery: true    " + TAG + ": battery icon and number\n"
+     "            property bool   notifSingle: false  " + TAG + ": notifications one at a time, no stack\n"),
+    ("    readonly property int toastStackN: toastQueue.length ", "    readonly property int toastStackN: cfg.notifSingle ? 0 : toastQueue.length "),
+    ("    property bool wideSettings: false\n",
+     "    property bool wideSettings: false\n"
+     "    property var cardGeo: ({})        " + TAG + ": each card's own size and place (dx, dy, dw, dh)\n"
+     "    property bool cardDragging: false\n"
+     "    readonly property var cardNow: Object.assign({ dx: 0, dy: 0, dw: 0, dh: 0 }, settingsMode ? cardGeo[page] : null)\n"),
+    ("                 : (wideSettings ? 1300 : 1040);\n", "                 : (wideSettings ? 1300 : 1180);\n"),
+    ("        return Math.min(want, lim);\n    }\n", "        return Math.min(Math.max(want + cardNow.dw, Math.min(720, lim)), lim + 40);\n    }\n"),
+    ("        anchors.horizontalCenterOffset: root.pillSide ? 0 : splitShift.value ",
+     "        anchors.horizontalCenterOffset: root.pillSide ? 0 : root.settingsMode ? root.cardNow.dx : splitShift.value "),
+    ("                                           ? Math.max(24, (root.height - targetH) / 2)\n",
+     "                                           ? Math.max(8, (root.height - targetH) / 2 + root.cardNow.dy)\n"),
+    ("        Behavior on anchors.topMargin {\n            NumberAnimation { duration: root.animMs;",
+     "        Behavior on anchors.topMargin {\n            enabled: !root.cardDragging\n            NumberAnimation { duration: root.animMs;"),
+    ("        PkMorph { id: morphW; to: capsule.targetW; ms: root.animMs; bounce: root.islBounce; still: root.noMotion }",
+     "        PkMorph { id: morphW; to: capsule.targetW; ms: root.animMs; bounce: root.islBounce; still: root.noMotion || root.cardDragging }"),
+    ("PkMorph { id: morphH; to: capsule.targetHH; ms: root.floatFx ? Math.round(root.animMs * 1.15) : root.animMs; bounce: root.islBounce; still: root.noMotion }",
+     "PkMorph { id: morphH; to: capsule.targetHH; ms: root.floatFx ? Math.round(root.animMs * 1.15) : root.animMs; bounce: root.islBounce; still: root.noMotion || root.cardDragging }"),
+    ("        function refreshContentH() { contentSettle.restart(); }\n",
+     "        function refreshContentH() { if (root.cardDragging) applyContentH(); else contentSettle.restart(); }\n"),
+    ("            if (Math.abs(target - capsule.contentH) < 8) return;\n", "            if (Math.abs(target - capsule.contentH) < (root.settingsMode ? 1 : 8)) return;\n"),
+    ("    readonly property int filesListH: Math.round((screen ? screen.height : 1080) * 0.64)\n",
+     "    readonly property int filesListH: Math.max(240, Math.round((screen ? screen.height : 1080) * 0.64) + (page === \"files\" ? cardNow.dh : 0))\n"),
+    ("        id: capsule\n        scale: 1 - root.fileAbsorb * 0.05\n",
+     "        id: capsule\n        scale: 1 - root.fileAbsorb * 0.05\n        PkCardFrame { sys: root }   " + TAG + "\n"),
+]
+
+
+# the notch's bounce is cushioned under its resting height: a springy close from a tall page used to
+# squash it until the flares and bottom corners crossed (the glow traces that outline too)
+SHELL += [
+    ("        height: morphH.value - 3 * squash   " + TAG + "\n",
+     "        readonly property real restH: Math.min(root.pillH, targetHH)\n"
+     "        height: (morphH.value >= restH ? morphH.value : restH - 3 * (1 - Math.exp((morphH.value - restH) / 6)))\n"
+     "                - 3 * squash   " + TAG + "\n"),
+]
+
+# the opened notification stack grows and fades with the island (before: the list appeared at full size while the
+# island's height was still springing towards it, so the buttons were cut off and then jumped into place)
+SHELL += [
+    ("still: root.noMotion || root.cardDragging }\n        PkMorph { id: morphTL",
+     "still: root.noMotion || root.cardDragging || (root.toastListA > 0.001 && root.toastListA < 0.999) }   " + TAG + ": the opening stack: the island's height IS the list's reveal\n        PkMorph { id: morphTL"),
+    ("    property bool toastStackOpen: false\n",
+     "    property bool toastStackOpen: false\n"
+     "    property real toastListA: root.toastStackOpen ? 1 : 0   " + TAG + ": 0..1, the opened stack's reveal\n"
+     "    Behavior on toastListA { NumberAnimation { duration: root.noMotion ? 0 : Math.round(root.animMs * 1.1); easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }\n"),
+    ("                model: root.toastStackOpen ? root.toastQueue.slice().reverse().slice(0, root.toastStackN > 4 ? 3 : 4) : []\n",
+     "                model: (root.toastStackOpen || root.toastListA > 0.001) ? root.toastQueue.slice().reverse().slice(0, root.toastStackN > 4 ? 3 : 4) : []\n"),
+    ("                    Layout.preferredHeight: blkCol.implicitHeight + 20\n",
+     "                    Layout.preferredHeight: (blkCol.implicitHeight + 20) * root.toastListA\n                    clip: true; opacity: root.toastListA * root.toastListA\n"),
+    ("                visible: root.toastStackOpen && root.toastStackN > 4\n                Layout.leftMargin: 12\n",
+     "                visible: (root.toastStackOpen || root.toastListA > 0.01) && root.toastStackN > 4\n                opacity: root.toastListA\n                Layout.leftMargin: 12\n"),
+    ('PkTextButton { visible: !root.approvalToast && root.toastStackOpen; sys: root; text: "Dismiss all"',
+     'PkTextButton { visible: !root.approvalToast && (root.toastStackOpen || root.toastListA > 0.01); opacity: root.toastListA; sys: root; text: "Dismiss all"'),
+]
 
 def main():
     targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL), (os.path.join(D, "scripts", "agent-approval.py"), AGENT_APPROVAL), (os.path.join(D, "scripts", "agent-notify.py"), AGENT_NOTIFY)]
@@ -3792,13 +3870,13 @@ def main():
     changed = False
     here = os.path.dirname(os.path.abspath(__file__))
     kit = sorted(n for n in os.listdir(os.path.join(here, "..", "ui")) if n.startswith("Pk") and n.endswith((".qml", ".js"))) if os.path.isdir(os.path.join(here, "..", "ui")) else []
-    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "NotifStack.qml", "IslandPill.qml", "zen-logo.svg"]:   # written first: shell.qml uses them
+    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "AiBackend.qml", "AiLogo.qml", "AiFlow.qml", "AiErrCard.qml", "AiConnect.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbGrok.js", "GrokData.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "NotifStack.qml", "IslandPill.qml", "zen-logo.svg"] + sorted("settings/" + n for n in os.listdir(os.path.join(here, "settings")) if n.endswith(".qml")):   # written first: shell.qml uses them
         src = os.path.join(here, name)
         if not os.path.exists(src):
             src = os.path.join(here, "..", "ui", name)   # the design kit (PkMorph)
         if os.path.exists(src):
             body = open(src, encoding="utf-8").read()
-            dst = os.path.join(D, name)
+            dst = os.path.join(D, os.path.basename(name))
             if not os.path.exists(dst) or open(dst, encoding="utf-8").read() != body:
                 write(dst, body)
                 changed = True

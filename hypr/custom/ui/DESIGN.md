@@ -12,7 +12,7 @@ shapes; no chrome, no outlines, no icons in circles.
 
 - No strokes, no divider lines. Surfaces are told apart by tone and space only.
 - One inset, concentric corners, G2 corners (see "Corners and insets" below): every surface sits
-  `inset` (12) from the edge of what holds it, and its radius is the holder's minus that inset.
+  `inset` (10) from the edge of what holds it, and its radius is the holder's minus that inset.
   Pills (buttons, chips, switches, search) are `height / 2`.
 - On is white. A tile, switch or primary button that is on/active turns solid `on` (#f4f4f4)
   with black ink; off is a grey veil (`surface`) with white ink. Never show state by colour alone.
@@ -30,15 +30,15 @@ shapes; no chrome, no outlines, no icons in circles.
 
 ## Tokens (`sys.pk`)
 
-- Corners and insets: `inset` 12, `rIsland` 26, `rSurface` 14 (= rIsland − inset), `rControl` 8
-  (= `rNested(rSurface)`), `rSmall` (old name, = rControl), `rNested(r)`, `concentric(outer, inset)`,
+- Corners and insets: `inset` 10, `rIsland` 32, `rSurface` 22 (= rIsland − inset), `rControl` 12
+  (= `rNested(rSurface)`, rNested(r) = max(6, r − inset)), `rSmall` (old name, = rControl), `rNested(r)`, `concentric(outer, inset)`,
   `smooth` 0.6 (corner smoothing).
 - Colour: `fg`, `soft` .7, `muted` .45, `faint` .28 (text); `on` / `onInk` / `onSub` (white state);
   surfaces and states (see "Colour" below); `track` .14, `dotOff` .14, `scrim`, `accent`, `accentText`.
-- Side rule: `contentInset` 24 (island side -> content), `side` 12 (the same edge inside a page or a
-  surface, which already sit at the 12 inset), `textCol` 56, `rowText` 32 (icon column -> text column),
+- Side rule: `contentInset` 24 (island side -> content), `side` (= inset, the same edge inside a page or a
+  surface, which already sit at the inset), `textCol` 56, `rowText` 32 (icon column -> text column),
   `pillPad(h, icon)` (a compact pill's lead / trail padding). See "The side rule".
-- Spacing: `s1`..`s5` = 4 / 8 / 12 / 16 / 20; `pad` = `inset` 12 (page inset), `gap` 9
+- Spacing: `s1`..`s5` = 4 / 8 / 12 / 16 / 20; `pad` = `inset` 10 (page inset), `gap` 8
   (= round(0.75 × inset), between cards), `groupGap` 16 (between groups); rows `rowH` 44, `rowH2` 52.
 - Type: `tCaption` 11, `tLabel` 12, `tBody` 13, `tEmph` 14, `tTitle` 20, `tDisplay` 42.
 - Icons: `iXs` 14, `iSm` 17, `iMd` 20, `iLg` 24, `iXl` 30; fonts `iconReg` / `iconFilled` (Fluent),
@@ -90,6 +90,23 @@ sidebar) never dims an icon: they are always `fg`, state is outline vs filled. C
 always the thick one (PkIcon draws "check" bold). One icon per feature: `PkFeatures.js`
 (`Feat.icon("updates")`), used by the page tab, Home, the launcher and the settings groups.
 
+## One structure for every island visual (owner's rule, 2026-12-08)
+
+Any preview or illustration of the island (Settings pages, onboarding, docs) is exactly two layers: **the user's own
+wallpaper** (`PsScreen`) and **the island itself** (`PsIsle`: notch with its curved shoulders, or the floating
+style, whichever is selected). No extra grey or black boxes, no flat stand-in shapes. Notifications, motion
+presets and every other island-shaped preview follow the selected style and the real corner shapes.
+
+## How curves and edges must feel (owner's rule, 2026-12-08)
+
+Everything rounded is **drawn** with `PkSquircle` (G2, smoothing .6), never with a bare `Rectangle { radius }`
+(Settings pages, previews, cards, tiles, outlines, selection rings alike; a plain Rectangle is only for
+things under ~8 px such as bars and dots). A surface inside another one has a radius that **fits** it:
+container radius minus the inset between them (`concentric`, `rNested`), so the gap looks even round the
+corner; pills are `height / 2` and sit in the same family. Hairlines are `t.stroke`, fills are the theme
+tokens (`surface`, `selected`, `hover`, `control`), never loose `veil(0.xx)` alphas. Outlines are the
+squircle's own (`outlined: true`) so stroke and fill share one curve.
+
 ## Corners and insets
 
 1. One inset everywhere: **12 px** (`inset`) between any container's edge and the surfaces inside
@@ -97,24 +114,32 @@ always the thick one (PkIcon draws "check" bold). One icon per feature: `PkFeatu
    pages start below the tab strip at 55), the chat's composer and boxes, the Bots stage, Settings
    (the detached island), cards inside a sheet. A page never adds its own side padding on top.
 2. Concentric: a surface's radius is its container's minus the inset. The island is `rIsland`
-   (26), so a card, tile, box or composer directly in it is `rSurface` = 26 − 12 = **14**.
-3. Nested: a control 6 px inside a surface (rows in a `PkSection`, keys, art, the send button) is
-   `rNested(r)` = max(6, r − 6): **8** inside a 14 surface (`rControl`). Anything at another inset:
-   `concentric(outer, inset)` (min 6).
+   (32), so a card, tile, box or composer directly in it is `rSurface` = 32 − 10 = **22**.
+3. Nested: a control one inset inside a surface (previews, tiles, art) is `rNested(r)` = max(6, r − 10):
+   **12** inside a 22 surface (`rControl`). Anything at another inset (rows 6 in a `PkSection` or
+   a menu: `concentric(rSurface, 6)` = 16): `concentric(outer, inset)` (min 6). Always holder radius − the actual inset.
 4. Pills stay pills: buttons, chips, fields, switches, search are `height / 2`.
-5. Gap between tiles/cards in a grid: `gap` = round(0.75 × inset) = **9**: visibly less than the
+5. Gap between tiles/cards in a grid: `gap` = round(0.75 × inset) = **8**: visibly less than the
    edge inset, so a grid reads as one block inside the island. Between groups: `groupGap` 16.
 6. The Zen bar: idle it is the collapsed pill (field invisible, 5 px in, corner pillH / 2); hovered,
    its 28 px field (r 14) sits one inset from the sides and bottom and the island's corner becomes
-   14 + 12 = 26, the open island's.
-7. G2 corners. Rounded surfaces use continuous-curvature corners instead of circular arcs: the
-   clothoid corner (edge → Euler spiral → arc → spiral → edge) at smoothing `smooth` = 0.6, which
-   starts 1.5 r from the vertex. `PkSquircle` draws it (a drop-in for a filled `Rectangle`: `radius`,
-   `topLeftRadius`.., `color`, children inside); `PkSquircleClip` clips content to it (images,
-   video; one offscreen pass each, only where content reaches the corner). The island's own
-   outline, the split cover, the detached panel and the activity glow use the same corner
-   (`PkSquircle.js`). On a short side a corner first loses smoothing, then radius, so
-   `radius: height / 2` is still an exact capsule.
+   14 + 10 = 24 (concentric with its field; the open island is 32).
+7. Continuous corners, one shape everywhere. The corner is Figma's / Apple's corner smoothing 60%
+   (figma-squircle: edge, Bezier, 36 degree arc of radius r, Bezier, edge; starts `(1 + s) r` = 1.6 r from
+   the vertex; checked against the figma-squircle package, max deviation 0.5 px at r 100). `PkSquircle`
+   draws it (a drop-in for a filled `Rectangle`: `radius`, `topLeftRadius`.., `color`, `outlined`, children
+   inside); `PkSquircleClip` clips content to it. The island, the split cover, the detached panel and the
+   activity glow use the same corner (`PkSquircle.js`). On a short side a corner first loses smoothing,
+   then radius, so `radius: height / 2` is still an exact capsule.
+   - Every surface (card, tile, row wash, menu, field box, key, preview, popover) is a PkSquircle with a
+     token radius, never a `Rectangle { radius }`. Stay `Rectangle`: pills (radius = height / 2), true
+     circles (dots, avatars, knobs, orbs), 1-4 px bars and tracks, transparent holders.
+   - App icons (`PkAppIcon.frag`, tile placeholders): the same corner at radius 22.37 % of the tile (the
+     macOS icon grid); the shader measures the distance to that exact curve. Placeholder tiles use
+     `width * 0.2237`; the Launchpad's tiles use it too. EXCEPTION: `PkAppTile` (the notification icon) stays
+     concentric with its holder (r22 in the r32 card at the 10 inset, a circle in the pill): concentric beats
+     the icon grid whenever an icon sits one inset inside a rounded surface. `PkShape.glsl` (the charging light's mask) draws the island's corner with the same
+     curve (`figCorner`); Panacea's own views get PkSquircle through `bin/screens/mod_zcorners.py`.
    A surface that sits one inset inside a G2 container (the chat's composer in the island) sets
    `outerInset: inset` (12): its corners are then the exact parallel curve 12 px inside the
    container's corner of radius r + 12, so the gap stays 12 all round the corner (a plain r14 G2
@@ -396,3 +421,10 @@ Every Fluent glyph, outline or filled, is drawn as its own shape widened by size
 - Glow (IslandGlow + shaders/PkGlow.frag): follows the island's own outline (48 points), short reach, fades in down the left notch curve and out up the right.
 - Charging: PkCharge + shaders/PkCharge.frag. Scroll fade: shaders/PkEdgeBlur.frag (glass).
 - App icons: bin/app-icons.py gives every app one G2 tile (--undo reverts).
+
+## Scroll fades (owner, 2026-12-08)
+
+Like Apple's: content runs **under** things whenever it can - titles, floating buttons, a composer's own
+toolbar - so the space stays yours, and dissolves there in a smooth progressive blur (`PkScrollFade`,
+`headLen` for a header). No black band that content stops at, no visible blur line, and keep the top fade
+short against an edge. Never under the island's tabs.

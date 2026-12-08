@@ -130,11 +130,12 @@ Item {
                 layer.effect: PkScrollFade { flick: list }
                 anchors.fill: parent; anchors.margins: 6
                 model: entries
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 clip: true
                 cacheBuffer: 600
                 ScrollBar.vertical: SetScroll { sys: view.sys }
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: row
                     required property int index
                     required property int seq
@@ -148,8 +149,9 @@ Item {
                     width: list.width
                     height: shown ? body.implicitHeight + 16 : 0
                     visible: shown
-                    radius: view.t.rControl
-                    color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    radius: view.t.rSurface
+                    color: rowMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: view.open = row.isOpen ? -1 : row.seq }
                     // level: red for errors, white for warnings, nothing for the rest
@@ -181,7 +183,7 @@ Item {
                             // inside the card: text buttons, no pill in a pill
                             PkTextButton { sys: view.sys; text: "Copy"; icon: "copy"
                                        onClicked: view.sys.copyText(row.time + " " + row.who + (row.unit ? " (" + row.unit + ")" : "") + ": " + row.msg) }
-                            PkTextButton { sys: view.sys; text: "Ask Claude"; icon: "sparkle"
+                            PkTextButton { sys: view.sys; text: "Ask AI"; icon: "sparkle"
                                        onClicked: view.ask(row.time + " " + row.who + (row.unit ? " (" + row.unit + ")" : "") + ": " + row.msg) }
                             PkTextButton { sys: view.sys; text: "Only this program"
                                        onClicked: search.text = row.who }

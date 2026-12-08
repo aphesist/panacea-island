@@ -4,6 +4,7 @@ Description=Watch Panacea's views and scripts that screens-patch.py changes
 [Path]
 PathChanged=%h/.config/panacea/ControlsView.qml
 PathChanged=%h/.config/panacea/AudioView.qml
+PathChanged=%h/.config/panacea/ClipboardView.qml
 PathChanged=%h/.config/panacea/FilesView.qml
 PathChanged=%h/.config/panacea/LaunchpadView.qml
 PathChanged=%h/.config/panacea/MediaView.qml

@@ -16,6 +16,9 @@ FileView {
     adapter: JsonAdapter {
         property string widgetStyle: "glass"   // desktop widgets: "glass" (black .55 over the blurred wallpaper) | "black"
         property string filesView: "grid"      // Files: "grid" | "list" (Panacea's own filesMode is left alone)
+        property string accentColor: "#6C63FF"      // the system accent (SYSTEM.md 10, round 3-4): Iris
+        property string highlightColor: "#6C63FF"   // selected text
+        property string colourLevel: "subtle"       // "monochrome" | "subtle" | "full"
     }
     function set(k, v) { pf.adapter[k] = v; pf.writeAdapter(); }
 }

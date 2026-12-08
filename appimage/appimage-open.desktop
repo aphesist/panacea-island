@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install AppImage
+Exec=appimage-open %f
+Icon=system-software-install
+MimeType=application/vnd.appimage;
+NoDisplay=true
+Terminal=false

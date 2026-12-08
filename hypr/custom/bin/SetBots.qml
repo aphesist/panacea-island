@@ -93,20 +93,4 @@ ColumnLayout {
         }
     }
 
-    // ------------------------------------------------------------- what needs boopis
-    SetCard {
-        sys: page.sys
-        visible: page.sys.cfg.botsEnabled
-        SetLabel { sys: page.sys; text: "What works today" }
-        Note {
-            text: "Live: the roster with each bot's look and model, the team rooms and their thread, writing to a room. "
-                + "Chats you start here: a bot's replies, its tool steps, and its approvals, with their state on the orb and the pill."
-        }
-        SetLabel { sys: page.sys; text: "Waits on boopis" }
-        Note {
-            text: "What a bot does in the boopis window, in a cron run or in a room turn doesn't reach the island yet (needs a presence feed from boopis), "
-                + "and approvals asked there can't be answered here (needs an approvals inbox). Chats started here don't show in boopis's own list either. "
-                + "These are asked of boopis (ASKS in the island's plan); the island picks them up when they land."
-        }
-    }
 }

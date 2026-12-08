@@ -282,12 +282,13 @@ Item {
             Repeater {
                 model: bar.menu === "subs" ? [{ id: "no", title: "Off", selected: !bar.tracksOf("sub").some(function (x) { return x.selected; }) }].concat(bar.tracksOf("sub"))
                      : bar.menu === "audio" ? bar.tracksOf("audio") : []
-                Rectangle {
+                PkSquircle {
                     id: row
                     required property var modelData
                     readonly property bool on: !!modelData.selected
                     width: menuBody.width; height: 40; radius: bar.t.rControl
-                    color: rowMa.containsMouse ? bar.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current track: bold + check
+                    color: rowMa.containsMouse ? bar.t.hover : bar.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current track: bold + check
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     Text {
                         x: bar.t.side; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.id === "no" ? "Off" : bar.trackName(row.modelData); elide: Text.ElideRight
@@ -313,7 +314,8 @@ Item {
                         required property var modelData
                         readonly property bool on: Math.abs(bar.speed - modelData) < 0.01
                         width: chipText.implicitWidth + 14; height: 30; radius: 15
-                        color: chipMa.containsMouse ? bar.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current speed: bold white
+                        color: chipMa.containsMouse ? bar.t.hover : bar.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current speed: bold white
+                        Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                         Text { id: chipText; anchors.centerIn: parent; text: chip.modelData + "×"
                                color: chip.on || chipMa.containsMouse ? bar.t.fg : bar.t.muted
                                font { family: bar.t.font; pixelSize: bar.t.tLabel; weight: chip.on ? Font.Bold : Font.Normal } }

@@ -258,13 +258,13 @@ Item {
                     { k: "1" }, { k: "2" }, { k: "3" }, { k: "+", icon: "plus", kind: "op" },
                     { k: "0" }, { k: "." }, { k: "back", icon: "backspace", kind: "fn" }, { k: "=", icon: "equals", kind: "eq" }
                 ]
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: key
                     required property var modelData
                     readonly property string kind: modelData.kind || "num"
                     readonly property bool down: ma.pressed || view.lit === modelData.k
                     readonly property bool opNext: kind === "op" && !view.done && view.expr.slice(-1) === modelData.k
-                    width: pad.keyW; height: view.keyH; radius: view.t.rControl
+                    width: pad.keyW; height: view.keyH; radius: view.t.rSurface
                     color: kind === "eq" ? view.t.accent   // no press colour (owner build 5): a key shrinks a touch
                          : kind === "op" ? (opNext ? view.t.on : view.t.selected)
                          : ma.containsMouse ? view.t.surfaceHover : kind === "fn" ? view.t.surfaceLow : view.t.surface
@@ -297,17 +297,19 @@ Item {
                 layer.enabled: histList.contentHeight > histList.height + 1   // the kit's scroll fade (build 10)
                 layer.effect: PkScrollFade { flick: histList }
                 anchors.fill: parent; clip: true
-                contentHeight: histCol.height; boundsBehavior: Flickable.StopAtBounds
+                contentHeight: histCol.height; boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 Column {
                     id: histCol
                     width: parent.width; spacing: 2
                     Repeater {
                         model: view.history
-                        delegate: Rectangle {
+                        delegate: PkSquircle {
                             id: hrow
                             required property var modelData
-                            width: histCol.width; height: 58; radius: view.t.rControl
-                            color: hma.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            width: histCol.width; height: 58; radius: view.t.rSurface
+                            color: hma.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                             Column {
                                 anchors { left: parent.left; right: parent.right; margins: 12; verticalCenter: parent.verticalCenter }
                                 spacing: 3

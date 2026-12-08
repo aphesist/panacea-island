@@ -10,7 +10,7 @@ Item {
     property var sys
     readonly property var t: sys.pk
     readonly property int count: sys.notifications ? sys.notifications.count : 0
-    implicitHeight: col.implicitHeight
+    implicitHeight: col.implicitHeight - (view.count > 0 ? view.t.inset : 0)   // the list runs into the bottom padding
 
     focus: true
     Component.onCompleted: forceActiveFocus()
@@ -40,11 +40,13 @@ Item {
             layer.effect: PkScrollFade { flick: list }
             width: parent.width
             visible: view.count > 0
-            height: Math.min(contentHeight, (view.sys.pageMaxH || 545) - head.height - view.t.groupGap)
+            height: Math.min(contentHeight, (view.sys.pageMaxH || 545) - head.height - view.t.groupGap + view.t.inset)
+            footer: Item { width: 1; height: view.t.inset }
             clip: true
             spacing: view.t.gap
             model: view.sys.notifications
-            boundsBehavior: Flickable.StopAtBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: view.t.dBase } }
             remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: view.t.dFast } }
             displaced: Transition { NumberAnimation { property: "y"; duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }

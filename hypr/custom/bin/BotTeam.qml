@@ -69,7 +69,7 @@ Item {
                     x: tm.t.side; anchors.verticalCenter: parent.verticalCenter; spacing: -8
                     Repeater { model: row.members.slice(0, 5)
                         Item { required property var modelData; readonly property var b: tm.link.bot(modelData); width: 30; height: 30
-                            Rectangle { anchors.fill: parent; radius: 15; color: tm.t.surface }
+                            PkSquircle { anchors.fill: parent; radius: 15; color: tm.t.surface }
                             BotOrb { instantBot: true; id: mo; anchors.centerIn: parent; size: 26; store: tm.sys.orbs; clock: tm.visible ? tm.sys.clock : null
                                      readonly property bool isHero: tm.hero === mo
                                      opacity: isHero && tm.heroHidden ? 0 : 1

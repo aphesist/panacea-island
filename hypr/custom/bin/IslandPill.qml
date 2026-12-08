@@ -43,7 +43,7 @@ Item {
     Timer { interval: 1000; repeat: true; running: ip.mode === "working" || ip.mode === "toast"; triggeredOnStart: true; onTriggered: ip.now = Date.now() }
 
     readonly property string label: m === "allowed" ? "Allowed once"
-                                  : m === "working" || m === "asks" ? "Claude"
+                                  : m === "working" || m === "asks" ? "AI"
                                   : (Who.label(sys.notifApp) || "Notification")
     readonly property string detail: {
         if (m === "allowed") return sys.allowedText;
@@ -80,11 +80,15 @@ Item {
         PkAppTile {
             visible: (ip.m === "toast" || ip.m === "approval") && ip.shown
             sys: ip.sys; anchors.fill: parent; radius: width / 2
-            kind: ip.sys.notifKind; source: ip.sys.notifImage; urgent: ip.sys.notifUrgent
+            kind: ip.sys.notifKind; lab: Who.lab(ip.sys.notifApp); source: ip.sys.notifImage; urgent: ip.sys.notifUrgent
             wave: !icon.waved && ip.m === "toast"
         }
+        PkLabMark {   // another lab's reply that asks: its own animated mark
+            visible: ip.m === "asks" && ip.shown && Who.lab(ip.sys.notifApp) !== ""
+            anchors.centerIn: parent; sys: ip.sys; lab: Who.lab(ip.sys.notifApp); size: 22; state: "needs"
+        }
         PkCritter {
-            visible: (ip.m === "working" || ip.m === "asks") && ip.shown   // its timers run only while it shows
+            visible: (ip.m === "working" || ip.m === "asks") && ip.shown && !(ip.m === "asks" && Who.lab(ip.sys.notifApp) !== "")   // its timers run only while it shows
             anchors.centerIn: parent; px: 2
             wave: ip.m === "working"
             armUp: ip.m === "asks"

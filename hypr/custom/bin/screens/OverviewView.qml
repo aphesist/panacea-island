@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -229,34 +230,41 @@ FocusScope {
                         width: Math.max(4, win.geo.w * s - 4)
                         height: Math.max(4, win.geo.h * s - 4)
 
-                        PkSquircleClip {
+                        readonly property real r: Math.min(view.winR, Math.min(width, height) / 2)
+                        PkSquircle { anchors.fill: parent; radius: win.r; smoothing: view.t.smooth; color: view.t.surface }
+                        // the window's live frame. Its own hidden layer, drawn through the mask (as the
+                        // backdrop is): inside a hidden wrapper it had content but never painted.
+                        ScreencopyView {
+                            id: frame
                             anchors.fill: parent
-                            radius: Math.min(view.winR, Math.min(parent.width, parent.height) / 2)
-                            smoothing: view.t.smooth
-                            Rectangle { anchors.fill: parent; color: view.t.surface }
-                            // the window's live frame: video and animations keep playing
-                            ScreencopyView {
-                                id: frame
-                                anchors.fill: parent
-                                captureSource: win.modelData.wayland
-                                live: true
-                                paintCursor: false
-                                visible: hasContent
-                                smooth: true
-                                antialiasing: true
-                                // no layer of its own: inside the clip's layer a nested layer renders empty
-                            }
-                            // no frame yet: the app's class as text
-                            Text {
-                                anchors.centerIn: parent
-                                visible: !frame.hasContent
-                                text: String(win.geo.cls || "")
-                                color: view.t.muted
-                                elide: Text.ElideRight
-                                width: parent.width - 12
-                                horizontalAlignment: Text.AlignHCenter
-                                font { family: view.t.font; pixelSize: view.t.tCaption }
-                            }
+                            captureSource: win.modelData.wayland
+                            live: true
+                            paintCursor: false
+                            visible: false
+                            layer.enabled: true
+                            layer.smooth: true
+                        }
+                        PkSquircle { id: winMask; anchors.fill: parent; radius: win.r; smoothing: view.t.smooth; color: "#ffffff"; visible: false; layer.enabled: true }
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: frame
+                            visible: frame.hasContent
+                            autoPaddingEnabled: false
+                            maskEnabled: true
+                            maskSource: winMask
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1.0
+                        }
+                        // no frame yet: the app's class as text
+                        Text {
+                            anchors.centerIn: parent
+                            visible: !frame.hasContent
+                            text: String(win.geo.cls || "")
+                            color: view.t.muted
+                            elide: Text.ElideRight
+                            width: parent.width - 12
+                            horizontalAlignment: Text.AlignHCenter
+                            font { family: view.t.font; pixelSize: view.t.tCaption }
                         }
                     }
                 }
@@ -303,7 +311,7 @@ FocusScope {
                             Image {
                                 anchors.fill: parent
                                 visible: app.src !== ""
-                                source: app.src !== "" ? "file://" + app.src.replace(/^file:\/\//, "") : ""
+                                source: app.src === "" ? "" : /^(image|file|qrc):/.test(app.src) ? app.src : "file://" + app.src
                                 sourceSize: Qt.size(36, 36)
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true

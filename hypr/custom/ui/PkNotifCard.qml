@@ -3,7 +3,7 @@ import "PkNotif.js" as Who
 
 // Panacea kit - a notification: the app's icon (PkAppTile), "App · 14:02" (a red dot when urgent),
 // the title, up to three lines of text. A click opens it; the x (on hover) forgets it. G2 corners
-// (PkSquircle); the tile sits at the 12 px inset, concentric: concentric(radius, 12) (min 6).
+// (PkSquircle); the tile sits at the inset, concentric: concentric(radius, inset) (min 6).
 // The app's name goes through PkNotif.js: no "Panacea", the Claude logo / critter.
 PkSquircle {
     id: nc
@@ -41,14 +41,14 @@ PkSquircle {
     PkAppTile {
         id: tile
         sys: nc.sys
-        x: 12; y: 12; width: 36; height: 36
-        radius: nc.t.concentric(nc.radius, 12)
-        kind: Who.kind(nc.app); source: nc.image; urgent: nc.urgent; wave: false
+        x: nc.t.inset; y: nc.t.inset; width: 36; height: 36
+        radius: nc.t.concentric(nc.radius, nc.t.inset)
+        kind: Who.kind(nc.app); lab: Who.lab(nc.app); source: nc.image; urgent: nc.urgent; wave: false
     }
 
     Column {
         id: textCol
-        x: 56; y: 12; width: parent.width - x - 40   // 36 px tile at the 12 inset + 8
+        x: nc.t.inset + 44; y: nc.t.inset; width: parent.width - x - 40   // 36 px tile at the inset + 8
         spacing: 3
         Row {
             spacing: 6

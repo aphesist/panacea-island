@@ -5,10 +5,10 @@ import QtQuick.Controls
 import Quickshell
 import "PkFeatures.js" as Feat
 
-// written by portal-patch.py (panacea-config) - Settings, the frame, built from the Pk kit.
-// Replaces Panacea's SettingsView frame (same props: sys, tab; same pages: Set*.qml, which the
-// patcher also redraws with the kit). Left: search and the groups. Right: the page title, the
-// group's pages as a segmented control, then the page.
+// written by portal-patch.py (panacea-island) - Settings, the frame, built from the Pk kit. Left: search and
+// the sections. Right: the section's title (no paragraph under it), its pages when it has more than one,
+// then the page in a centred column. The pages are bin/settings/Ps*.qml (live previews) and, for the
+// machine and the services, Panacea's Set*.qml.
 Item {
     id: view
     property var sys
@@ -16,78 +16,40 @@ Item {
     property int tab: 0
 
     implicitWidth: 980
-    implicitHeight: 620
+    implicitHeight: 780 + (sys.cardNow ? sys.cardNow.dh : 0)
 
     readonly property var sections: [
-        { id: "bar",     title: view.sys.tr("Панель и остров"), page: "SetBarIsland.qml",
-          sub: view.sys.tr("Как остров стоит на кромке и во что он разворачивается."),
-          keys: "notch island pill bar height width cpu gpu load temperature home tabs" },
-        { id: "media",   title: view.sys.tr("Медиа"), page: "SetMedia.qml",
-          sub: view.sys.tr("Плеер, обложки и то, что видно в свёрнутом острове."),
-          keys: "player music cover sound" },
-        { id: "clock",   title: view.sys.tr("Часы и дата"), page: "SetClock.qml",
-          sub: view.sys.tr("Формат времени, часовой пояс и подпись под ним."),
-          keys: "clock time date timezone region" },
-        { id: "look",    title: view.sys.tr("Оформление"), page: "SetAppearance.qml",
-          sub: view.sys.tr("Виджеты, шрифты и оформление системы."),
-          keys: "theme font size sounds audio haptics widgets colour color language" },
-        { id: "weather", title: view.sys.tr("Погода"), page: "SetWeather.qml",
-          sub: view.sys.tr("Ключ, город и шкала для виджета погоды."),
-          keys: "weather temperature city openweather api key celsius fahrenheit" },
-        { id: "motion",  title: view.sys.tr("Анимация"), page: "SetMotion.qml",
-          sub: view.sys.tr("Насколько быстро оболочка движется — и движется ли вообще."),
-          keys: "animation speed bounce mascot character eyes cursor motion" },
-        { id: "launch",  title: view.sys.tr("Лаунчер"), page: "SetLauncher.qml",
-          sub: view.sys.tr("Поиск приложений и то, что он ищет кроме них."),
-          keys: "launcher launchpad grid folders apps search" },
-        { id: "notif",   title: view.sys.tr("Уведомления"), page: "SetNotifications.qml",
-          sub: view.sys.tr("Сколько карточек висит на экране и как долго."),
-          keys: "notifications dnd toast focus bell" },
-        { id: "cc",      title: view.sys.tr("Быстрые настройки"), page: "SetControlCenter.qml",
-          sub: view.sys.tr("Раскладка быстрых настроек — плитки переставляются мышью."),
-          keys: "quick settings tiles layout wifi bluetooth" },
-        { id: "lock",    title: view.sys.tr("Экран блокировки"), page: "SetLock.qml",
-          sub: view.sys.tr("Экран блокировки: что на нём видно и когда он появляется."),
-          keys: "lock screen blur idle fingerprint" },
-        { id: "display", title: view.sys.tr("Экран"), page: "SetDisplay.qml",
-          sub: view.sys.tr("Разрешение, частота и масштаб подключённых экранов."),
-          keys: "display monitor resolution refresh scale layout placement night light temperature schedule" },
-        { id: "input",   title: view.sys.tr("Ввод"), page: "SetInput.qml",
-          sub: view.sys.tr("Скорость указателя и разгон."),
-          keys: "mouse keyboard layouts xkb pointer cursor sensitivity speed accel acceleration raw input touchpad" },
-        { id: "claude",  title: "Claude", page: "SetClaude.qml",
-          sub: "The island chat's tools: your browser, and asking about anything on screen.",
-          keys: "claude ai chat browser zen firefox claudezilla ask selection screenshot region explain shortcut" },
-        { id: "discord", title: "Discord", page: "SetDiscord.qml",
-          sub: "Your voice calls from the island: the Discord tab and the overlay of who's talking.",
-          keys: "discord vesktop voice call mute deafen overlay speaking volume vencord" },
-        { id: "bots",    title: "Bots", page: "SetBots.qml",
-          sub: "Your boopis bots on the island: the Bots tab, the pill while they work, their cards and approvals.",
-          keys: "bots boopis agents orb hermes team room approval approve cards pill" },
-        { id: "vpn",     title: "VPN", page: "SetVpn.qml",
-          sub: view.sys.tr("Клиент и профиль для быстрого подключения."),
-          keys: "vpn mullvad proxy network client" },
-        { id: "startup", title: "Startup apps", page: "StartupView.qml", embed: true,
-          sub: "Apps that open when you log in, and the services that start with your session.",
-          keys: "startup autostart login boot session apps services open at login" },
-        { id: "system",  title: view.sys.tr("Система"), page: "SetSystem.qml",
-          sub: view.sys.tr("Из чего собрана машина и чем она сейчас занята."),
-          keys: "about system cpu ram temperature processes version update" }
+        { id: "island",  title: "Island",           page: "PsIsland.qml", keys: "notch island pill bar height width clock mascot battery volume network weather workspaces corner hide windows split size type key now playing" },
+        { id: "look",    title: "Appearance",       page: "PsLook.qml",   keys: "colour color accent highlight level iris motion animation speed bounce spring reduce glow light claude vpn widgets glass font text size theme" },
+        { id: "alerts",  title: "Notifications",    page: "PsAlerts.qml", keys: "notifications toast timeout urgent preview sound effects volume osd audio" },
+        { id: "time",    title: "Date & Weather",   page: "PsTime.qml",   keys: "clock time date timezone 24 hour seconds weekday weather city key celsius fahrenheit temperature" },
+        { id: "display", title: "Displays",         page: "SetDisplay.qml", keys: "display monitor resolution refresh scale arrangement night light brightness rotation" },
+        { id: "input",   title: "Mouse & Keyboard", page: "PsInput.qml",  keys: "mouse touchpad pointer cursor speed acceleration keyboard layouts xkb" },
+        { id: "apps",    title: "Apps",             page: "PsApps.qml",   keys: "launcher launchpad files clipboard passwords vault calendar wallpapers media lock search engine terminal shell fish zsh" },
+        { id: "startup", title: "Open at login",    page: "StartupView.qml", embed: true, keys: "startup autostart login boot session services" },
+        { id: "ai",      title: "AI",               page: "PsAi.qml",       keys: "ai claude chatgpt openai codex gemini grok copilot openrouter sign in login account api key keys model models default web browser notebook pc actions chat zen approval cards message box command picker shortcuts" },
+        { id: "discord", title: "Discord",          page: "SetDiscord.qml", keys: "discord vesktop voice call mute deafen overlay speaking volume" },
+        { id: "bots",    title: "Bots",             page: "SetBots.qml",    keys: "bots boopis agents orb team room approval cards pill" },
+        { id: "lock",    title: "Lock Screen",      page: "PsLock.qml",     keys: "lock screen blur password hint" },
+        { id: "system",  title: "System",           page: "PsSystem.qml",   keys: "about system cpu ram disk temperature version update language battery charge limit default browser" }
     ]
 
     readonly property var groups: [
-        { id: "island",     title: view.sys.tr("Остров"),       icon: "pill",               pages: ["bar", "media", "clock"] },
-        { id: "appearance", title: view.sys.tr("Оформление"),   icon: "palette",            pages: ["look", "weather", "motion"] },
-        { id: "controls",   title: view.sys.tr("Управление"),   icon: "sliders-horizontal", pages: ["cc", "launch", "notif"] },
-        { id: "devices",    title: view.sys.tr("Устройства"),   icon: "monitor",            pages: ["display", "input"] },
-        { id: "startup",    title: "Startup",                   icon: Feat.icon("startup"), pages: ["startup"] },
-        { id: "claude",     title: "Claude",                    icon: "sparkle",            pages: ["claude"] },
-        { id: "discord",    title: "Discord",                   icon: "discord-logo",       pages: ["discord"] },
-        { id: "bots",       title: "Bots",                      icon: Feat.icon("bots"), pages: ["bots"] },
-        { id: "vpn",        title: "VPN",                       icon: Feat.icon("vpn"), pages: ["vpn"] },
-        { id: "security",   title: view.sys.tr("Безопасность"), icon: Feat.icon("lock"), pages: ["lock"] },
-        { id: "system",     title: view.sys.tr("Система"),      icon: "cpu",                pages: ["system"] }
+        { id: "island",  title: "Island",           icon: "pill",           pages: ["island"] },
+        { id: "look",    title: "Appearance",       icon: "palette",        pages: ["look"] },
+        { id: "alerts",  title: "Notifications",    icon: "bell",           pages: ["alerts"] },
+        { id: "time",    title: "Date & Weather",   icon: "clock",          pages: ["time"] },
+        { id: "display", title: "Displays",         icon: "monitor",        pages: ["display"] },
+        { id: "input",   title: "Mouse & Keyboard", icon: "keyboard",       pages: ["input"] },
+        { id: "apps",    title: "Apps",             icon: "squares-four",   pages: ["apps", "startup"] },
+        { id: "ai",      title: "AI",               icon: "sparkle",        pages: ["ai"] },
+        { id: "connect", title: "Connections",      icon: "plugs",          pages: ["discord", "bots"] },
+        { id: "lock",    title: "Lock Screen",      icon: Feat.icon("lock"), pages: ["lock"] },
+        { id: "system",  title: "System",           icon: "cpu",            pages: ["system"] }
     ]
+    // names other parts of the shell still use for pages that moved
+    readonly property var moved: ({ bar: "island", media: "island", cc: "island", clock: "time", weather: "time", motion: "look",
+                                    launch: "apps", notif: "alerts", vpn: "system", claude: "ai" })
 
     function indexOf(id) { for (var i = 0; i < sections.length; i++) if (sections[i].id === id) return i; return -1; }
     function groupForPage(pageId) {
@@ -99,7 +61,7 @@ Item {
     function matches(s) {
         if (!view.query.length) return true;
         var q = view.query.toLowerCase();
-        return s.title.toLowerCase().indexOf(q) >= 0 || s.keys.toLowerCase().indexOf(q) >= 0 || s.sub.toLowerCase().indexOf(q) >= 0;
+        return s.title.toLowerCase().indexOf(q) >= 0 || s.keys.toLowerCase().indexOf(q) >= 0;
     }
     function groupMatches(g) {
         if (!view.query.length || g.title.toLowerCase().indexOf(view.query.toLowerCase()) >= 0) return true;
@@ -112,7 +74,7 @@ Item {
     }
     function goToSection(id) {
         if (!id) return;
-        var i = indexOf(id);
+        var i = indexOf(view.moved[id] || id);
         if (i >= 0) view.tab = i;
         view.sys.settingsSection = "";
     }
@@ -141,7 +103,7 @@ Item {
 
             PkSearch {
                 id: search
-                sys: view.sys
+                sys: view.sys; tinted: true
                 Layout.fillWidth: true
                 placeholder: "Search settings"
                 onTextChanged: view.query = text
@@ -157,7 +119,8 @@ Item {
                 clip: true
                 spacing: 2
                 model: view.groups
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 delegate: Rectangle {
                     id: item
                     required property var modelData
@@ -169,11 +132,12 @@ Item {
                     radius: height / 2
                     // no pill (BUILD-SPEC): the current group is a filled white icon and a bold white
                     // name; hover fills the icon and whitens the name; icons are never dimmed
-                    color: itemMa.containsMouse && !active ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current group: filled icon + bold, no pill
+                    color: itemMa.containsMouse && !active ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); the current group: filled icon + bold, no pill
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     PkIcon {
                         sys: view.sys; x: view.t.side; anchors.verticalCenter: parent.verticalCenter   // side rule: 24 from the island side
                         name: item.modelData.icon; size: view.t.iSm; filled: item.active; active: itemMa.containsMouse
-                        color: view.t.fg
+                        color: item.active ? view.t.accentFull : view.t.fg   // Full: the selected glyph takes the accent
                     }
                     Text {
                         x: view.t.side + view.t.rowText; width: parent.width - x - 12; anchors.verticalCenter: parent.verticalCenter
@@ -187,75 +151,81 @@ Item {
             }
         }
 
-        // ---- the page
-        ColumnLayout {
+        // ---- the page: it runs under its title (frosted there, then gone)
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 16
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: view.t.side; Layout.rightMargin: view.t.side   // title on the content edge (its cards' content line)
-                spacing: 4
+            Item {
+                id: head
+                z: 2
+                width: parent.width
+                implicitHeight: title.implicitHeight + 8
                 Text {
-                    Layout.fillWidth: true
-                    text: view.section.title; color: view.t.fg; elide: Text.ElideRight
-                    font { family: view.t.font; pixelSize: view.t.tTitle + 4; weight: Font.Bold }
+                    id: title
+                    x: view.column.x + view.t.side; y: 4; width: view.column.width - 2 * view.t.side
+                    text: view.activeGroup.title; color: view.t.fg; elide: Text.ElideRight
+                    font { family: view.t.font; pixelSize: view.t.tTitle + 10; weight: Font.Bold }
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: view.section.sub; color: view.t.muted; wrapMode: Text.WordWrap
-                    font { family: view.t.font; pixelSize: view.t.tLabel }
+                PkMenuSelect {
+                    sys: view.sys
+                    anchors.right: parent.right; anchors.rightMargin: view.column.x + view.t.side - 8
+                    anchors.verticalCenter: title.verticalCenter
+                    visible: view.groupPages.length > 1
+                    options: view.groupPages.map(i => ({ id: String(i), text: view.sections[i].title }))
+                    value: String(view.tab)
+                    onPicked: id => view.tab = Number(id)
                 }
-            }
-
-            PkMenuSelect {
-                sys: view.sys
-                Layout.leftMargin: view.t.side - 8   // its value on the content edge
-                visible: view.groupPages.length > 1
-                options: view.groupPages.map(i => ({ id: String(i), text: view.sections[i].title }))
-                value: String(view.tab)
-                onPicked: id => view.tab = Number(id)
             }
 
             Flickable {
                 id: scroll
                 layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
-                layer.effect: PkScrollFade { flick: scroll }
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                layer.effect: PkScrollFade { flick: scroll; headLen: head.height + 30 }
+                anchors.fill: parent
+                anchors.bottomMargin: -view.t.inset
                 clip: true
                 contentWidth: width
                 contentHeight: pageCol.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 flickDeceleration: 3000
                 ScrollBar.vertical: SetScroll { sys: view.sys }
-                WheelHandler {
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: event => {
-                        var d = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
-                        scroll.contentY = Math.max(0, Math.min(Math.max(0, scroll.contentHeight - scroll.height), scroll.contentY - d));
-                    }
-                }
                 ColumnLayout {
                     id: pageCol
-                    width: scroll.width   // cards reach the 12 inset (the scrollbar floats over their edge)
+                    x: view.column.x
+                    width: view.column.width
                     spacing: 12
+                    Item { Layout.preferredHeight: head.height - 8 }
                     Loader {
                         id: pageLoader
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        property real rise: 0
+                        transform: Translate { y: pageLoader.rise }
                         // read the section from `tab` itself: onTabChanged can run before the
                         // `section` binding updates, which loaded the page you just left
                         function reload() {
                             var sec = view.sections[Math.max(0, Math.min(view.sections.length - 1, view.tab))];
                             if (sec.embed) setSource(sec.page, { sys: view.sys, embedded: true });
                             else setSource(sec.page, { sys: view.sys });
+                            if (!view.sys.noMotion) arrive.restart();
                         }
                         Component.onCompleted: reload()
+                        ParallelAnimation {
+                            id: arrive
+                            NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: pageLoader; property: "rise"; from: 14; to: 0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+                        }
                     }
-                    Item { Layout.preferredHeight: 12 }
+                    Item { Layout.preferredHeight: 28 }
                 }
             }
         }
+    }
+    // the page's column: centred, never wider than reads well
+    readonly property rect column: {
+        var w = Math.max(0, view.width - 220 - 24), c = Math.min(w, 640);
+        return Qt.rect((w - c) / 2, 0, c, 0);
     }
 }

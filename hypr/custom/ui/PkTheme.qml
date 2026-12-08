@@ -1,5 +1,6 @@
 import QtQuick
 import QtCore
+import "PkOklab.js" as Ok
 
 // Panacea kit (panacea-config: hypr/custom/ui) - the design tokens. The shell holds one
 // instance as `sys.pk`; every Pk component and every page reads from it. See DESIGN.md.
@@ -8,11 +9,11 @@ QtObject {
     property var sys
 
     // ---- corners and insets: one inset everywhere, concentric radii, G2 corners (DESIGN.md)
-    readonly property real rIsland: sys && sys.cfg.islandRadius > 0 ? sys.cfg.islandRadius : 26
-    readonly property int inset: 12                                 // island edge -> any surface in it (sides, bottom)
-    readonly property real rSurface: Math.max(6, rIsland - inset)   // cards, tiles, groups, boxes in the island (14)
-    function rNested(r) { return Math.max(6, r - 6); }              // a control 6 px inside a surface of radius r
-    readonly property real rControl: rNested(rSurface)              // rows, keys, art inside a card (8)
+    readonly property real rIsland: sys && sys.cfg.islandRadius > 0 ? sys.cfg.islandRadius : 32
+    readonly property int inset: 10                                 // island edge -> any surface in it (sides, bottom)
+    readonly property real rSurface: Math.max(6, rIsland - inset)   // cards, tiles, groups, boxes in the island (22)
+    function rNested(r) { return Math.max(6, r - 10); }              // a control one inset inside a surface of radius r
+    readonly property real rControl: rNested(rSurface)              // rows, keys, art inside a card (12)
     readonly property real rSmall: rControl                         // old name for rControl (art, code boxes)
     function concentric(outer, inset) { return Math.max(6, outer - inset); }   // anything else: r = outer - inset
     readonly property real smooth: 0.6                              // PkSquircle corner smoothing (clothoid G2)
@@ -23,7 +24,7 @@ QtObject {
     // hover wash, menus, white main-action pills) reach out to the 12 inset and pad 12 inside, so
     // their own content lands back on 24. Rows: icon column at 24, text column at 56.
     readonly property int contentInset: 2 * inset                   // island side -> content edge (24)
-    readonly property int side: contentInset - inset                // the same edge inside a page / surface (pages sit at the inset): 12
+    readonly property int side: contentInset - inset                // the same edge inside a page / surface (pages sit at the inset): 10
     readonly property int textCol: 56                               // island side -> a row's text column
     readonly property int rowText: textCol - contentInset           // icon column -> text column (32: a 20 px icon + 12)
     // compact pill (the collapsed island's toasts and prompts, ~38 high): the lead icon sits under
@@ -63,14 +64,50 @@ QtObject {
     readonly property color selection: veil(0.25)          // selected text
     readonly property color scrim: Qt.rgba(0, 0, 0, 0.55)  // code and log text sunk into a card
 
+    // ---- the system accent (SYSTEM.md section 10): user-chosen colour (default Iris), three levels. Persisted in
+    // island-prefs.json (PkPrefs). Components bind to the DERIVED tokens, which already include the level and
+    // fade in OKLab (~280 ms); at Monochrome each one equals its old white / grey exactly. The red `accent`
+    // above stays the semantic colour (recording, errors) and is never replaced.
+    //   accentOn / accentKnob   a switch that is on, a badge: fill + the ink on it (subtle and full)
+    //   accentSubtle            focus ring, link, tab indicator, caret (subtle and full)
+    //   accentFull / accentFullOn   sliders, progress, selected glyph, checkmark fill, active workspace pill (full only)
+    //   selectionAccent         selected text (the highlight colour, translucent)
+    //   chargeDeep / chargeBright   the charging liquid (PkCharge deepC / brightC)
+    readonly property PkPrefs prefs: PkPrefs {}
+    readonly property string colourLevel: prefs.adapter.colourLevel
+    readonly property int levelIndex: colourLevel === "full" ? 2 : colourLevel === "monochrome" ? 0 : 1
+    property real blendSub: levelIndex >= 1 ? 1 : 0
+    property real blendFull: levelIndex >= 2 ? 1 : 0
+    Behavior on blendSub { NumberAnimation { duration: t.still ? 0 : 280; easing.type: Easing.OutCubic } }
+    Behavior on blendFull { NumberAnimation { duration: t.still ? 0 : 280; easing.type: Easing.OutCubic } }
+    readonly property PkColorTween accTween: PkColorTween { to: t.prefs.adapter.accentColor; duration: t.still ? 0 : 280 }
+    readonly property PkColorTween hlTween: PkColorTween { to: t.prefs.adapter.highlightColor; duration: t.still ? 0 : 280 }
+    readonly property color sysAccent: accTween.shown          // the chosen colour itself (swatches, previews)
+    readonly property color sysHighlight: hlTween.shown
+    function mixc(a, b, k) { var r = Ok.blend(Qt.color(a), Qt.color(b), k); return Qt.rgba(r[0], r[1], r[2], 1); }
+    function setPref(k, v) { prefs.set(k, v); }
+    readonly property color accentOn: mixc(on, sysAccent, blendSub)
+    readonly property color accentKnob: mixc(onInk, "#ffffff", blendSub)
+    readonly property color accentSubtle: mixc(fg, sysAccent, blendSub)
+    readonly property color link: accentSubtle
+    readonly property color accentFull: mixc(fg, sysAccent, blendFull)
+    readonly property color accentFullOn: mixc(on, sysAccent, blendFull)
+    readonly property color selectionAccent: { var c = mixc("#ffffff", sysHighlight, blendSub); return Qt.rgba(c.r, c.g, c.b, 0.25 + 0.10 * blendSub); }
+    readonly property color chargeDeep: mixc("#4a4a4a", Qt.darker(sysAccent, 2.0), blendSub)
+    readonly property color chargeBright: mixc("#f4f4f4", Qt.lighter(sysAccent, 1.2), blendSub)
+    // the plug-in glow round the island: a premium three-hue sweep around the accent (like the old green / teal / lime),
+    // vivid and light; white greys in Monochrome
+    function glowTone(c, d, l) { var q = Qt.color(c); var h = q.hslHue < 0 ? 0 : q.hslHue; return Qt.hsla((h + d + 1) % 1, Math.max(0.85, q.hslSaturation), l, 1); }
+    readonly property var chargeGlowColors: [String(mixc("#ffffff", glowTone(sysAccent, 0, 0.68), blendSub)), String(mixc("#e8e8e8", glowTone(sysAccent, -0.12, 0.58), blendSub)), String(mixc("#bdbdbd", glowTone(sysAccent, 0.10, 0.74), blendSub))]
+
     // ---- spacing and layout
     readonly property int s1: 4
     readonly property int s2: 8
     readonly property int s3: 12
     readonly property int s4: 16
     readonly property int s5: 20
-    readonly property int pad: inset           // the island's inset for pages (= inset, 12)
-    readonly property int gap: Math.round(0.75 * inset)   // between cards in a grid (9)
+    readonly property int pad: inset           // the island's inset for pages (= inset, 10)
+    readonly property int gap: Math.round(0.75 * inset)   // between cards in a grid (8)
     readonly property int groupGap: 16         // between groups
     readonly property int rowH: 44
     readonly property int rowH2: 52            // a row with a subtitle

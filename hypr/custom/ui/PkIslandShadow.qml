@@ -9,7 +9,7 @@ import QtQuick.Effects
 Item {
     id: sh
     required property Item card
-    property real radius: 26
+    property real radius: 32
     property real lift: 0            // 0 none ... 1 fully open
     property bool atTop: false
     property bool atBottom: false

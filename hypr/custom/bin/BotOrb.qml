@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "BotOrbGrok.js" as Gk
 
 // A boopis bot's face: orb2's look and motion (aphesist/orb2), played from recorded vector frames
 // (OrbStore). Shape and colour are the bot's; the eyes follow its state (`reaction`, boopis's one
@@ -57,6 +58,63 @@ Item {
     // header, pill) hold still apart from their state's face and colour, and change bot without a spin.
     property int alive: -1                         // -1 by size, 0 static, 1 alive
     property real lifeScale: 1                     // 0: the life eases out (the flying hero)
+    // ---- the Grok Bot avatar's engine (BotOrbGrok.js), for every shape and colour -----------------------------------
+    // `grammar: true` plays the avatar of the real Grok Bot app: a sphere with two eye capsules on it, the app's own
+    // keyframed clips, its expression machine (eye shapes, lids, blinks) and its state table, driven by `reaction`
+    // (idle = the still home pose, thinking = the typing-dots morph, working, answering, done). The body is the
+    // shape's own rest body (so any shape works) moved by the engine's offset / squash / zoom; the eyes are drawn on a
+    // sphere of the shape's equal-area radius. On top of the scheduler there are callable states (the vocabulary):
+    //   orb.play("reading") / play("spin", { dir: "up" }) / mood("happy") / blink() / spin("left");  orb.vocabulary lists them.
+    // A play() runs until the reaction changes (the scheduler then takes over again) or release() is called.
+    property bool grammar: false
+    property bool _gLoaded: Gk.ready()                // the engine's private clip data is in (GrokData.qml); without it the grammar stays off
+    readonly property bool _gOn: grammar && _gLoaded
+    Loader { active: orb.grammar && !orb._gLoaded; source: "GrokData.qml"
+             onLoaded: item.ready.connect(function () { orb._gLoaded = true; }) }
+    property real eyeWide: 1.0
+    property bool idleBlink: true                  // a blink every 2.8-6.5 s at rest (the app's own blink timer)
+    readonly property var vocabulary: Gk.VOCAB
+    readonly property var moods: Gk.EXPRESSIONS
+    property var _ge: null                         // the engine
+    property var _gfr: null                        // its frame
+    property var _gPaths: []                       // the eyes on screen (SVG paths in px)
+    property bool _gManual: false
+    property string _gSeen: ""
+    property real _gBlinkAt: 3
+    property real _gSpinMix: 0                     // 1 while orb2's bot-change spin plays (its recorded eyes show then)
+    readonly property real _gMorphZoom: _gfr ? _gfr.morph.zoom : 1
+    readonly property var _gm: _gOn ? _gMetrics(_data) : ({ kx: 1, ky: 1, kk: 1, ke: 1, dx: 0, dy: 0 })
+    readonly property real _gK: size / _unit * _gm.kk       // the sphere's radius in px
+    function _gMetrics(d) {
+        var m = { kx: 1, ky: 1, kk: 1, ke: 1, dx: 0, dy: 0 };
+        var c = _clipOf(d, "rest"); if (!c || !c.f || !c.f.length) return m;
+        var f = c.f[0], ar = 0, n = f.b.length / 2;                  // the equal-area circle: a star or cloud gets smaller eyes than a disc
+        for (var q = 0; q < n; q++) { var r2 = 2 * ((q + 1) % n); ar += f.b[2 * q] * f.b[r2 + 1] - f.b[r2] * f.b[2 * q + 1]; }
+        m.kk = Math.sqrt(Math.abs(ar) / 2 / Math.PI); m.kx = m.kk; m.ky = m.kk;
+        var rmin = 1e9; for (var i = 0; i + 1 < f.b.length; i += 2) rmin = Math.min(rmin, Math.hypot(f.b[i], f.b[i + 1]));
+        m.ke = Math.min(m.kk, 1.1 * rmin);               // the eye sphere: inside a star's or cloud's notches
+        return m;
+    }
+    function _gEnsure() { if (!_ge && _gOn) { _ge = Gk.Engine({ state: _gState(reaction), seed: 7, compact: size < 48 || small }); _gSeen = reaction; } }
+    function _gState(r) {
+        return ({ idle: "rest", listening: "listening", thinking: "thinking", working: "working", compute: "working", speaking: "streaming",
+                  needs: "blocked", done: "finished", error: "failed", sleeping: "sleeping" })[r] || "rest";
+    }
+    // the callable states
+    function play(name, opts) { _gEnsure(); if (!_ge) return false; _gManual = true; return _ge.play(name, opts || {}); }
+    function spin(dir) { return play("spin", { dir: dir || "right" }); }
+    function mood(m) { _gEnsure(); if (_ge) _ge.mood(m); }
+    function blink() { _gEnsure(); if (_ge) _ge.blink(); }
+    function release() { _gEnsure(); if (!_ge) return; _ge.mood(null); _gManual = false; _ge.setState(_gState(reaction)); }
+    function _gTick(dt) {
+        _gEnsure();
+        if (reaction !== _gSeen) { _gSeen = reaction; _gManual = false; _ge.mood(null); _ge.setState(_gState(reaction)); }
+        if (idleBlink && !_gManual && _ge.state === "rest" && _clock >= _gBlinkAt) { _ge.blink(); _gBlinkAt = _clock + 2.8 + 3.7 * _rand(); }
+        _ge.advance(dt);
+        _gfr = _ge.frame();
+        _gPaths = Gk.eyePaths(_gfr, size / _unit * _gm.ke * eyeWide);
+        _gSpinMix += ((_spin ? 1 : 0) - _gSpinMix) * Math.min(1, dt * 14);
+    }
     property bool still: false                     // Reduce motion
     readonly property bool small: alive === 0 || (alive < 0 && size < 44)
     readonly property bool _loop: live && !small
@@ -81,6 +139,7 @@ Item {
     function _hasLook(d) { var c = _clipOf(d, "look"); return !!(c && c.grid); }
     function _wantFor(d) {
         var r = _r(reaction);
+        if (_gOn) return _isV3(d) ? "rest" : "idle";      // the grammar plays the face; the body stays at rest
         if (r !== "idle" || !_isV3(d)) return r;
         return !hover ? "rest" : _hasLook(d) ? "look" : "idle";
     }
@@ -254,6 +313,7 @@ Item {
     function _tick(dt) {
         if (!_data) return;
         _clock += dt; if (dt > 0) _dt = dt;
+        if (_gOn) _gTick(dt);
         if (_lookBusy && !(_src && _src.clip === "look")) _lookBusy = false;   // not looking: no clock for it
         if (_colFade) { _colFade.t += dt / 0.3; if (_colFade.t >= 1) _colFade = null; }
         if (_spin) {
@@ -792,11 +852,18 @@ Item {
         layer.smooth: true
         Item {
         x: canvas.width / 2; y: canvas.height / 2
+        Item {                                          // the morph's zoom (the typing dots grow the whole mark)
+            transform: Scale { xScale: orb._gMorphZoom; yScale: orb._gMorphZoom }
         Item {
+            id: bd
+            readonly property var fr: orb._gOn ? orb._gfr : null
+            readonly property real zk: fr ? fr.zoom * fr.morph.core : 1
+            opacity: fr ? fr.morph.coreOp : 1
             transform: [
                 Rotation { angle: orb._life.tilt },
-                Scale { xScale: orb._life.breath; yScale: orb._life.breath },
-                Translate { y: orb._life.bob * orb.size / orb._unit }
+                Scale { xScale: orb._life.breath * (bd.fr ? bd.fr.scl[0] * bd.zk : 1); yScale: orb._life.breath * (bd.fr ? bd.fr.scl[1] * bd.zk : 1) },
+                Translate { x: bd.fr ? bd.fr.pos[0] * orb._gK : 0
+                            y: orb._life.bob * orb.size / orb._unit - (bd.fr ? (bd.fr.pos[1] + bd.fr.sa * (1 - bd.fr.scl[1]) + bd.fr.morph.coreDy) * orb._gK : 0) }
             ]
             Shape {                                   // in pixels (see _smoothPath)
                 preferredRendererType: Shape.CurveRenderer
@@ -806,9 +873,25 @@ Item {
             }
             Item {
                 transform: Scale { xScale: orb.size / orb._unit; yScale: orb.size / orb._unit }
-                BotOrbEyes { eyes: orb._eA; lay: orb._layA; ink: orb.eyeColor }
-                BotOrbEyes { eyes: orb._eB; lay: orb._layB; ink: orb.eyeColor }
+                BotOrbEyes { opacity: orb._gOn ? orb._gSpinMix : 1; eyes: orb._eA; lay: orb._layA; ink: orb.eyeColor; wide: orb.eyeWide }
+                BotOrbEyes { opacity: orb._gOn ? orb._gSpinMix : 1; eyes: orb._eB; lay: orb._layB; ink: orb.eyeColor; wide: orb.eyeWide }
             }
+            Shape {                                   // the grammar's eyes on the sphere, px
+                visible: orb._gOn && orb._gPaths.length > 0
+                opacity: 1 - orb._gSpinMix
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeWidth: -1; strokeColor: "transparent"; fillColor: orb.eyeColor; fillRule: ShapePath.WindingFill
+                            PathSvg { path: orb._gPaths.length > 0 ? orb._gPaths[0] : "" } }
+                ShapePath { strokeWidth: -1; strokeColor: "transparent"; fillColor: orb.eyeColor; fillRule: ShapePath.WindingFill
+                            PathSvg { path: orb._gPaths.length > 1 ? orb._gPaths[1] : "" } }
+            }
+        }
+        Repeater { model: orb._gOn && orb._gfr ? orb._gfr.morph.dots : []     // the typing dots' two side dots
+            Rectangle { required property var modelData
+                width: 2 * modelData.r * orb._gK; height: width; radius: width / 2
+                color: orb._col; opacity: modelData.op
+                x: modelData.x * orb._gK - width / 2; y: -modelData.y * orb._gK - height / 2 }
+        }
         }
         }
     }

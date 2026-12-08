@@ -15,6 +15,8 @@ Item {
     property real rBL: 0
     property real rBR: 0
     property bool closed: false
+    property color deepC: "#04703a"          // the liquid (green; the system accent passes its own)
+    property color brightC: "#38f27e"
 
     property real fill: 0
     property real time: 0
@@ -36,8 +38,8 @@ Item {
             property real closed: c.closed ? 1 : 0
             property size size: Qt.size(width, height)
             property vector4d rad: Qt.vector4d(c.rTL, c.rTR, c.rBR, c.rBL)
-            property color deep: c.low ? "#5c0a0e" : "#04703a"
-            property color bright: c.low ? "#ff3b44" : "#38f27e"
+            property color deep: c.low ? "#5c0a0e" : c.deepC
+            property color bright: c.low ? "#ff3b44" : c.brightC
             fragmentShader: Qt.resolvedUrl("PkCharge.frag.qsb")
         }
     }

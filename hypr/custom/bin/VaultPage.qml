@@ -236,7 +236,8 @@ FocusScope {
                     clip: true; interactive: contentHeight > height
                     layer.enabled: contentHeight > height + 1
                     layer.effect: PkScrollFade { flick: foundList }
-                    boundsBehavior: Flickable.StopAtBounds
+                    boundsBehavior: Flickable.DragAndOvershootBounds
+                    PkRubber {}
                     model: view.sys.browserFound
                     delegate: PkRow {
                         id: fr
@@ -271,19 +272,21 @@ FocusScope {
                     clip: true; interactive: contentHeight > height
                     layer.enabled: contentHeight > height + 1      // the kit's scroll fade (build 10)
                     layer.effect: PkScrollFade { flick: list }
-                    boundsBehavior: Flickable.StopAtBounds
+                    boundsBehavior: Flickable.DragAndOvershootBounds
+                    PkRubber {}
                     model: view.shown
                     ScrollBar.vertical: ScrollBar {
                         policy: list.contentHeight > list.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                         contentItem: Rectangle { implicitWidth: 3; radius: 1.5; color: view.t.track }
                     }
-                    delegate: Rectangle {
+                    delegate: PkSquircle {
                         id: row
                         required property var modelData
                         required property int index
                         width: list.width; height: view.t.rowH2 + 4
                         radius: view.t.rSurface
-                        color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                        color: rowMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                        Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                         MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onContainsMouseChanged: if (containsMouse) view.sys.touchVault()
                                     onClicked: view.openCard(row.modelData.id) }
@@ -294,7 +297,7 @@ FocusScope {
                             readonly property var fav: view.siteIcon(row.modelData.url)
                             x: view.t.side; anchors.verticalCenter: parent.verticalCenter
                             width: view.t.iMd; height: view.t.iMd
-                            Rectangle { anchors.fill: parent; radius: Math.round(width * 0.24); color: view.t.on
+                            PkSquircle { anchors.fill: parent; radius: width * 0.2237; color: view.t.on
                                         visible: favImg.status === Image.Ready && !!mono.fav && mono.fav.dark }
                             Image { id: favImg; anchors.fill: parent; anchors.margins: mono.fav && mono.fav.dark ? 2 : 0
                                     source: mono.fav ? mono.fav.src : ""; sourceSize: Qt.size(40, 40)

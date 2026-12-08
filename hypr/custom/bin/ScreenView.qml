@@ -133,7 +133,7 @@ Item {
                 spacing: view.t.gap
                 Repeater {
                     model: Math.min(4, shots.count)
-                    delegate: Rectangle {
+                    delegate: PkSquircle {
                         id: th
                         required property int index
                         readonly property string path: shots.get(index, "filePath")

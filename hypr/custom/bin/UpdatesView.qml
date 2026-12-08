@@ -176,7 +176,8 @@ Item {
                 layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
                 layer.effect: PkScrollFade { flick: list }
                 x: 0; y: 54; width: parent.width; height: listCard.listH
-                clip: true; boundsBehavior: Flickable.StopAtBounds
+                clip: true; boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 model: view.pkgs
                 delegate: Item {
                     id: pr
@@ -184,7 +185,7 @@ Item {
                     readonly property var v: view.split(String(modelData.from), String(modelData.to))
                     width: list.width; height: view.rowH
                     MouseArea { id: prMa; anchors.fill: parent; hoverEnabled: true }
-                    PkHoverWash { sys: view.sys; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: view.t.rControl; hovered: prMa.containsMouse }
+                    PkHoverWash { sys: view.sys; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: view.t.concentric(view.t.rSurface, 6); hovered: prMa.containsMouse }
                     Rectangle { visible: view.needsRestart(pr.modelData.n); x: 3;   // hangs in the gutter (Mail's unread dot)
                 anchors.verticalCenter: parent.verticalCenter
                                 width: 5; height: 5; radius: 2.5; color: view.t.accent }

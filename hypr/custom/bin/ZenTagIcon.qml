@@ -30,10 +30,10 @@ Item {
         return f ? "file://" + f : "";
     }
     readonly property bool ready: img.status === Image.Ready
-    Rectangle {   // the plate for dark logos
+    PkSquircle {   // the plate for dark logos
         anchors.fill: parent
         visible: ti.ready && !!(ti.index && ti.index[ti.key] && ti.index[ti.key].dark)
-        radius: ti.size * 0.24
+        radius: ti.size * 0.2237   // the app-icon corner (PkAppIcon.frag)
         color: "#e8e8e8"
     }
     Image {
@@ -52,7 +52,7 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
-        Rectangle { anchors.fill: parent; radius: ti.size * 0.24; color: "#ffffff" }
+        PkSquircle { anchors.fill: parent; radius: ti.size * 0.2237; color: "#ffffff" }
     }
     MultiEffect {
         anchors.fill: parent

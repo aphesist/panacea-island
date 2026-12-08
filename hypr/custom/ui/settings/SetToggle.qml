@@ -27,7 +27,7 @@ RowLayout {
         }
         Text {
             Layout.fillWidth: true
-            visible: row.sub.length > 0
+            visible: false   // the label says it (owner: less verbose); `sub` stays for old pages
             text: row.sub; color: row.t.muted; wrapMode: Text.WordWrap
             font { family: row.t.font; pixelSize: row.t.tCaption }
             lineHeight: 1.15
@@ -35,7 +35,7 @@ RowLayout {
     }
     PkToggle {
         Layout.alignment: Qt.AlignVCenter
-        sys: row.sys
+        sys: row.sys; tinted: true
         on: row.on
         enabled: row.enabled
         onToggled: v => row.toggled(v)

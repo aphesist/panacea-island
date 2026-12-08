@@ -19,7 +19,7 @@ Item {
 
     readonly property int stripH: 34
     // corners and insets (DESIGN.md): while hovered the address field (a 28 px pill, r 14) sits one
-    // inset (12) from the island's sides and bottom, and the island's corner is 14 + 12 = 26, the
+    // inset (12) from the island's sides and bottom, and the island's corner is 14 + inset = 24, concentric with the field; the
     // open island's. Idle (field invisible) it stays the pill: 5 px, corner pillH / 2. The inset
     // follows the island's animated height, so the field never meets a corner mid-morph.
     readonly property real fieldH: sys.pillH - 10
@@ -67,7 +67,7 @@ Item {
         Repeater {
             // the island's own tab icons: the filled house, Claude's logo, Zen's circles
             model: [{ page: "main", title: "Home", mark: "home" },
-                    { page: "chat", title: "Claude", mark: "claude" },
+                    { page: "chat", title: "AI", mark: "sparkle" },
                     { page: "zentab", title: "Zen", mark: "zen" }]
                    .concat(bar.sys.discordTabShown ? [{ page: "discord", title: "Discord", mark: "discord" }] : [])   // v65: while the Discord tab shows
             delegate: Rectangle {
@@ -122,7 +122,7 @@ Item {
         height: bar.fieldH
         radius: height / 2
         color: fieldMa.containsMouse ? bar.sys.pk.surfaceHover : bar.hovered ? bar.sys.pk.surface : "transparent"
-        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on color { ColorAnimation { duration: PkMotion.hover } }
 
         Row {
             anchors.centerIn: parent

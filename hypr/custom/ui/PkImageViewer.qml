@@ -557,7 +557,7 @@ FocusScope {
                 Text { id: zTag; anchors.centerIn: parent; text: Math.round(iv.zoom * 100) + " %"; color: iv.t.fg
                        font { family: iv.t.font; pixelSize: iv.t.tCaption; weight: Font.DemiBold } }
             }
-            Rectangle {
+            PkSquircle {
                 id: mini
                 readonly property real mw: 96
                 readonly property real mh: stage.fitW > 0 ? Math.max(24, Math.min(72, mw * stage.fitH / stage.fitW)) : 48
@@ -728,7 +728,8 @@ FocusScope {
                 width: parent.width - 2 * iv.t.side; height: parent.height - y
                 contentHeight: ocrEdit.contentHeight + 4
                 clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 TextEdit {
                     id: ocrEdit
                     width: ocrFlick.width

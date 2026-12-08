@@ -1,0 +1,9 @@
+[Unit]
+Description=Catch newly installed apps the watcher missed (app-icons.py)
+
+[Timer]
+OnStartupSec=20
+OnUnitInactiveSec=15min
+
+[Install]
+WantedBy=timers.target

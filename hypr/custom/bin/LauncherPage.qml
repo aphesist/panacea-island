@@ -19,6 +19,14 @@ import Quickshell
 // Область фокуса переадресует его тому ребёнку, у которого focus: true.
 FocusScope {
     id: view
+    // app-icons.py bumps this file whenever it redraws tiles: the same PNG paths get a new ?rev= and reload
+    property int iconRev: 0
+    FileView {
+        path: Quickshell.env("HOME") + "/.local/share/panacea-island/app-icons/rev"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: view.iconRev = parseInt(text()) || 0
+    }
     property var sys
 
     implicitHeight: col.implicitHeight
@@ -340,7 +348,7 @@ FocusScope {
     function move(delta) {
         if (results.length === 0) return;
         index = Math.max(0, Math.min(results.length - 1, index + delta));
-        list.positionViewAtIndex(index, ListView.Contain);
+        if (index <= 0) list.positionViewAtBeginning(); else list.positionViewAtIndex(index, ListView.Contain);
     }
 
     readonly property var t: sys.pk
@@ -382,11 +390,11 @@ FocusScope {
         }
 
         // ------------------------------------------------------------ calculator: the answer first
-        Rectangle {
+        PkSquircle {
             Layout.fillWidth: true
             Layout.preferredHeight: 56
             visible: view.mathResult.length > 0
-            radius: view.t.rControl
+            radius: view.t.rSurface
             color: calcMa.containsMouse ? view.t.surfaceHover : view.t.surface   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Row {
                 anchors.left: parent.left; anchors.leftMargin: view.t.side
@@ -409,11 +417,11 @@ FocusScope {
         }
 
         // ------------------------------------------------------------ the AI's answer
-        Rectangle {
+        PkSquircle {
             Layout.fillWidth: true
             visible: view.isAsk && (view.aiBusy || view.aiAnswer.length > 0)
             Layout.preferredHeight: Math.min(aiText.implicitHeight + 2 * view.t.side, 360)
-            radius: view.t.rControl
+            radius: view.t.rSurface
             color: view.t.surface
             Flickable {
                 id: aiFlick
@@ -440,15 +448,20 @@ FocusScope {
             id: list
             layer.enabled: list.contentHeight > list.height + 1   // the kit's scroll fade (build 10)
             layer.effect: PkScrollFade { flick: list }
+            Layout.topMargin: -view.t.s3               // the rows run up to the box above and down to the island's edge
+            Layout.bottomMargin: -view.t.inset
+            header: Item { width: 1; height: view.t.s3 }
+            footer: Item { width: 1; height: view.t.inset }
             Layout.fillWidth: true
             visible: view.mathResult.length === 0
             Layout.preferredHeight: view.mathResult.length > 0 ? 0
-                                  : Math.min(view.results.length, view.maxRows) * 50
+                                  : Math.min(view.results.length, view.maxRows) * 50 + view.t.s3 + view.t.inset
             // the capsule animates the height; no animation of our own
             clip: true
             model: view.results
             currentIndex: view.index
-            boundsBehavior: Flickable.OvershootBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             flickDeceleration: 2200
             spacing: 2
 
@@ -458,7 +471,7 @@ FocusScope {
                 contentItem: Rectangle { radius: 2; color: view.t.faint }
             }
 
-            delegate: Rectangle {
+            delegate: PkSquircle {
                 id: row
                 required property var modelData
                 required property int index
@@ -466,24 +479,26 @@ FocusScope {
                 readonly property string pk: String(modelData.pkIcon || "")
 
                 width: list.width
-                height: 48
+                height: 58
                 radius: view.t.rSurface   // side rule: the wash reaches the 12 inset
-                color: sel || rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
+                color: sel || rowMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): the keyboard row reads as hovered
+                Behavior on color { ColorAnimation { duration: PkMotion.hover } }
 
                 // the app's icon from the theme; built-in rows a bare Phosphor icon; else its letter
                 Item {
                     id: iconBox
-                    x: view.t.side; width: 24; height: 24   // the icon column (24 from the island side)
+                    x: view.t.side; width: 38; height: 38   // the icon column (24 from the island side)
                     anchors.verticalCenter: parent.verticalCenter
                     Image {
                         id: appIcon
                         anchors.fill: parent
-                        source: row.pk === "" && row.modelData.icon
-                                ? Quickshell.iconPath(row.modelData.icon, true) : ""
+                        readonly property string ip: row.pk === "" && row.modelData.icon ? Quickshell.iconPath(row.modelData.icon, true) : ""
+                        source: ip.charAt(0) === "/" ? "file://" + ip + "?rev=" + view.iconRev : ip
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        sourceSize.width: 56
-                        sourceSize.height: 56
+                        smooth: true; mipmap: true
+                        sourceSize.width: 192
+                        sourceSize.height: 192
                         visible: status === Image.Ready
                     }
                     PkIcon {
@@ -492,10 +507,10 @@ FocusScope {
                         name: row.pk; active: row.sel; size: view.t.iMd
                         color: row.sel ? view.t.fg : view.t.soft
                     }
-                    Rectangle {
+                    PkSquircle {
                         anchors.fill: parent
                         visible: !appIcon.visible && row.pk === ""
-                        radius: view.t.rSmall - 2
+                        radius: width * 0.2237   // the app-icon corner (PkAppIcon.frag)
                         color: view.t.surface
                         Text {
                             anchors.centerIn: parent
@@ -507,7 +522,7 @@ FocusScope {
                 }
 
                 Column {
-                    anchors.left: parent.left; anchors.leftMargin: view.t.side + view.t.rowText
+                    anchors.left: parent.left; anchors.leftMargin: view.t.side + view.t.rowText + 14
                     anchors.right: enterHint.left; anchors.rightMargin: view.t.s2
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1

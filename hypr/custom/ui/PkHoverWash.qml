@@ -13,6 +13,9 @@ PkSquircle {
     property bool pressed: false
     property color tone: t.hover   // the wash's colour: `hover`; the island's tab strip uses `hoverPill`
     anchors.fill: parent
-    color: hovered || pressed ? tone : "transparent"   // pressed: kept for the API, the same wash
-    Behavior on color { ColorAnimation { duration: hw.t.dFast } }
+    ready: true
+    // fades from the SAME rgb at alpha 0 (not from "transparent" = black at 0: the blend would pass
+    // through dark grey and the pill would trail the text by most of the fade)
+    color: hovered || pressed ? tone : Qt.rgba(tone.r, tone.g, tone.b, 0)   // pressed: kept for the API, the same wash
+    Behavior on color { ColorAnimation { duration: hw.t.dFast } }   // the one hover timing, same as the text / icon colour
 }

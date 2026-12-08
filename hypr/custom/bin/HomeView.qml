@@ -132,7 +132,8 @@ Item {
                 Rectangle {
                     visible: view.sys.rtxAwake
                     width: 28; height: 28; radius: 14
-                    color: rtxMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    color: rtxMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     PkIcon { sys: view.sys; anchors.centerIn: parent; name: "graphics-card"; filled: true; size: 16; color: view.t.fg }
                     MouseArea { id: rtxMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: { view.sys.page = "battery"; view.sys.holdOpen = true; } }
@@ -143,7 +144,8 @@ Item {
                         id: trayBtn
                         required property var modelData
                         width: 28; height: 28; radius: 14
-                        color: trayMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                        color: trayMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                        Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                         scale: trayMa.pressed ? 0.97 : 1
                         Image { anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32)
                                 source: String(trayBtn.modelData.icon || ""); smooth: true }
@@ -261,14 +263,14 @@ Item {
             width: parent.width; height: 112
             readonly property var p: view.sys.player
             visible: view.sys.mediaActive && view.sys.cfg.featPlayer && !!p
-            Rectangle {
+            PkSquircle {
                 id: artBox
-                x: 12; y: 12
-                width: 52; height: 52; radius: view.t.rSmall; color: "transparent"
-                PkRoundImage { id: art; sys: view.sys; anchors.fill: parent; radius: view.t.rSmall
+                x: view.t.inset; y: view.t.inset
+                width: 52; height: 52; radius: view.t.concentric(view.t.rSurface, view.t.inset); color: "transparent"
+                PkRoundImage { id: art; sys: view.sys; anchors.fill: parent; radius: view.t.concentric(view.t.rSurface, view.t.inset)
                                source: view.sys.mediaArt || ""; sourceSize: Qt.size(104, 104) }
                 PkIcon { sys: view.sys; anchors.centerIn: parent; visible: art.status !== Image.Ready; name: "music-note"; filled: true; color: view.t.muted }
-                PkHoverWash { sys: view.sys; radius: view.t.rSmall; hovered: artMa.containsMouse }
+                PkHoverWash { sys: view.sys; radius: view.t.concentric(view.t.rSurface, view.t.inset); hovered: artMa.containsMouse }
                 MouseArea { id: artMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: view.sys.togglePage("media") }
             }
             Column {
@@ -446,16 +448,17 @@ Item {
                     x: quickSlide.value
                     Repeater {
                         model: quickCard.items
-                        delegate: Rectangle {
+                        delegate: PkSquircle {
                             id: qa
                             required property var modelData
                             required property int index
-                            width: quickCard.pageW / quickCard.per; height: 58; radius: view.t.rControl
+                            width: quickCard.pageW / quickCard.per; height: 58; radius: view.t.concentric(view.t.rSurface, 6)
                             // the cells of the page sliding in/out fade with the room they have
                             readonly property real cx: quickSlide.value + (index + 0.5) * width
                             opacity: Math.max(0, Math.min(1, Math.min(cx, quickCard.pageW - cx) / (width * 0.5)))
                             // on = the filled icon and a bold label (no pill); hover = the wash and a heavier outline
-                            color: qaMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); on = filled icon + bold, no wash
+                            color: qaMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); on = filled icon + bold, no wash
+                            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                             PkIcon { sys: view.sys; anchors.horizontalCenter: parent.horizontalCenter; y: 9
                                      name: qa.modelData.icon; filled: qa.modelData.on; active: qaMa.containsMouse; size: view.t.iMd + 2
                                      color: view.t.fg   // main navigation: icons always full white (state = outline / filled)
@@ -731,7 +734,8 @@ Item {
                                         - (joinCard.visible ? joinCard.height + view.t.groupGap : 0)
             height: Math.max(120, Math.min(contentHeight, room))
             contentHeight: listCol.implicitHeight
-            clip: true; boundsBehavior: Flickable.StopAtBounds
+            clip: true; boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             interactive: contentHeight > height
             Column {
                 id: listCol
@@ -861,7 +865,8 @@ Item {
             width: parent.width
             height: Math.min(contentHeight, (view.sys.pageMaxH || 545) - batHead.height - view.t.groupGap)
             contentHeight: batCol.implicitHeight
-            clip: true; boundsBehavior: Flickable.StopAtBounds
+            clip: true; boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             interactive: contentHeight > height
             Column {
                 id: batCol
@@ -998,7 +1003,7 @@ Item {
                         height: sep ? 13 : info ? 30 : 38
                         visible: sep || label !== "" || !!modelData.icon
                         Rectangle { visible: me.sep; x: view.t.side - 6; width: parent.width - 2 * x; height: 1; anchors.verticalCenter: parent.verticalCenter; color: view.t.divider }
-                        PkHoverWash { sys: view.sys; visible: !me.sep; radius: view.t.rControl; tone: view.t.hoverPill; hovered: meMa.containsMouse && me.modelData.enabled }   // build 8: the hover pill reads on the card
+                        PkHoverWash { sys: view.sys; visible: !me.sep; radius: view.t.concentric(view.t.rSurface, 6); tone: view.t.hoverPill; hovered: meMa.containsMouse && me.modelData.enabled }   // build 8: the hover pill reads on the card
                         Item {
                             visible: !me.sep && trayPage.anyLead
                             x: view.t.side - 6; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter   // the icon column (24 from the island side)

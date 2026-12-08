@@ -36,8 +36,9 @@ PkSquircle {
     readonly property real textX: leadX + t.rowText           // text column
     width: parent ? parent.width : 300
     implicitHeight: sub !== "" ? t.rowH2 : t.rowH
-    radius: shift > 0 ? t.rNested(t.rSurface) : t.rSurface
-    color: interactive && ma.containsMouse ? t.hover : "transparent"   // no press colour
+    radius: shift > 0 ? t.concentric(t.rSurface, shift) : t.rSurface
+    ready: interactive
+    color: interactive && ma.containsMouse ? t.hover : Qt.rgba(t.hover.r, t.hover.g, t.hover.b, 0)   // no press colour; fades from the same rgb
     Behavior on color { ColorAnimation { duration: rw.t.dFast } }
     readonly property bool lit: hot || (interactive && ma.containsMouse)
     MouseArea { id: ma; anchors.fill: parent; enabled: rw.interactive; hoverEnabled: rw.interactive

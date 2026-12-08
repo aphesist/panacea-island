@@ -57,7 +57,7 @@ ColumnLayout {
             onPicked: id => page.set("discordTab", id)
         }
         Note {
-            text: "A tab beside Home, Claude and Zen. Keys for any shortcut: qs -p ~/.config/panacea ipc call pill discordMute (also discordDeafen, discordLeave, discord)."
+            text: "A tab beside Home, AI and Zen. Keys for any shortcut: qs -p ~/.config/panacea ipc call pill discordMute (also discordDeafen, discordLeave, discord)."
         }
     }
 

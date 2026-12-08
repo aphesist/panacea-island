@@ -13,6 +13,7 @@ Singleton {
     id: m
     property string preset: "snappy"
     readonly property real bounce: preset === "bouncy" ? 0.3 : preset === "snappy" ? 0.15 : 0
+    readonly property int hover: 120                    // THE hover timing: wash, text colour, icon colour, all linear, in and out (= PkTheme.dFast)
     readonly property int ms: 625                       // settle time of the 0.5 s spring
     readonly property var curve: spring(bounce)
     readonly property var soft: spring(0)

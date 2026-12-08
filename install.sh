@@ -31,6 +31,9 @@ say "Keep focus: typing into the island without taking focus from the app (Hyprl
 put hypr/custom/island-type.lua "$CFG/hypr/custom/island-type.lua"
 grep -q 'custom.island-type' "$CFG/hypr/custom/init.lua" 2>/dev/null \
     || echo 'require("custom.island-type")   -- typing into the island with Keep focus on (inert until the shell arms it)' >> "$CFG/hypr/custom/init.lua"
+put hypr/custom/island-cards.lua "$CFG/hypr/custom/island-cards.lua"   # Super + drag moves the island's cards
+grep -q 'custom.island-cards' "$CFG/hypr/custom/init.lua" 2>/dev/null \
+    || echo 'require("custom.island-cards")  -- lends Super + drag to the island while the pointer is on a card' >> "$CFG/hypr/custom/init.lua"
 put hypr/custom/quiet-shot.lua "$CFG/hypr/custom/quiet-shot.lua"   # Ctrl+Print: a screenshot that leaves the app focused
 grep -q 'custom.quiet-shot' "$CFG/hypr/custom/init.lua" 2>/dev/null \
     || echo 'require("custom.quiet-shot")    -- Ctrl+Print: a screenshot that leaves the app focused' >> "$CFG/hypr/custom/init.lua"
@@ -82,7 +85,7 @@ systemctl --user enable --now panacea-screens-patch.path   # re-applies the roun
 python3 -I "$CFG/hypr/custom/bin/motion-patch.py" || true
 systemctl --user enable --now panacea-motion-patch.path   # Apple springs and the shaders, re-applied after updates
 python3 -I "$CFG/hypr/custom/bin/app-icons.py" || true   # one icon shape for every app (--undo to revert)
-systemctl --user enable --now panacea-app-icons.path
+systemctl --user enable --now panacea-app-icons.path panacea-app-icons.timer
 
 say "Patching Panacea"
 python3 -I "$CFG/hypr/custom/bin/portal-patch.py" || echo "  patch skipped (see the message above) - Panacea stays as it was"
@@ -109,6 +112,13 @@ if ls /sys/class/power_supply/BAT*/charge_control_end_threshold >/dev/null 2>&1 
     [ "${a,,}" = y ] && pkexec sh -c "install -Dm644 '$HERE/system/udev/90-panacea-charge-limit.rules' /etc/udev/rules.d/90-panacea-charge-limit.rules && udevadm control --reload && udevadm trigger --action=change --subsystem-match=power_supply" \
         || echo "  skipped: the setting still works, with a password prompt"
 fi
+
+# ---- AppImages like on macOS / Windows: double-click -> Install or Run once; `appimage-install FILE`
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/mime/packages" "$HOME/.local/share/applications"
+install -m755 "$HERE/appimage/appimage-install" "$HERE/appimage/appimage-open" "$HOME/.local/bin/"
+cp "$HERE/appimage/appimage.xml" "$HOME/.local/share/mime/packages/" && update-mime-database "$HOME/.local/share/mime" >/dev/null 2>&1
+cp "$HERE/appimage/appimage-open.desktop" "$HOME/.local/share/applications/" && update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1
+xdg-mime default appimage-open.desktop application/vnd.appimage
 
 echo
 [ -d "$BK" ] && echo "Backups of replaced files: $BK"

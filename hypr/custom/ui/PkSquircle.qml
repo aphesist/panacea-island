@@ -33,6 +33,10 @@ Item {
     property color strokeColor: Qt.rgba(1, 1, 1, 0.14)   // = PkTheme.stroke (the kit has no sys here)
     property real strokeWidth: 1
     property real outerInset: 0
+    // ready: keep the fill's geometry built while transparent (a hover wash): the Shape is then always
+    // visible but drawn at opacity 0 (the scene graph skips it), so the first frame of a fade-in does
+    // not wait for the path to be built. Static transparent surfaces leave it off and cost nothing.
+    property bool ready: false
     readonly property var outline: outerInset > 0
         ? Sq.offsetPath(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, outerInset, inset)
         : Sq.path(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, inset)
@@ -40,6 +44,8 @@ Item {
     // would override the implicitWidth/Height a user of this drop-in gives it
     Shape {
         anchors.fill: parent
+        visible: sq.ready || sq.color.a > 0.002   // a transparent surface draws nothing (and, unless `ready`, is not built)
+        opacity: sq.color.a > 0.002 ? 1 : 0
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             fillColor: sq.color

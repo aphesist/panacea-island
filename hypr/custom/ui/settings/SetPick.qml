@@ -79,7 +79,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
+    PkSquircle {
         Layout.fillWidth: true
         Layout.preferredHeight: pick.open
             ? Math.min(pick.visibleRows, Math.max(1, pick.filteredOptions.length)) * 34 + 12
@@ -117,9 +117,10 @@ ColumnLayout {
             anchors.topMargin: pick.searchable ? 46 : 6
             clip: true
             model: pick.filteredOptions
-            boundsBehavior: Flickable.StopAtBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             currentIndex: -1
-            delegate: Rectangle {
+            delegate: PkSquircle {
                 id: opt
                 required property var modelData
                 readonly property string oid: pick.idOf(opt.modelData)

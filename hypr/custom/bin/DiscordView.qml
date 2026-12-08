@@ -85,7 +85,8 @@ FocusScope {
                 width: parent.width
                 height: listH.value
                 clip: true; interactive: contentHeight > view.listMax + 1
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 model: view.dc.people
                 delegate: Item {
                     id: person
@@ -111,8 +112,8 @@ FocusScope {
                     clip: true
                     Component.onDestruction: if (view.openId === uid) view.openId = ""   // they left
 
-                    Rectangle {   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): a short tween
-                        width: parent.width; height: view.t.rowH2; radius: view.t.rControl   // the section card's rows: 6 in, r8
+                    PkSquircle {   // hover wash (BUILD-SPEC "HOVER vs SELECTED"): a short tween
+                        width: parent.width; height: view.t.rowH2; radius: view.t.concentric(view.t.rSurface, 6)   // the section card's rows: 6 in
                         color: view.t.hover
                         opacity: rowMa.containsMouse && !person.me ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: view.t.dFast } }

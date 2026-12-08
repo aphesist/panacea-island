@@ -47,7 +47,7 @@ Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: opt.on ? 1 : optMa.containsMouse ? 0.8 : 0.55
                 scale: optMa.pressed ? 0.97 : 1
-                Behavior on opacity { NumberAnimation { duration: 160 } }
+                Behavior on opacity { NumberAnimation { duration: pc.t.dFast } }
                 Behavior on scale { NumberAnimation { duration: pc.t.dFast } }
                 PkIcon { visible: opt.glyph; anchors.centerIn: parent; sys: pc.sys; name: opt.modelData.icon || ""
                          size: pc.t.iLg; filled: opt.on; active: optMa.containsMouse; color: opt.on ? pc.t.fg : pc.t.soft }
@@ -80,7 +80,7 @@ Row {
                     text: opt.modelData.text || ""
                     color: opt.on ? pc.t.fg : optMa.containsMouse ? pc.t.soft : pc.t.muted
                     font { family: pc.t.font; pixelSize: pc.t.tLabel; weight: opt.on ? Font.DemiBold : Font.Normal }
-                    Behavior on color { ColorAnimation { duration: 160 } }
+                    Behavior on color { ColorAnimation { duration: pc.t.dFast } }
                 }
             }
             MouseArea {

@@ -22,7 +22,7 @@ Rectangle {
     // no press colour (no grey flash, owner build 5): a press only shrinks it a touch
     color: kind === "primary" ? (ma.containsMouse ? Qt.darker(t.on, 1.05) : t.on)
          : kind === "danger" ? (ma.containsMouse ? Qt.lighter(t.accent, 1.1) : t.accent)
-         : kind === "ghost" ? (ma.containsMouse ? t.hover : "transparent")
+         : kind === "ghost" ? (ma.containsMouse ? t.hover : Qt.rgba(t.hover.r, t.hover.g, t.hover.b, 0))
          : (ma.containsMouse ? t.controlHover : t.control)
     scale: ma.pressed ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: b.t.dFast } }

@@ -7,11 +7,12 @@ Shape {
     id: ey
     property var eyes: []            // [[alpha, "M..Z.."], ...]
     property var lay: ({ a: 1, sy: 1, dx: 0, dy: 0, ec: [0, 0] })
+    property real wide: 1.0        
     property color ink: "#141418"
     preferredRendererType: Shape.CurveRenderer
     visible: eyes.length > 0
     transform: [
-        Scale { origin.x: ey.lay.ec[0]; origin.y: ey.lay.ec[1]; yScale: ey.lay.sy },
+        Scale { origin.x: ey.lay.ec[0]; origin.y: ey.lay.ec[1]; xScale: 1 + (ey.wide - 1) * 0.35; yScale: ey.lay.sy * ey.wide },
         Translate { x: ey.lay.dx; y: ey.lay.dy }
     ]
     ShapePath { strokeWidth: -1; strokeColor: "transparent"

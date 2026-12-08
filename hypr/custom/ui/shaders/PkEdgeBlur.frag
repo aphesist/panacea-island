@@ -1,5 +1,7 @@
 #version 440
-// the scroll fade as glass: near an edge the content blurs more and more, then dissolves.
+// the scroll fade as glass, progressive like iOS: the blur and the dissolve both start from nothing
+// (zero slope, so there is no line where it begins) and grow towards the edge. A separable gaussian
+// whose width follows the position: pass 1 blurs along x, pass 2 along y and dissolves.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -11,7 +13,8 @@ layout(std140, binding = 0) uniform buf {
     float tailA;      // 0..1: bottom / right edge on
     float horizontal;
     vec2 size;
-    float headLen;    // > 0: frosted glass under a header, this tall
+    float headLen;    // > 0: the thread runs under a header, a longer and stronger ramp
+    float second;     // 0: pass 1, 1: pass 2
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -19,31 +22,25 @@ void main() {
     vec2 uv = qt_TexCoord0;
     float L = horizontal > 0.5 ? size.x : size.y, x = (horizontal > 0.5 ? uv.x : uv.y) * L;
     float reach = min(len, L * 0.45);
-    float g = headLen > 0.0 ? clamp(1.0 - x / headLen, 0.0, 1.0) * headA : 0.0;
-    if (g > 0.001) {
-        float gr = 8.0 * smoothstep(0.0, 0.5, g);
-        vec4 s = vec4(0.0);
-        float n = 0.0;
-        for (int i = 0; i < 48; i++) {
-            float k = (float(i) + 0.5) / 48.0, ang = float(i) * 2.39996323;
-            float w = exp(-2.0 * k);
-            s += texture(source, uv + sqrt(k) * gr * vec2(cos(ang), sin(ang)) / size) * w;
-            n += w;
+    bool under = headLen > 0.0;
+    float h = clamp(1.0 - x / (under ? headLen : reach), 0.0, 1.0) * headA;
+    float t = clamp(1.0 - (L - x) / reach, 0.0, 1.0) * tailA;
+
+    // sigma in px, and what is left of the content
+    float s = max((under ? 7.0 : blur * 0.55) * h * h, blur * 0.55 * t * t);
+    float keep = (under ? 1.0 - pow(h, 3.0) : 1.0 - smoothstep(0.0, 1.0, h)) * (1.0 - smoothstep(0.0, 1.0, t));
+
+    vec4 c = texture(source, uv);
+    if (s > 0.05) {
+        vec2 stp = (second < 0.5 ? vec2(1.0 / size.x, 0.0) : vec2(0.0, 1.0 / size.y)) * (s * 3.0 / 20.0);
+        float total = 1.0;
+        for (int i = 1; i <= 20; i++) {
+            float d = float(i) * 3.0 / 20.0;
+            float w = exp(-0.5 * d * d);
+            c += (texture(source, uv + stp * float(i)) + texture(source, uv - stp * float(i))) * w;
+            total += 2.0 * w;
         }
-        fragColor = s / n * pow(1.0 - smoothstep(0.0, 1.0, g), 0.8) * qt_Opacity;
-        return;
+        c /= total;
     }
-    float e = max(clamp(1.0 - x / reach, 0.0, 1.0) * (headLen > 0.0 ? 0.0 : headA), clamp(1.0 - (L - x) / reach, 0.0, 1.0) * tailA);
-    if (e <= 0.001) { fragColor = texture(source, uv) * qt_Opacity; return; }
-    float r = blur * e * e;
-    vec4 sum = vec4(0.0);
-    float total = 0.0;
-    for (int i = 0; i < 32; i++) {
-        float k = (float(i) + 0.5) / 32.0, ang = float(i) * 2.39996323;
-        vec2 o = sqrt(k) * r * vec2(cos(ang), sin(ang));
-        float w = exp(-2.0 * k);
-        sum += texture(source, uv + o / size) * w;
-        total += w;
-    }
-    fragColor = sum / total * (1.0 - smoothstep(0.2, 1.0, e)) * qt_Opacity;
+    fragColor = c * (second < 0.5 ? 1.0 : keep * qt_Opacity);
 }

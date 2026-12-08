@@ -79,6 +79,22 @@ Text {
                     capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
                     PathSvg { path: ic.soft[1] }
                 }
+                // the pictures button while its shelf is open: the front picture solid, its hills cut out
+                ShapePath {
+                    readonly property bool on: ic.filled && ic.name === "images"
+                    readonly property real k: ic.size / 20
+                    scale: Qt.size(k, k)
+                    fillColor: on ? ic.color : "transparent"; strokeColor: on ? ic.color : "transparent"; strokeWidth: 1.7 * k
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: "M6.25 6H11C12.8 6 14 7.2 14 9V13.75C14 15.55 12.8 16.75 11 16.75H6.25C4.45 16.75 3.25 15.55 3.25 13.75V9C3.25 7.2 4.45 6 6.25 6Z" }
+                }
+                ShapePath {
+                    readonly property real k: ic.size / 20
+                    scale: Qt.size(k, k)
+                    fillColor: "transparent"; strokeColor: ic.filled && ic.name === "images" ? ic.t.bg : "transparent"; strokeWidth: 1.5 * k
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: "M4 15.4L7.6 12.3C8.2 11.8 9 11.8 9.6 12.3L13 15.4" }
+                }
             }
         }
     }

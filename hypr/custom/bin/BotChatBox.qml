@@ -36,13 +36,13 @@ PkSquircle {
     implicitHeight: Math.max(50, Math.min(110, input.contentHeight + 20))
     radius: ch.boxR
     color: ch.t.bg; outlined: true; strokeColor: input.activeFocus ? ch.t.veil(0.22) : ch.t.stroke
-    Behavior on color { ColorAnimation { duration: 150 } }
+    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
     RowLayout {
         anchors.fill: parent; anchors.margins: 6; spacing: 8
-        Rectangle {   // dictating: drop it
+        PkSquircle {   // dictating: drop it
             visible: ch.voxHere
-            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: ch.rInner
-            color: voxDropMa.containsMouse ? ch.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: height / 2
+            color: voxDropMa.containsMouse ? ch.t.hover : ch.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Behavior on color { ColorAnimation { duration: ch.t.dFast } }
             PkIcon { sys: ch.sys; anchors.centerIn: parent; size: 18; name: "x"; active: voxDropMa.containsMouse
                      color: voxDropMa.containsMouse ? ch.t.fg : ch.t.muted }
@@ -65,11 +65,14 @@ PkSquircle {
             }
             Flickable {
                 id: inputScroll; anchors.fill: parent; clip: true
+                layer.enabled: inputScroll.contentHeight > inputScroll.height + 1
+                layer.effect: PkScrollFade { flick: inputScroll; len: 18 }
                 visible: !ch.voxHere
                 contentWidth: width; contentHeight: Math.max(height, input.contentHeight)
                 TextEdit {
                     id: input; focus: true; width: inputScroll.width; y: Math.max(0, (inputScroll.height - contentHeight) / 2); height: contentHeight
-                    color: ch.sys.colFg; font { family: ch.sys.fontBody; pixelSize: 13 }
+                    color: marks.needed ? "transparent" : ch.sys.colFg; font { family: ch.sys.fontBody; pixelSize: 13 }
+                    cursorDelegate: Rectangle { width: 1.5; color: ch.sys.colFg; visible: input.cursorVisible }
                     wrapMode: TextEdit.Wrap; selectByMouse: true
                     onCursorRectangleChanged: {
                         if (cursorRectangle.y + cursorRectangle.height > inputScroll.contentY + inputScroll.height) inputScroll.contentY = cursorRectangle.y + cursorRectangle.height - inputScroll.height;
@@ -81,17 +84,18 @@ PkSquircle {
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) { ch.doSend(); event.accepted = true; }
                     }
                 }
+                PkInputMarks { id: marks; edit: input; ink: ch.sys.colFg }
                 Text { anchors.verticalCenter: parent.verticalCenter; visible: !input.text
                        text: ch.placeholder; color: ch.sys.colMuted
                        font { family: ch.sys.fontBody; pixelSize: 13 } }
             }
         }
-        Rectangle {   // the mic; while it listens, a white check that ends it
+        PkSquircle {   // the mic; while it listens, a white check that ends it
             readonly property bool rec: ch.voxHere && ch.sys.voxState === "listening"
             readonly property bool wait: ch.voxHere && ch.sys.voxState === "transcribing"
-            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: ch.rInner
+            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: height / 2
             color: rec ? (micMa.containsMouse ? Qt.darker(ch.t.on, 1.08) : ch.t.on)
-                       : (micMa.containsMouse ? ch.t.hover : "transparent")   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                       : (micMa.containsMouse ? ch.t.hover : ch.t.veil(0))   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Behavior on color { ColorAnimation { duration: ch.t.dFast } }
             PkIcon { sys: ch.sys; anchors.centerIn: parent; size: 18
                      name: parent.rec || parent.wait ? "check" : "microphone"; active: parent.rec || micMa.containsMouse
@@ -106,7 +110,7 @@ PkSquircle {
             readonly property bool stop: ch.canStop && !ready
             Layout.preferredWidth: 34; Layout.preferredHeight: 34; radius: 17
             color: ready || stop ? ch.sys.colFg : ch.t.control
-            Behavior on color { ColorAnimation { duration: 150 } }
+            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
             PanaceaClaudeIcon { anchors.centerIn: parent; width: 18; height: 18; kind: "send"; visible: !parent.stop
                                 tint: parent.ready ? ch.sys.colBg : ch.sys.colMuted }
             Rectangle { anchors.centerIn: parent; visible: parent.stop; width: 11; height: 11; radius: 2.5; color: ch.sys.colBg }

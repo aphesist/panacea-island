@@ -14,7 +14,7 @@ Item {
     property int capH: 22
     implicitHeight: capH
     implicitWidth: cap.width + (label !== "" ? 8 + word.implicitWidth : 0)
-    Rectangle {
+    PkSquircle {
         id: cap
         anchors.verticalCenter: parent.verticalCenter
         height: kc.capH

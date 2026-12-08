@@ -123,17 +123,18 @@ Item {
         Flickable {
             id: scroll
             layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
-            layer.effect: PkScrollFade { flick: scroll; len: 32; headLen: scroll.under + 8 }
+            layer.effect: PkScrollFade { flick: scroll; len: 36; headLen: scroll.under + 44 }
             // up under its own header, never under the tabs
-            readonly property real under: 36 + 10
+            readonly property real under: 36 + 32   // up to just under the tabs
             Layout.topMargin: -under
-            Layout.bottomMargin: -10   // down to the box: the fade ends on its edge
+            Layout.bottomMargin: -22   // behind the box's top edge: the fade ends on it
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             contentWidth: width
             contentHeight: col.height
-            boundsBehavior: Flickable.StopAtBounds
+            boundsBehavior: Flickable.DragAndOvershootBounds
+            PkRubber {}
             // follows the conversation down while you're at the bottom (and when a line opens at the end)
             property real lastH: 0
             onContentHeightChanged: {
@@ -143,7 +144,7 @@ Item {
             Column {
                 id: col
                 width: scroll.width
-                bottomPadding: 10
+                bottomPadding: 22
                 spacing: 14
                 Item { width: 1; height: Math.max(0, scroll.under - 14) }   // the first message starts below the header
                 Repeater {
@@ -274,7 +275,7 @@ Item {
                 width: parent.width; height: 30
                 Rectangle {   // a faint wash under the pointer when it opens something
                     x: wl.live ? -6 : -8; width: wl.live ? parent.width + 12 : wlSum.x + wlSum.implicitWidth + 30; height: parent.height; radius: height / 2
-                    color: wlMa.containsMouse && wl.steps.length ? ch.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    color: wlMa.containsMouse && wl.steps.length ? ch.t.hover : ch.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
                     Behavior on color { ColorAnimation { duration: ch.t.dFast } }
                 }
                 BotOrb { id: wlOrb; instantBot: true; visible: wl.live; size: 22; store: ch.sys.orbs; clock: ch.sys.clock

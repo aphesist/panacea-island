@@ -15,7 +15,7 @@ FocusScope {
     id: view
     property var sys
     readonly property var t: sys.pk
-    implicitHeight: 680
+    implicitHeight: 680 + (sys.cardNow ? sys.cardNow.dh : 0)
     focus: true
 
     // corners (ui/DESIGN.md): a surface or row directly in the island rSurface (14), a control inside one rControl (8), pills h / 2
@@ -333,7 +333,9 @@ FocusScope {
             Rectangle {
                 id: searchBox
                 width: Math.min(360, parent.width * 0.4); height: 36; radius: height / 2
-                color: search.activeFocus ? view.t.surfaceHover : view.t.surface
+                color: view.t.bg
+                border.width: 1
+                border.color: search.activeFocus ? view.t.veil(0.22) : view.t.stroke
                 TextInput {
                     id: search
                     anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
@@ -405,7 +407,8 @@ FocusScope {
                 layer.effect: PkScrollFade { flick: list }
                 anchors.top: cols.bottom; anchors.topMargin: 4; anchors.bottom: parent.bottom
                 width: parent.width
-                clip: true; boundsBehavior: Flickable.StopAtBounds
+                clip: true; boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 reuseItems: true
                 model: procModel
                 section.property: "group"
@@ -429,7 +432,7 @@ FocusScope {
                                              opacity: nub.active || nub.hovered ? 1 : 0
                                              Behavior on opacity { NumberAnimation { duration: 260 } } }
                 }
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: prow
                     required property int index
                     required property int pid
@@ -444,7 +447,8 @@ FocusScope {
                     readonly property bool chosen: view.selPid === pid
                     readonly property real indent: child ? 30 : 0
                     width: list.width; height: child ? 30 : (sub ? 42 : 36); radius: view.boxR
-                    color: rowMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); chosen: bold white
+                    color: rowMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED"); chosen: bold white
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
 
                     // expand arrow for apps that started more than one process
                     Text {
@@ -469,8 +473,8 @@ FocusScope {
                             smooth: true; mipmap: true; asynchronous: true
                             visible: status === Image.Ready
                         }
-                        Rectangle {
-                            anchors.fill: parent; radius: width * 0.3
+                        PkSquircle {
+                            anchors.fill: parent; radius: width * 0.2237   // the app-icon corner (PkAppIcon.frag)
                             visible: icImg.status !== Image.Ready
                             color: view.t.control
                             Text { anchors.centerIn: parent; text: prow.name.charAt(0).toUpperCase(); color: view.sys.colMuted
@@ -523,7 +527,8 @@ FocusScope {
                 layer.enabled: devFlick.contentHeight > devFlick.height + 1   // the kit's scroll fade (build 10)
                 layer.effect: PkScrollFade { flick: devFlick }
                 width: 270; height: parent.height
-                contentHeight: devList.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+                contentHeight: devList.implicitHeight; clip: true; boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 Column {
                     id: devList
                     width: parent.width; spacing: 4
@@ -533,9 +538,10 @@ FocusScope {
                             id: dev
                             required property string modelData
                             width: devList.width; height: 66; radius: view.boxR
-                            color: devMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            color: devMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                            Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                             readonly property bool cur: view.device === modelData
-                            Rectangle {
+                            PkSquircle {
                                 x: view.t.side; anchors.verticalCenter: parent.verticalCenter; width: 70; height: 44; radius: view.rInner
                                 color: "transparent"   // build 7: on black
                                 TasksChart { anchors.fill: parent; anchors.margins: 3; grid: false
@@ -572,7 +578,7 @@ FocusScope {
                                text: view.devPart(view.device); color: view.sys.colFg; font { pixelSize: 14; family: view.sys.fontBody } }
                         Text { anchors.bottom: parent.bottom; text: view.devValue(view.device); color: view.sys.colMuted; font { pixelSize: 12; family: view.sys.fontFam } }
                     }
-                    Rectangle {
+                    PkSquircle {
                         width: parent.width; height: view.device === "cpu" ? 220 : 270; radius: view.rInner; color: "transparent"   // build 7: chart on black
                         TasksChart { anchors.fill: parent; anchors.margins: 6; gridColor: view.t.divider
                                      values: view.devHist(view.device); values2: view.devHist2(view.device); max: view.devMax(view.device) }
@@ -624,7 +630,9 @@ FocusScope {
             Rectangle {
                 id: unitSearch
                 width: Math.min(360, parent.width * 0.4); height: 36; radius: height / 2
-                color: unitInput.activeFocus ? view.t.surfaceHover : view.t.surface
+                color: view.t.bg
+                border.width: 1
+                border.color: unitInput.activeFocus ? view.t.veil(0.22) : view.t.stroke
                 TextInput {
                     id: unitInput
                     anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
@@ -642,7 +650,8 @@ FocusScope {
                 layer.enabled: unitList.contentHeight > unitList.height + 1   // the kit's scroll fade (build 10)
                 layer.effect: PkScrollFade { flick: unitList }
                 anchors.top: unitSearch.bottom; anchors.topMargin: 12; anchors.bottom: parent.bottom
-                width: parent.width; clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
+                width: parent.width; clip: true; spacing: 2; boundsBehavior: Flickable.DragAndOvershootBounds
+                PkRubber {}
                 model: unitModel
                 section.property: "scope"
                 section.delegate: Item {
@@ -659,7 +668,7 @@ FocusScope {
                                              opacity: nub3.active || nub3.hovered ? 1 : 0
                                              Behavior on opacity { NumberAnimation { duration: 260 } } }
                 }
-                delegate: Rectangle {
+                delegate: PkSquircle {
                     id: urow
                     required property string scope
                     required property string unit
@@ -668,7 +677,8 @@ FocusScope {
                     required property string desc
                     readonly property var modelData: ({ scope: scope, unit: unit, active: active, sub: sub, desc: desc })
                     width: unitList.width; height: 44; radius: view.boxR
-                    color: uMa.containsMouse ? view.t.hover : "transparent"   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    color: uMa.containsMouse ? view.t.hover : view.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
+                    Behavior on color { ColorAnimation { duration: PkMotion.hover } }
                     MouseArea { id: uMa; anchors.fill: parent; hoverEnabled: true }
                     Rectangle { x: view.t.side + 6; anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5   // centred in the icon column
                                 color: urow.modelData.active === "active" ? view.sys.colFg

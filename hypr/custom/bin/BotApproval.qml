@@ -76,7 +76,7 @@ PkSquircle {
             }
         }
         Item { width: 1; height: 12 }
-        Rectangle {
+        PkSquircle {
             visible: a.command !== ""
             width: parent.width; height: cmd.implicitHeight + 18; radius: a.t.concentric(a.t.rSurface, a.inset)
             color: a.flat ? a.t.surface : a.t.scrim

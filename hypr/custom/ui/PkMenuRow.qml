@@ -24,7 +24,7 @@ Item {
     readonly property int textX: edge + lead + (iconCol ? 16 + 10 : 0)
     signal clicked()
     signal hovered()
-    PkHoverWash { sys: mr.sys; radius: mr.t.rControl; tone: mr.t.hoverPill; hovered: mr.hot && mr.enabled }
+    PkHoverWash { sys: mr.sys; radius: mr.t.concentric(mr.t.rSurface, mr.edge); tone: mr.t.hoverPill; hovered: mr.hot && mr.enabled }
     PkIcon { sys: mr.sys; visible: mr.checked && mr.lead > 0; x: mr.edge - 1; anchors.verticalCenter: parent.verticalCenter
              name: "check"; size: 16; active: true; color: mr.t.fg }
     PkIcon {
@@ -38,6 +38,7 @@ Item {
         text: mr.text; elide: Text.ElideRight
         color: !mr.enabled ? mr.t.faint : mr.danger ? mr.t.accentText : mr.checked || mr.hot ? mr.t.fg : mr.t.soft
         font { family: mr.t.font; pixelSize: mr.t.tLabel; weight: mr.checked ? Font.Bold : Font.Normal }
+        Behavior on color { ColorAnimation { duration: mr.t.dFast } }
     }
     Text {
         id: hintText
