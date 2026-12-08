@@ -51,6 +51,8 @@ for f in "$HERE"/panacea/scripts/custom/*; do put "${f#$HERE/}" "$CFG/${f#$HERE/
 say "Bot faces for the Bots tab (orb2 frames, ~/.local/share/panacea-island/orbs)"
 mkdir -p "$DATA/panacea-island/orbs"
 tar -C "$DATA/panacea-island/orbs" -xJf "$HERE/data/orbs.tar.xz"
+say "Grok's avatar clips (~/.local/share/panacea-private/grok-clips.json, read by GrokData.qml)"
+put data/grok-clips.json "$DATA/panacea-private/grok-clips.json"
 command -v node >/dev/null || echo "  note: the Bots tab's link to boopis needs Node.js (pacman -S nodejs)"
 
 say "panacea-island command (~/.local/bin): what the launchers and file links call"

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "BotOrbGrok.js" as Gk
 
-// Loads the Grok engine's private clip data (never part of the public repo) once for the whole shell:
+// Loads the Grok engine's clip data (data/grok-clips.json in the repo, put there by install.sh) once for the whole shell:
 // ~/.local/share/panacea-private/grok-clips.json. Missing or unreadable: nothing happens (ready stays false and every
 // BotOrb keeps `grammar` off). BotOrb instantiates this only while grammar is wanted and the data is not loaded.
 Item {

@@ -1,5 +1,5 @@
 .pragma library
-// The Grok avatar engine (our own implementation). The recorded clip + state data is NOT in this repo: it is loaded at
+// The Grok avatar engine (our own implementation). The clip + state data (data/grok-clips.json, put in place by install.sh) is loaded at
 // runtime from ~/.local/share/panacea-private/grok-clips.json via setData(); without it ready() stays false and BotOrb keeps
 // its grammar off. Shape of the engine:
 // a sphere with two eye capsules living ON the sphere, a keyframed rotation / offset / squash / zoom per clip, an
