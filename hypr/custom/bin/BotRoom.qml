@@ -86,6 +86,7 @@ Item {
 
         // ‹  room / round · bots (or who's working)          member orbs
         RowLayout {
+            z: 2   // floats over the thread
             Layout.fillWidth: true
             Layout.preferredHeight: 36
             spacing: 8
@@ -119,7 +120,11 @@ Item {
         Flickable {
             id: scroll
             layer.enabled: scroll.contentHeight > scroll.height + 1   // the kit's scroll fade (build 10)
-            layer.effect: PkScrollFade { flick: scroll }
+            layer.effect: PkScrollFade { flick: scroll; len: 32; headLen: scroll.under + 8 }
+            // up under its own header, never under the tabs
+            readonly property real under: 36 + 10
+            Layout.topMargin: -under
+            Layout.bottomMargin: -10   // down to the box: the fade ends on its edge
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -134,7 +139,9 @@ Item {
             Column {
                 id: col
                 width: scroll.width
+                bottomPadding: 10
                 spacing: 14
+                Item { width: 1; height: Math.max(0, scroll.under - 14) }   // the first message starts below the header
                 Repeater {
                     model: rm.log
                     delegate: Column {

@@ -1,3 +1,4 @@
+// panacea-local motion v1
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -83,7 +84,7 @@ Item {
         opacity: view.pg === name ? 1 : 0
         visible: opacity > 0.01
         enabled: view.pg === name
-        Behavior on opacity { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.soft } }
     }
 
     // ------------------------------------------------------------ main
@@ -397,7 +398,7 @@ Item {
                     color: stopMa.containsMouse ? Qt.lighter(view.t.accent, 1.15) : view.t.accent
                     scale: stopMa.pressed ? 0.97 : 1
                     Behavior on color { ColorAnimation { duration: view.t.dFast } }
-                    Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                     Rectangle { anchors.centerIn: parent; width: 11; height: 11; radius: 3; color: "white" }
                     MouseArea { id: stopMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: view.sys.toggleRecord() }
@@ -484,7 +485,7 @@ Item {
                         readonly property bool cur: index === quickCard.pageIx
                         width: cur ? 14 : 5; height: 5; radius: 2.5
                         color: cur ? view.t.fg : dotMa.containsMouse ? view.t.soft : view.t.dotOff
-                        Behavior on width { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
+                        Behavior on width { NumberAnimation { duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                         Behavior on color { ColorAnimation { duration: view.t.dFast } }
                         MouseArea { id: dotMa; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: quickCard.go(index) }

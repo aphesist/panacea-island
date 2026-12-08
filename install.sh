@@ -79,6 +79,10 @@ systemctl --user daemon-reload
 systemctl --user enable --now panacea-portal-patch.path
 systemctl --user enable --now panacea-vault-patch.path   # re-hooks vault.sh into the Proton Pass bridge after Panacea updates
 systemctl --user enable --now panacea-screens-patch.path   # re-applies the round-2 screens to Panacea's views after updates
+python3 -I "$CFG/hypr/custom/bin/motion-patch.py" || true
+systemctl --user enable --now panacea-motion-patch.path   # Apple springs and the shaders, re-applied after updates
+python3 -I "$CFG/hypr/custom/bin/app-icons.py" || true   # one icon shape for every app (--undo to revert)
+systemctl --user enable --now panacea-app-icons.path
 
 say "Patching Panacea"
 python3 -I "$CFG/hypr/custom/bin/portal-patch.py" || echo "  patch skipped (see the message above) - Panacea stays as it was"

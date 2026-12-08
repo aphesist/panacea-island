@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Layouts
 import "PkNav.js" as Nav
@@ -11,6 +12,10 @@ Item {
     property var sys
     readonly property var t: sys.pk
     readonly property bool blocked: sys.recPickActive || sys.voxActive
+    property real rTL: 0   // the capsule's corners, for the charging light
+    property real rTR: 0
+    property real rBL: 0
+    property real rBR: 0
 
     // build 7: navigation memory (PkNav.js) - this item is always loaded, so it is the one
     // place that sees every page change; the viewer uses it to go back where it came from
@@ -70,25 +75,39 @@ Item {
         }
     }
 
-    // ---- charger plugged in / battery low (15 %): one line, the percentage in dot-matrix-like weight.
-    // The wave behind it is the shell's (acWave: white charging, red when low).
+    // ---- charger plugged in / battery low (15 %): a liquid light fills the pill (ui/PkCharge.qml), the
+    // bolt springs in and the percentage counts up with it.
+    PkCharge {
+        id: charge
+        anchors.fill: parent
+        on: tt.sys.acToastActive && !tt.blocked
+        low: tt.sys.acToastKind === "lowbatt"
+        level: tt.sys.batteryPct / 100
+        still: !!tt.sys.noMotion
+        rTL: tt.rTL; rTR: tt.rTR; rBL: tt.rBL; rBR: tt.rBR
+        closed: tt.rTL > 0.5
+    }
     RowLayout {
+        id: chargeRow
         readonly property bool low: tt.sys.acToastKind === "lowbatt"
+        readonly property int pct: low ? tt.sys.batteryPct : Math.round(Math.min(charge.fill / charge.target, 1) * tt.sys.batteryPct)
+        onVisibleChanged: if (visible && !tt.sys.noMotion) pop.restart()
         anchors.centerIn: parent
         spacing: tt.t.s2
         visible: tt.sys.acToastActive && !tt.blocked && !tt.critShown
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: tt.t.dFast } }
-        PkIcon { sys: tt.sys; Layout.alignment: Qt.AlignVCenter; filled: true; size: tt.t.iMd
+        PkIcon { id: bolt; sys: tt.sys; Layout.alignment: Qt.AlignVCenter; filled: true; size: tt.t.iMd
                  name: parent.low ? "battery-warning" : "lightning"
-                 color: parent.low ? tt.t.accentText : tt.t.fg }
+                 color: parent.low ? tt.t.accentText : tt.t.fg
+                 NumberAnimation { id: pop; target: bolt; property: "scale"; from: 0.2; to: 1; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
         Text { Layout.alignment: Qt.AlignVCenter
                text: parent.low ? "Low battery" : "Charging"
                color: parent.low ? tt.t.accentText : tt.t.fg
                font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.DemiBold } }
         Text { Layout.alignment: Qt.AlignVCenter
-               text: tt.sys.batteryPct + "%"
-               color: parent.low ? tt.t.accentText : tt.t.soft
+               text: chargeRow.pct + "%"
+               color: parent.low ? tt.t.accentText : tt.t.fg
                font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.DemiBold } }
     }
 
@@ -199,7 +218,7 @@ Item {
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, tt.sys.osdValue)); height: parent.height; radius: 3
                 color: tt.sys.osdMuted ? tt.t.faint : tt.t.on
-                Behavior on width { NumberAnimation { duration: tt.t.dFast; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: tt.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                 Behavior on color { ColorAnimation { duration: tt.t.dFast } }
             }
         }

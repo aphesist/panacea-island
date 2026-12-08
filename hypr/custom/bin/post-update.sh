@@ -26,10 +26,17 @@ while IFS= read -r new; do
 done < <(find . -name '*.panacea-new*' -printf '%P\n' | sort -V)
 
 failed=""
-for p in portal vpn claude-tools chat auth lock vault screens; do
+for p in portal vpn claude-tools chat auth lock vault screens motion; do
     [ -f "$B/$p-patch.py" ] || continue
     python3 -I "$B/$p-patch.py" || failed="$failed $p"
 done
+# a patched file must keep its original beside it, or the next patch version refuses it
+for new in "$bk"/*.qml.panacea-new*; do
+    [ -f "$new" ] || continue
+    f="$(basename "${new%.panacea-new*}")"
+    grep -q 'panacea-local portal patch' "$f" && [ ! -f "$f.pristine" ] && cp "$new" "$f.pristine"
+done
+[ -f "$B/app-icons.py" ] && python3 -I "$B/app-icons.py"   # Panacea reinstalls its launcher entries
 echo "post-update: took $adopted new files${failed:+, failed:$failed}"
 [ -n "$failed" ] && command -v notify-send >/dev/null && notify-send "Update" "Some island patches did not apply:$failed"
 exit 0

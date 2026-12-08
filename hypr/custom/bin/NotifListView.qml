@@ -1,3 +1,4 @@
+// panacea-local motion v1
 pragma ComponentBehavior: Bound
 import QtQuick
 
@@ -46,7 +47,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: view.t.dBase } }
             remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: view.t.dFast } }
-            displaced: Transition { NumberAnimation { property: "y"; duration: view.t.dBase; easing.type: Easing.OutCubic } }
+            displaced: Transition { NumberAnimation { property: "y"; duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
             delegate: PkNotifCard {
                 required property int index
                 required property int nId

@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch the shell's screens that motion-patch.py changes
+
+[Path]
+PathChanged=%h/.config/panacea/shell.qml
+PathChanged=%h/.config/panacea/ControlsView.qml
+PathChanged=%h/.config/panacea/SetMotion.qml
+PathChanged=%h/.config/panacea/HomeView.qml
+PathChanged=%h/.config/panacea/VERSION
+
+[Install]
+WantedBy=default.target

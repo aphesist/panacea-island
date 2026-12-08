@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 
 // DEPRECATED (round 3): use PkMenuSelect (same options / value / picked API) or PkPictureChoice. Kept only so
@@ -23,8 +24,8 @@ Rectangle {
         x: sg.active ? segRow.x + sg.active.x : 3
         width: sg.active ? sg.active.width : 0
         color: sg.t.selected
-        Behavior on x { NumberAnimation { duration: sg.t.dSlow; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: sg.t.dSlow; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: sg.t.dSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
+        Behavior on width { NumberAnimation { duration: sg.t.dSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
     }
     Row {
         id: segRow

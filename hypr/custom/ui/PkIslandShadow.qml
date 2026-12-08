@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Effects
 
@@ -24,7 +25,7 @@ Item {
     scale: card.scale
     opacity: card.visible ? lift * card.opacity : 0
     visible: opacity > 0.01
-    Behavior on lift { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+    Behavior on lift { NumberAnimation { duration: 280; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
 
     Item {
         anchors.fill: parent

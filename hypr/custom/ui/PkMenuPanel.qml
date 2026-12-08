@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 
 // Panacea kit - the pop-up menu surface every menu shares (PkMenuSelect, PkMenu; DESIGN.md
@@ -54,8 +55,8 @@ PkSquircle {
     visible: opacity > 0.01
     opacity: shown ? 1 : 0
     scale: shown ? 1 : 0.97
-    Behavior on opacity { NumberAnimation { duration: menu.shown ? 120 : 90; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: menu.shown ? 120 : 90; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.soft } }
+    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
 
     function islandOf() {
         var b = null;

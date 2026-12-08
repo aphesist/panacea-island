@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v124"
+VERSION = "v126"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -295,7 +295,7 @@ SHELL = [
      '    onGlowNowChanged: if (glowNow) glowLast = glowNow\n'
      '    function glowStart(id, colors, ttl) {\n'
      '        var list = String(colors || "").split(/[ ,]+/).filter(function (c) { return /^#?[0-9a-fA-F]{6}$/.test(c); })\n'
-     '                       .map(function (c) { return c.charAt(0) === "#" ? c : "#" + c; }).slice(0, 3);\n'
+     '                       .map(function (c) { return c.charAt(0) === "#" ? c : "#" + c; }).slice(0, 4);\n'
      '        if (!list.length) list = ["#ffffff"];\n'
      '        var e = Object.assign({}, glowExternal);\n'
      '        e[String(id || "agent")] = { colors: list, at: Date.now(), until: Date.now() + Math.max(5, ttl || 900) * 1000 };\n'
@@ -742,26 +742,10 @@ MOTION = [
             on: page.sys.cfg.glowAgents
             onToggled: value => { page.sys.cfg.glowAgents = value; page.sys.saveCfg(); }
         }
-        SetPick {
-            sys: page.sys
-            visible: page.sys.cfg.glowEnabled
-            label: "Animation"
-            visibleRows: 6
-            value: ({ loop: "standard", sweep: "standard", bounce: "pingpong" })[page.sys.cfg.glowStyle] || page.sys.cfg.glowStyle
-            options: [
-                { id: "standard",  text: "Standard: one stroke, end to end" },
-                { id: "pingpong",  text: "Ping-pong: there and back" },
-                { id: "symmetric", text: "Symmetric: from the bottom, up both sides" },
-                { id: "converge",  text: "Converge: from both ends to the bottom" },
-                { id: "breathing", text: "Breathing: the whole outline" },
-                { id: "wave",      text: "Wave: a soft band flowing round" }
-            ]
-            onPicked: id => { page.sys.cfg.glowStyle = id; page.sys.saveCfg(); }
-        }
         SetSlider {
             sys: page.sys
             visible: page.sys.cfg.glowEnabled
-            label: "Speed (one lap)"
+            label: "Speed"
             from: 700; to: 4000; step: 100
             value: page.sys.cfg.glowLap
             suffix: "ms"
@@ -784,6 +768,21 @@ MOTION = [
         SetToggle {
             sys: page.sys
             label: page.sys.tr("Уменьшить анимацию")"""),
+    ('        SetButton {\n            sys: page.sys\n            text: page.detailsOpen ? page.sys.tr("Скрыть подробности") : page.sys.tr("Подробные настройки")\n            onClicked: page.detailsOpen = !page.detailsOpen\n        }\n\n        // Ползунки при выключенном движении не прячем, а гасим: иначе\n        // карточка схлопывается и настройки будто исчезают насовсем.\n        SetSlider {\n            sys: page.sys\n            visible: page.detailsOpen\n            enabled: !page.sys.cfg.reduceMotion\n            opacity: enabled ? 1 : 0.4\n            label: page.sys.tr("Движение (размер и положение)")\n            from: 80; to: 900; step: 10\n            value: page.sys.cfg.animMove\n            suffix: "ms"\n            onMoved: v => { page.sys.cfg.animMove = v; page.sys.saveCfg(); }\n        }\n\n        SetSlider {\n            sys: page.sys\n            visible: page.detailsOpen\n            enabled: !page.sys.cfg.reduceMotion\n            opacity: enabled ? 1 : 0.4\n            label: page.sys.tr("Плавное появление и цвет")\n            from: 40; to: 600; step: 10\n            value: page.sys.cfg.animFade\n            suffix: "ms"\n            onMoved: v => { page.sys.cfg.animFade = v; page.sys.saveCfg(); }\n        }\n\n        SetSlider {\n            sys: page.sys\n            visible: page.detailsOpen\n            enabled: !page.sys.cfg.reduceMotion\n            opacity: enabled ? 1 : 0.4\n            label: page.sys.tr("Реакция на наведение")\n            from: 20; to: 400; step: 10\n            value: page.sys.cfg.animHover\n            suffix: "ms"\n            onMoved: v => { page.sys.cfg.animHover = v; page.sys.saveCfg(); }\n        }\n\n        SetSlider {\n            sys: page.sys\n            visible: page.detailsOpen\n            enabled: !page.sys.cfg.reduceMotion\n            opacity: enabled ? 1 : 0.4\n            label: page.sys.tr("Отскок")\n            from: 0; to: 100; step: 1\n            value: page.sys.cfg.animBounce\n            suffix: "%"\n            onMoved: v => { page.sys.cfg.animBounce = v; page.sys.saveCfg(); }\n        }\n\n        Text {\n            Layout.fillWidth: true\n            visible: page.detailsOpen\n            text: page.sys.tr("Bounce — насколько смоделированный осциллятор перелетает цель, прежде чем осесть на ней.")\n            color: page.sys.colMuted\n            wrapMode: Text.WordWrap\n            font { family: page.sys.fontBody; pixelSize: page.sys.fontSize - 4 }\n        }\n',
+     """        SetPick {   // """ + TAG + """: Apple's three springs, for the island and the windows (PkMotion.qml)
+            sys: page.sys
+            enabled: !page.sys.cfg.reduceMotion
+            opacity: enabled ? 1 : 0.4
+            label: "Motion"
+            value: PkMotion.preset
+            options: [
+                { id: "smooth", text: "Smooth" },
+                { id: "snappy", text: "Snappy" },
+                { id: "bouncy", text: "Bouncy" }
+            ]
+            onPicked: id => PkMotion.set(id)
+        }
+""")
 ]
 
 
@@ -3692,6 +3691,61 @@ SHELL += [
     ('readonly property color colHover:  Qt.rgba(colFg.r, colFg.g, colFg.b, 0.10)',
      'readonly property color colHover:  Qt.rgba(colFg.r, colFg.g, colFg.b, 0.12)'),
 ]
+
+# ---- v126: the charging light and its glow around the island; the charger's old wave canvas is off.
+SHELL += [
+    ("        if (!cfg.glowEnabled) return null;\n",
+     "        if (!cfg.glowEnabled) return null;\n"
+     "        if (chargeGlow) return chargeGlow;\n"),
+    ('    property var glowLast: ["#ffffff"]',
+     '    property var chargeGlow: null   ' + TAG + ': a few seconds of green round the edge on plugging in\n'
+     '    function chargePulse() { chargeGlow = ["#38f27e", "#0fd6b0", "#b6ff6a"]; chargeGlowTimer.restart(); }\n'
+     '    Timer { id: chargeGlowTimer; interval: 2200; onTriggered: root.chargeGlow = null }\n'
+     '    property var glowLast: ["#ffffff"]'),
+    ("if (root.acOnline && !root.acPrev && root.isLaptop) root.showAcToast();",
+     "if (root.acOnline && !root.acPrev && root.isLaptop) { root.showAcToast(); root.chargePulse(); }"),
+    ("            id: acWave\n            anchors.fill: parent\n            z: 1\n            visible: root.acToastActive\n",
+     "            id: acWave\n            anchors.fill: parent\n            z: 1\n            visible: false   " + TAG + ": PkCharge, in IslandToasts\n"),
+    ("IslandToasts { id: islandToasts; osdHooked: true; sys: root; anchors.fill: parent; z: 110 }",
+     "IslandToasts { id: islandToasts; osdHooked: true; sys: root; anchors.fill: parent; z: 110\n"
+     "                       rTL: capsule.topLeftRadius; rTR: capsule.topRightRadius; rBL: capsule.bottomLeftRadius; rBR: capsule.bottomRightRadius }"),
+]
+
+
+# ---- v127: owner: leaving Files / Tasks / Settings, the notch's side curves were drawn late (a
+# timer waited a whole move). They now travel with the island and grow as it reaches the edge, its
+# edge corners flattening at the same rate: one shape all the way down.
+SHELL += [
+    ("        !(root.settingsMode || root.wallsOpen || root.pillHidden)\n",
+     "        !(root.wallsOpen || root.pillHidden)   " + TAG + "\n"),
+    ("        topLeftRadius:     morphTL.value   " + TAG + "\n"
+     "        topRightRadius:    morphTR.value\n"
+     "        bottomLeftRadius:  morphBL.value\n"
+     "        bottomRightRadius: morphBR.value\n",
+     "        // " + TAG + ": 0 while the island is 40 px or more off its edge, 1 once it sits on it\n"
+     "        readonly property real landed: !root.notchOn ? 1 : Math.max(0, Math.min(1, 1 - Math.max(anchors.topMargin,\n"
+     "                anchors.bottomMargin, anchors.leftMargin, anchors.rightMargin) / 40))\n"
+     "        readonly property real landR: 26 * (1 - landed)\n"
+     "        readonly property real flareR: Math.round(root.cornerRv * landed)\n"
+     "        topLeftRadius:     Math.max(morphTL.value, landR)\n"
+     "        topRightRadius:    Math.max(morphTR.value, landR)\n"
+     "        bottomLeftRadius:  Math.max(morphBL.value, landR)\n"
+     "        bottomRightRadius: Math.max(morphBR.value, landR)\n"),
+    ("        r: root.cornerR\n", "        r: capsule.flareR\n", "all"),
+    ("origin.y: root.cornerR / 2\n", "origin.y: capsule.flareR / 2\n", "all"),
+    ("         : root.pillAtBottom ? parent.height - height : 0\n",
+     "         : root.pillAtBottom ? capsule.y + capsule.height - height : capsule.y\n", "all"),
+    ("        flare: root.cornerR\n", "        flare: capsule.flareR\n"),
+    ("root.cornersOn && !root.settingsMode && root.notchOn   ",
+     "root.cornersOn && !root.settingsMode && root.notchOn && capsule.landed > 0.99   "),
+]
+# the travel to and from the edge moves with the size springs, not behind them
+SHELL += [
+    ("        Behavior on anchors.%sMargin {\n            NumberAnimation { duration: root.animMs; easing.type: Easing.InOutCubic }\n" % e,
+     "        Behavior on anchors.%sMargin {\n            NumberAnimation { duration: root.animMs; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve }\n" % e)
+    for e in ("left", "right", "top", "bottom")
+]
+
 
 def plan(path, repl):
     """-> (new text, pristine text to save or None), or None if an anchor is missing."""

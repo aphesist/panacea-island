@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for newly installed apps (app-icons.py)
+
+[Path]
+PathChanged=/usr/share/applications
+
+[Install]
+WantedBy=default.target

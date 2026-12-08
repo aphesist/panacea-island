@@ -1,3 +1,4 @@
+// panacea-local motion v1
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -222,7 +223,7 @@ Item {
                 text: view.done ? (view.history.length ? view.history[0].e + " =" : "") : (view.expr === "" ? "0" : view.expr)
                 color: view.done ? view.t.muted : view.expr === "" ? view.t.faint : view.t.fg
                 font { family: view.t.font; pixelSize: view.done ? view.t.tEmph : 22 }
-                Behavior on font.pixelSize { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
+                Behavior on font.pixelSize { NumberAnimation { duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
             }
             Text {
                 id: resText
@@ -232,7 +233,7 @@ Item {
                 color: view.copied ? view.t.soft : view.done ? view.t.fg : view.t.muted
                 fontSizeMode: Text.HorizontalFit; minimumPixelSize: 16
                 font { family: view.t.font; pixelSize: view.done ? view.t.tDisplay : 24; weight: view.done ? Font.Medium : Font.Normal }
-                Behavior on font.pixelSize { NumberAnimation { duration: view.t.dBase; easing.type: Easing.OutCubic } }
+                Behavior on font.pixelSize { NumberAnimation { duration: view.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
             }
             PkHoverWash { sys: view.sys; z: -1; radius: view.t.rSurface; hovered: copyMa.containsMouse && view.shown !== "" }
             MouseArea {
@@ -269,7 +270,7 @@ Item {
                          : ma.containsMouse ? view.t.surfaceHover : kind === "fn" ? view.t.surfaceLow : view.t.surface
                     scale: down ? 0.97 : 1
                     Behavior on color { ColorAnimation { duration: view.t.dFast } }
-                    Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                     PkIcon { sys: view.sys; anchors.centerIn: parent; visible: !!key.modelData.icon; name: key.modelData.icon || "circle"
                              size: view.t.iMd
                              color: key.opNext ? view.t.onInk : key.kind === "fn" ? view.t.soft : view.t.fg }

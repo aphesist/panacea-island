@@ -1,0 +1,8 @@
+[Unit]
+Description=Give every launcher app the same icon shape
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 5
+ExecStart=/usr/bin/python3 -I %h/.config/hypr/custom/bin/app-icons.py

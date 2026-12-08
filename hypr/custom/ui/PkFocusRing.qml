@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Shapes
 import "PkSquircle.js" as Sq
@@ -19,7 +20,7 @@ Item {
     property bool shown: true
     opacity: shown ? 1 : 0
     visible: opacity > 0.01
-    Behavior on opacity { NumberAnimation { duration: fr.t.dFast; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: fr.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.soft } }
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer

@@ -1,0 +1,8 @@
+[Unit]
+Description=Apply the island's motion springs to the shell's screens
+After=panacea-portal-patch.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.config/hypr/custom/bin/motion-patch.py

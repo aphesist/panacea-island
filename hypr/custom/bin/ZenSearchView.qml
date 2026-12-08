@@ -1,3 +1,4 @@
+// panacea-local motion v1
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -439,7 +440,7 @@ FocusScope {
                         width: 16; height: 16
                         antialiasing: true
                         preferredRendererType: Shape.CurveRenderer
-                        RotationAnimation on rotation { id: claudeSpin; running: false; from: 0; to: 360; duration: 650; easing.type: Easing.OutCubic }
+                        RotationAnimation on rotation { id: claudeSpin; running: false; from: 0; to: 360; duration: 650; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve }
                         ShapePath {
                             scale: Qt.size(16 / 24, 16 / 24)
                             strokeWidth: -1

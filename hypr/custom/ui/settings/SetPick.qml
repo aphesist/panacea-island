@@ -1,3 +1,4 @@
+// panacea-local motion v1
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -66,7 +67,7 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "caret-down"; size: 12; color: pick.t.muted
                 rotation: pick.open ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: pick.t.dBase; easing.type: Easing.OutCubic } }
+                Behavior on rotation { NumberAnimation { duration: pick.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
             }
             MouseArea {
                 id: headMa
@@ -88,7 +89,7 @@ ColumnLayout {
         radius: pick.t.rControl
         color: pick.t.surfaceLow
         // (a Rectangle: it animates its height every frame; at r 8 G2 makes no visible difference)
-        Behavior on Layout.preferredHeight { NumberAnimation { duration: pick.t.dBase; easing.type: Easing.OutCubic } }
+        Behavior on Layout.preferredHeight { NumberAnimation { duration: pick.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
 
         Rectangle {
             visible: pick.searchable

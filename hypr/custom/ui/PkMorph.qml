@@ -27,8 +27,8 @@ FrameAnimation {
     property bool still: false       // Reduce motion: jump straight to the target
     property bool _ready: false
 
-    readonly property real omega: 5000 / Math.max(16, ms)            // rad/s: ~95% at ms
-    readonly property real zeta: Math.max(0.3, 1 - 1.3 * bounce)     // damping ratio
+    readonly property real omega: 7854 / Math.max(16, ms)            // rad/s: ms 625 = Apple's 0.5 s spring
+    readonly property real zeta: Math.max(0.3, 1 - bounce)           // damping ratio, as SwiftUI's bounce
 
     function snap() { m.value = m.to; m.velocity = 0; m.running = false; }
 

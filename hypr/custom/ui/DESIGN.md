@@ -390,3 +390,9 @@ Hover is ONLY the pill behind the control (PkHoverWash). No heavier icon, no fil
 
 ## Icon weight (2026-12-07)
 Every Fluent glyph, outline or filled, is drawn as its own shape widened by size*0.017 (the dense gauge 0.005), the same way in both states (nothing moves on selection). Claude = the official spark, stroked heavier when selected; Zen = its about-logo.svg rings (graduated), heavier when selected. Both are drawn in PkIcon, not baked.
+
+## Motion, glow, glass, app tiles (2026-12-08)
+- Motion: ui/PkMotion.qml, Apple smooth / snappy / bouncy; bin/motion-patch.py applies it to every screen except the lock screen's.
+- Glow (IslandGlow + shaders/PkGlow.frag): follows the island's own outline (48 points), short reach, fades in down the left notch curve and out up the right.
+- Charging: PkCharge + shaders/PkCharge.frag. Scroll fade: shaders/PkEdgeBlur.frag (glass).
+- App icons: bin/app-icons.py gives every app one G2 tile (--undo reverts).

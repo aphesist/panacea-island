@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Layouts
 
@@ -15,7 +16,7 @@ Item {
     onActiveChanged: if (active) { anim.stop(); fill = 0; anim.from = 0; anim.to = level; anim.start(); }
     onLevelChanged: if (active) { anim.stop(); anim.from = fill; anim.to = level; anim.start(); }
     onFillChanged: cv.requestPaint()
-    NumberAnimation { id: anim; target: ring; property: "fill"; duration: ring.sys.noMotion ? 0 : 900; easing.type: Easing.OutCubic }
+    NumberAnimation { id: anim; target: ring; property: "fill"; duration: ring.sys.noMotion ? 0 : 900; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve }
     Canvas {
         id: cv
         anchors.fill: parent

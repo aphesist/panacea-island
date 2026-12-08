@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 
 // build 7 (Task manager B): PkLoadBar, a load column = a 5 px bar + the number, ending on the cell's right
@@ -20,7 +21,7 @@ Item {
         Rectangle {
             width: bar.lv > 0.002 ? Math.max(height, parent.width * bar.lv) : 0; height: parent.height; radius: 2.5
             color: Qt.rgba(1, 1, 1, 0.35 + 0.65 * Math.min(1, bar.lv * 2.5))
-            Behavior on width { NumberAnimation { duration: bar.t.dBase; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: bar.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
         }
     }
     Text {

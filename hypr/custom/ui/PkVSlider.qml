@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 
 // Panacea kit - a tall slider (volume, brightness): the white fill rises with the value. The fill
@@ -20,7 +21,7 @@ Item {
 
     // the fill's height, eased when the value changes from outside (not while dragging)
     property real level: Math.max(0, Math.min(1, value))
-    Behavior on level { enabled: !ma.pressed; NumberAnimation { duration: vs.t.dFast; easing.type: Easing.OutCubic } }
+    Behavior on level { enabled: !ma.pressed; NumberAnimation { duration: vs.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
     readonly property real fillH: height * level
 
     PkSquircle {

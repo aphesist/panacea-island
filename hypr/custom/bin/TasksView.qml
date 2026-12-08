@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -594,7 +595,7 @@ FocusScope {
                                 height: 50; radius: 4; color: view.t.track   // build 7: a bar's empty part = the track
                                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; radius: 4
                                             height: Math.max(2, parent.height * parent.v / 100); color: view.t.soft
-                                            Behavior on height { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } } }
+                                            Behavior on height { NumberAnimation { duration: 500; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } } }
                             }
                         }
                     }

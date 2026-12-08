@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import QtQuick.Effects
 
@@ -36,7 +37,7 @@ Item {
         property string next: ""
         NumberAnimation { target: body; property: "opacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
         ScriptAction { script: half.kind = swap.next }
-        NumberAnimation { target: body; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { target: body; property: "opacity"; to: 1; duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.soft }
     }
 
     implicitWidth: (ld.item ? ld.item.implicitWidth : pillH * 2) + dotsW

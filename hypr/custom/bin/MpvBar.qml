@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -138,7 +139,7 @@ Item {
             Item {
                 width: bar.open ? 84 : 0; height: 32; clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                Behavior on width { NumberAnimation { duration: bar.t.dBase; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: bar.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                 PkSlider {
                     sys: bar.sys; width: 80; anchors.verticalCenter: parent.verticalCenter
                     value: bar.muted ? 0 : Math.min(1, bar.vol / 100)

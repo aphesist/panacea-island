@@ -1,3 +1,4 @@
+// panacea-local motion v1
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell.Io
@@ -187,7 +188,7 @@ FocusScope {
     NumberAnimation {
         id: anim
         property int goal: 0
-        target: iv; property: "cursor"; easing.type: Easing.OutCubic
+        target: iv; property: "cursor"; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve
         onFinished: { iv.index = goal; iv.cursor = iv.index; }
     }
     function rubber(x) { return 0.12 * (1 - Math.exp(-x * 4)); }
