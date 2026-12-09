@@ -34,6 +34,13 @@ Item {
                     var on = !!(d.labs[lb] && d.labs[lb].active), before = !!(was[lb] && was[lb].active);
                     if (on && (!before || be.modelList(lb).length === 0) && !be.mq.some(function (q) { return q[0] === lb; })) be.loadModels(lb, !before);
                 }
+                // if a sign-in flow is running and the lab is now signed in (in-flow or in a terminal), finish cleanly
+                if (be.flowState === "running" && be.flowKind === "login" && be.flowLab && d.labs[be.flowLab] && d.labs[be.flowLab].account && d.labs[be.flowLab].account.signedIn) {
+                    var doneLab = be.flowLab;
+                    be.flowState = "idle"; be.flowLab = ""; be.flowErr = "";
+                    if (pFlow.running) pFlow.running = false;
+                    be.loadModels(doneLab, true);
+                }
                 // "nobody is signed in" must hold twice in a row (a slow CLI check must never cover a working chat)
                 be.negStreak = d.anySignedIn ? 0 : be.negStreak + 1;
                 be.anySignedIn = d.anySignedIn || be.negStreak < 2;
@@ -53,22 +60,33 @@ Item {
     property string flowState: "idle"          // idle | running | failed
     property string flowUrl: ""
     property string flowCode: ""
+    property string flowNeed: ""              // "code": the page showed a code to paste back
+    property bool flowOpened: false           // open the browser once when the helper asks (NO_BROWSER CLIs)
     property var flowLines: []
     property string flowErr: ""
     Process {
         id: pFlow
+        stdinEnabled: true
         stdout: SplitParser { onRead: line => be.flowLine(line) }
         onExited: if (be.flowState === "running") { be.flowState = "failed"; be.refresh(); }
     }
     function flowLine(line) {
         var e; try { e = JSON.parse(line); } catch (x) { return; }
-        if (e.event === "url") be.flowUrl = e.url;
+        if (e.event === "url") {
+            be.flowUrl = e.url;
+            // Only open the browser from here when the helper says the CLI didn't open it itself (e.g. NO_BROWSER).
+            if (e.open && e.url && !be.flowOpened) {
+                be.flowOpened = true;
+                Quickshell.execDetached(["xdg-open", e.url]);
+            }
+        }
         else if (e.event === "code") be.flowCode = e.code;
+        else if (e.event === "need") be.flowNeed = e.what || "";
         else if (e.event === "line") be.flowLines = be.flowLines.concat([e.text]).slice(-6);
         else if (e.event === "done") {
             be.flowErr = e.error || "";
             be.flowState = e.ok ? "idle" : (e.cancelled ? "idle" : "failed");
-            if (e.ok) { be.flowLab = ""; be.loadModels(be.flowLabWas); }
+            if (e.ok) { be.flowLab = ""; be.loadModels(be.flowLabWas, true); }
             be.refresh();
         }
     }
@@ -76,11 +94,12 @@ Item {
     function startFlow(kind, lab) {
         if (pFlow.running) pFlow.running = false;
         be.flowLab = lab; be.flowLabWas = lab; be.flowKind = kind; be.flowState = "running";
-        be.flowUrl = ""; be.flowCode = ""; be.flowLines = []; be.flowErr = "";
+        be.flowUrl = ""; be.flowCode = ""; be.flowNeed = ""; be.flowOpened = false; be.flowLines = []; be.flowErr = "";
         pFlow.command = [be.bin, kind, lab];
         pFlow.running = true;
     }
     function login(lab) { startFlow("login", lab); }
+    function submit(text) { if (pFlow.running && String(text || "").trim()) pFlow.write(String(text).trim() + "\n"); }
     function install(lab) { startFlow("install", lab); }      // only ever called from a click
     function cancel() { if (pFlow.running) pFlow.running = false; be.flowState = "idle"; be.flowLab = ""; be.refresh(); }
 

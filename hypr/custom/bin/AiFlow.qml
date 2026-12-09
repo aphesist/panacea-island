@@ -31,6 +31,7 @@ ColumnLayout {
                        text: fl.failed ? (fl.installing ? "The install stopped" : "That didn't work") + (fl.be.flowErr ? "  ·  " + fl.be.flowErr : "")
                            : fl.installing ? (fl.be.flowLines.length ? fl.be.flowLines[fl.be.flowLines.length - 1] : "Starting")
                            : fl.be.flowCode ? "Waiting for you"
+                           : fl.be.flowNeed === "code" ? (fl.be.flowUrl ? "Finish in the browser, or paste the code below" : "Paste the code the page shows")
                            : fl.be.flowUrl ? "Finish in the browser window that opened" : "Starting" } }
         }
         PkTextButton { sys: fl.sys; text: "Cancel"; onClicked: fl.be.cancel() }
@@ -56,5 +57,10 @@ ColumnLayout {
                    kind: fl.be.flowCode ? "secondary" : "primary"
                    onClicked: Quickshell.execDetached(["xdg-open", fl.be.flowUrl]) }
         PkButton { sys: fl.sys; visible: fl.failed; text: "Try again"; kind: "primary"; onClicked: fl.installing ? fl.be.install(fl.lab) : fl.be.login(fl.lab) }
+    }
+    PkField {
+        visible: !fl.installing && fl.lab === "gemini" && fl.be.flowNeed === "code"
+        Layout.fillWidth: true; sys: fl.sys; placeholder: "Paste the code, then Enter"
+        onAccepted: { fl.be.submit(text); text = ""; }
     }
 }
