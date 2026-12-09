@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v148"
+VERSION = "v152"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -301,6 +301,8 @@ SHELL = [
      '            for (var k in glowExternal) if (!best || glowExternal[k].at > best.at) best = glowExternal[k];\n'
      '            if (best) return best.colors;\n'
      '        }\n'
+     '        // the Panacea orb (Settings > AI "orb for every model", or a lab without its own mark) glows in the accent, like the orb itself\n'
+     '        if (cfg.glowClaude && claudeWorking && (pk.prefs.adapter.aiOrbOnly || ["", "claude", "grok", "gemini", "openai", "copilot"].indexOf(claudeLab) < 0)) return pk.aiGlowColors;\n'
      '        if (cfg.glowClaude && claudeWorking) return (claudeLab === "" || claudeLab === "claude") ? claudeGlowColors : (labGlowColors[claudeLab] || ["#ffffff", "#e8e8e8", "#bdbdbd"]);\n'
      '        if (cfg.glowVpn && vpnBusy) return ["#ffffff", "#e8e8e8", "#bdbdbd"];\n'
      '        return null;\n'
@@ -4346,6 +4348,22 @@ SHELL += [
     # captureInsert
     ('                    icon: "x"; size: 14\n                    onClicked: root.dismissToast()\n                }\n            }\n            // an approval: the command in a nested r14 well at the inset\n',
      '                    icon: "x"; size: 14\n                    onClicked: root.dismissToast()\n                }\n            }\n            CaptureToast {\n                id: captureToastItem\n                visible: root.captureToast\n                Layout.fillWidth: true\n                sys: root\n                path: root.capturePath\n                video: root.captureVideo\n                poster: root.recPoster\n                duration: root.recDuration\n            }\n            // an approval: the command in a nested r14 well at the inset\n'),
+]
+
+# ---- v150: three more shortcuts the Shortcuts page can change (Browser tab, Task manager, quiet screenshot): config keys + factory values.
+# hypr/custom/keybindings.lua and quiet-shot.lua read them from lua/binds_data.lua like every other id.
+SHELL += [
+    ('            property string bind_lidOff: "switch:off:Lid Switch"\n',
+     '            property string bind_lidOff: "switch:off:Lid Switch"\n'
+     '            // ' + TAG + ': Shortcuts page ids\n'
+     '            property string bind_zenTab: "SUPER + Z"\n'
+     '            property string bind_tasks: "SUPER + SHIFT + Escape"\n'
+     '            property string bind_quietShot: "CTRL + Print"\n'),
+    ('        lidOff: "switch:off:Lid Switch"\n    })\n',
+     '        lidOff: "switch:off:Lid Switch",\n'
+     '        zenTab: "SUPER + Z",   // ' + TAG + '\n'
+     '        tasks: "SUPER + SHIFT + Escape",\n'
+     '        quietShot: "CTRL + Print"\n    })\n'),
 ]
 
 def main():

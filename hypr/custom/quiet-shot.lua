@@ -34,7 +34,11 @@ end
 local function r(v) return math.floor(v + 0.5) end
 
 local function add(b) Q.binds[#Q.binds + 1] = b end
-add(hl.bind("CTRL + Print", hl.dsp.exec_cmd(shot), { description = "Screenshot without taking focus" }))
+do   -- id "quietShot" in lua/binds_data.lua (the Shortcuts page); "" = off
+    local okB, bd = pcall(require, "lua.binds_data")
+    local combo = (okB and type(bd) == "table" and bd.quietShot ~= nil) and bd.quietShot or "CTRL + Print"
+    if combo ~= "" then add(hl.bind(combo, hl.dsp.exec_cmd(shot), { description = "Screenshot without taking focus" })) end
+end
 hl.define_submap("shot", function()
     add(hl.bind("mouse:272", function()
         local x, y = cursor()

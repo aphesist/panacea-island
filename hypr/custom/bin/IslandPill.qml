@@ -19,7 +19,10 @@ Item {
     id: ip
     property var sys
     // the lab at work (live.json's lab) or the lab whose reply asks: its own animated mark; Claude keeps the critter below
-    readonly property string workLab: ip.m === "asks" ? Who.lab(ip.sys.notifApp) : (ip.sys.claudeLab === "claude" ? "" : String(ip.sys.claudeLab || ""))
+    readonly property string labBase: ip.m === "asks" ? Who.lab(ip.sys.notifApp) : (ip.sys.claudeLab === "claude" ? "" : String(ip.sys.claudeLab || ""))
+    // Settings > AI "Panacea orb for every model": Claude's critter gives way too (PkLabMark draws the orb)
+    readonly property bool orbOnly: !!(ip.sys && ip.sys.pk && ip.sys.pk.prefs.adapter.aiOrbOnly)
+    readonly property string workLab: labBase !== "" ? labBase : (orbOnly ? "claude" : "")
     readonly property var t: sys.pk
     property string mode: ""              // "", toast, asks, approval, allowed, working
     property real hostH: height           // the island's current height

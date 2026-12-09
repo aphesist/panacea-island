@@ -372,6 +372,12 @@ ColumnLayout {
                        onToggled: v => { prefs.pc = v; page.savePrefs(); } }
         }
         Note { text: "The web goes through the browser window." }
+        PsGroup {
+            sys: page.sys
+            PsSwitch { sys: page.sys; label: "Panacea orb for every model"; on: !!page.sys.pk.prefs.adapter.aiOrbOnly
+                       onToggled: v => page.sys.pk.prefs.set("aiOrbOnly", v) }
+        }
+        Note { text: "Notifications, the thinking bubble and approval cards show the orb instead of each lab's own animation." }
     }
 
     // =================================================================== what asks first (one policy for every model)

@@ -22,6 +22,7 @@ FileView {
         property string accentColor: "#6C63FF"      // the system accent (SYSTEM.md 10, round 3-4): Iris
         property string highlightColor: "#6C63FF"   // selected text
         property string colourLevel: "subtle"       // "monochrome" | "subtle" | "full"
+        property bool aiOrbOnly: false              // Settings > AI: the Panacea orb stands in for every lab's own mark
     }
     function set(k, v) { pf.adapter[k] = v; pf.writeAdapter(); }
 }

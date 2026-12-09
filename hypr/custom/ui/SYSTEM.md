@@ -370,3 +370,8 @@ Media: album-colour wave/progress approved (dark covers: keep hue, raise lightne
 - AI page answers: model lists fetched from each lab's own CLI/API (no hard-coded list); default model = dropdown; "Every model can" = a switch per ability, PC actions ask first by default; same lab with account + key: account first, key as fallback; "Connect an AI" shows whenever no AI is signed in; sign-in cards in 2 columns (no orphan gap).
 **Resolved 2026-12-09 (round 6, cards & repass):**
 - **Rule: card surfaces.** Every card or group surface is either **pure black `#000000` with a `t.stroke` hairline (`outlined: true`)** (Settings groups, Sound mixer cards, CaptureToast frame, AI/Boopis/Spotify cards) OR **strokeless `t.surface` fill** (HomeView tiles and compact action pills like `Mix`) — never a filled grey (`t.surface`) with a stroke border.
+
+### Resolved 2026-12-09: the Panacea AI orb vs lab marks
+- The stippled Panacea orb (`PkAiOrb`) shows on the empty chat screen and for generic labs with no mark of their own (OpenRouter, Kimi, GLM, Qwen, ...). Claude, Grok, Gemini, ChatGPT and Copilot keep their own animated marks in notifications, the thinking bubble and approval cards.
+- Settings > AI "Panacea orb for every model" (`aiOrbOnly` in island-prefs.json): the orb replaces every lab's mark in those spots.
+

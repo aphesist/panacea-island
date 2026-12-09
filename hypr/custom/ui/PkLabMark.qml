@@ -32,7 +32,9 @@ Item {
     property bool alive: true                           // false: everything still
     width: size; height: size
 
-    readonly property string kind: ({ claude: "claude", anthropic: "claude", grok: "grok", xai: "grok", gemini: "gemini", google: "gemini",
+    // Settings > AI "Panacea orb for every model": every lab shows the generic orb (SYSTEM.md 10)
+    readonly property bool orbOnly: !!(sys && sys.pk && sys.pk.prefs && sys.pk.prefs.adapter.aiOrbOnly)
+    readonly property string kind: orbOnly ? "other" : ({ claude: "claude", anthropic: "claude", grok: "grok", xai: "grok", gemini: "gemini", google: "gemini",
                                       openai: "openai", chatgpt: "openai", gpt: "openai", copilot: "copilot" })[String(lab).toLowerCase()] || "other"
     readonly property bool big: size >= 30
     readonly property bool busy: state === "thinking" || state === "working" || state === "speaking"

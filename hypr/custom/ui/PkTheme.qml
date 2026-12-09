@@ -100,6 +100,8 @@ QtObject {
     // the plug-in glow round the island: a premium three-hue sweep around the accent (like the old green / teal / lime),
     // vivid and light; white greys in Monochrome
     function glowTone(c, d, l) { var q = Qt.color(c); var h = q.hslHue < 0 ? 0 : q.hslHue; return Qt.hsla((h + d + 1) % 1, Math.max(0.85, q.hslSaturation), l, 1); }
+    // the AI orb's edge glow: the accent itself, lighter and deeper in OKLab (hue stays put), so it reads as the orb's colour
+    readonly property var aiGlowColors: [String(mixc("#ffffff", mixc(sysAccent, "#ffffff", 0.38), blendSub)), String(mixc("#e8e8e8", sysAccent, blendSub)), String(mixc("#bdbdbd", mixc(sysAccent, "#000000", 0.22), blendSub))]
     readonly property var chargeGlowColors: [String(mixc("#ffffff", glowTone(sysAccent, 0, 0.68), blendSub)), String(mixc("#e8e8e8", glowTone(sysAccent, -0.12, 0.58), blendSub)), String(mixc("#bdbdbd", glowTone(sysAccent, 0.10, 0.74), blendSub))]
 
     // ---- spacing and layout
