@@ -51,7 +51,7 @@ ColumnLayout {
                     x: 16; y: 18
                     Text { text: "~ ❯ " + (page.sys.terminalShell || "fish"); color: "white"; font { family: "JetBrainsMono Nerd Font"; pixelSize: 13 } }
                     Rectangle { width: 8; height: 16; color: "white"
-                                SequentialAnimation on opacity { loops: Animation.Infinite; running: !page.sys.noMotion
+                                SequentialAnimation on opacity { loops: Animation.Infinite; running: page.visible && !page.sys.noMotion
                                     PauseAnimation { duration: 500 } NumberAnimation { to: 0; duration: 60 }
                                     PauseAnimation { duration: 500 } NumberAnimation { to: 1; duration: 60 } } }
                 }

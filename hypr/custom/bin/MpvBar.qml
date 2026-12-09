@@ -36,8 +36,9 @@ Item {
 
     // ---- layout state
     property string menu: ""            // "" | subs | audio | speed
-    readonly property bool open: hover.hovered || menu !== "" || seekMa.pressed || volDrag
-    property bool volDrag: false
+    property bool hoverHeld: false
+    readonly property bool open: hover.hovered || hoverHeld || menu !== "" || seekMa.pressed || volDrag
+    readonly property bool volDrag: volSlider.pressed
     readonly property int idleW: 300
     readonly property int openW: 560
     readonly property int rowH: sys.pillH
@@ -54,15 +55,19 @@ Item {
     Socket {
         id: sock
         path: bar.pid > 0 ? Quickshell.env("XDG_RUNTIME_DIR") + "/panacea-mpv/" + bar.pid + ".sock" : ""
-        connected: path !== ""
         onConnectedChanged: if (connected) bar.observeAll()
         parser: SplitParser { onRead: line => bar.onLine(line) }
     }
-    onPidChanged: { menu = ""; title = ""; pos = 0; dur = 0; tracks = []; chapters = []; }
+    function reconnect() {
+        sock.connected = false;
+        if (bar.pid > 0) sock.connected = true;
+    }
+    onPidChanged: { menu = ""; title = ""; pos = 0; dur = 0; buf = 0; tracks = []; chapters = []; reconnect(); }
+    Component.onCompleted: if (bar.pid > 0) reconnect()
     Timer {      // the socket may appear a moment after the window: retry until it connects
         interval: 400; repeat: true
         running: bar.pid > 0 && !sock.connected
-        onTriggered: { sock.connected = false; sock.connected = true; }
+        onTriggered: bar.reconnect()
     }
     function send(cmd, rid) {
         if (!sock.connected) return;
@@ -76,16 +81,20 @@ Item {
         for (var i = 0; i < props.length; i++) send(["observe_property", i + 1, props[i]]);
         send(["get_property", "time-pos"], 1);
     }
-    // time-pos changes every frame: asked for instead, 4x a second (10x while open)
+    // time-pos changes every frame: keep synced smoothly when playing or when the bar is open (paused seeking)
     Timer {
-        interval: bar.open ? 100 : 250; repeat: true
-        running: bar.visible && sock.connected && !bar.paused
+        interval: bar.open ? 120 : 250; repeat: true
+        running: bar.visible && sock.connected && (!bar.paused || bar.open)
         onTriggered: bar.send(["get_property", "time-pos"], 1)
     }
     function onLine(line) {
         var m;
         try { m = JSON.parse(line); } catch (e) { return; }
         if (m.request_id === 1 && m.data !== undefined && !seekMa.pressed) { bar.pos = m.data; return; }
+        if (m.event === "seek" || m.event === "playback-restart" || m.event === "file-loaded") {
+            send(["get_property", "time-pos"], 1);
+            return;
+        }
         if (m.event !== "property-change") return;
         var d = m.data;
         switch (m.name) {
@@ -105,7 +114,14 @@ Item {
         return x.title || x.lang || ("Track " + x.id);      // the language code only when there's no name
     }
 
-    HoverHandler { id: hover }
+    HoverHandler {
+        id: hover
+        onHoveredChanged: {
+            if (hovered) { hoverGrace.stop(); bar.hoverHeld = true; }
+            else hoverGrace.restart();
+        }
+    }
+    Timer { id: hoverGrace; interval: 240; onTriggered: bar.hoverHeld = false }
 
     // ---- row 1: play / time or title / volume
     Item {
@@ -113,18 +129,18 @@ Item {
         width: parent.width; height: bar.rowH
         MpvIconButton {
             id: playBtn
-            sys: bar.sys; x: bar.t.pillPad(bar.rowH, bar.t.iMd) - 6; anchors.verticalCenter: parent.verticalCenter   // the glyph under the round end (side rule)
+            sys: bar.sys; x: bar.t.pillPad(bar.rowH, bar.t.iMd) - 6; anchors.verticalCenter: parent.verticalCenter
             name: bar.paused ? "play" : "pause"; filled: true; size: bar.t.iMd; tint: bar.t.fg
             onClicked: bar.send(["cycle", "pause"])
         }
         DotText {
-            x: 50; anchors.verticalCenter: parent.verticalCenter
+            x: bar.t.pillPad(bar.rowH, bar.t.iMd) + bar.t.iMd + 8; anchors.verticalCenter: parent.verticalCenter
             value: bar.fmt(bar.pos); size: 11; color: bar.t.fg
             opacity: bar.open ? 0 : 1; visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: bar.t.dFast } }
         }
         Text {
-            x: 52; width: parent.width - x - volRow.width - 24
+            x: bar.t.pillPad(bar.rowH, bar.t.iMd) + bar.t.iMd + 10; width: parent.width - x - volRow.width - 20
             anchors.verticalCenter: parent.verticalCenter
             text: bar.title; elide: Text.ElideRight
             color: bar.t.soft
@@ -134,13 +150,14 @@ Item {
         }
         Row {
             id: volRow
-            anchors.right: parent.right; anchors.rightMargin: bar.t.pillPad(bar.rowH, bar.t.iMd) - 6; anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right; anchors.rightMargin: bar.t.pillPad(bar.rowH, bar.t.iSm) - 8; anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             Item {
                 width: bar.open ? 84 : 0; height: 32; clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 Behavior on width { NumberAnimation { duration: bar.t.dBase; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                 PkSlider {
+                    id: volSlider
                     sys: bar.sys; width: 80; anchors.verticalCenter: parent.verticalCenter
                     value: bar.muted ? 0 : Math.min(1, bar.vol / 100)
                     onMoved: v => { bar.send(["set_property", "volume", Math.round(v * 100)]); if (bar.muted) bar.send(["set_property", "mute", false]); }
@@ -221,7 +238,7 @@ Item {
     // ---- row 3: transport left, options right
     Item {
         id: row3
-        x: bar.t.contentInset - 6; y: bar.rowH + 32; width: parent.width - 2 * x; height: 44   // the first / last glyph on 24
+        x: bar.t.contentInset - 8; y: bar.rowH + 32; width: parent.width - 2 * x; height: 44   // the first / last glyph on contentInset 20
         opacity: bar.open && bar.menu === "" ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: bar.t.dFast } }
         Row {

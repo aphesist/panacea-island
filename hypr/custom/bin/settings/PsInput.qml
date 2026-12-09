@@ -21,7 +21,7 @@ ColumnLayout {
             implicitHeight: 66
             property real p: 0
             readonly property real lap: 1100 * Math.pow(2.4, -page.cfg.mouseSens)
-            FrameAnimation { running: !page.sys.noMotion; onTriggered: pad.p = (pad.p + Math.min(frameTime, 0.05) * 1000 / pad.lap) % 1 }
+            FrameAnimation { running: page.visible && !page.sys.noMotion; onTriggered: pad.p = (pad.p + Math.min(frameTime, 0.05) * 1000 / pad.lap) % 1 }
             function at(q) { var e = page.cfg.mouseRaw ? 0.5 - Math.abs(q - 0.5) : (1 - Math.cos(q * 2 * Math.PI)) / 4; return 8 + e * 2 * (width - 40); }
             Rectangle { x: 14; width: parent.width - 28; height: 1; y: 44; color: page.t.veil(0.1) }
             Repeater {   // a short tail

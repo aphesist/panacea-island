@@ -22,6 +22,9 @@ Item {
     property real since: 0
     property bool mute: false
     property bool deaf: false
+    property bool serverMute: false      // a moderator muted this client; self mute is `mute`
+    property bool serverDeaf: false
+    readonly property bool muted: mute || deaf || serverMute || serverDeaf
     property var noise: null             // null: not available
     property string rtc: ""
     property int ping: 0
@@ -54,6 +57,7 @@ Item {
         dv.noise = (s.noise === null || s.noise === undefined) ? null : !!s.noise;
         dv.rtc = s.rtc || ""; dv.ping = s.ping || 0; dv.meId = s.me || "";
         var list = s.people || [];
+        var sawMe = false;
         // drop who left
         var keep = {};
         for (var k = 0; k < list.length; k++) keep[list[k].id] = true;
@@ -69,10 +73,13 @@ Item {
             if (at !== j) { people.move(at, j, 1); at = j; }
             var cur = people.get(at);
             for (var key in row) if (cur[key] !== row[key]) people.setProperty(at, key, row[key]);
+            if (p.me) { dv.serverMute = !!p.serverMute; dv.serverDeaf = !!p.serverDeaf; sawMe = true; }
         }
+        if (!sawMe) { dv.serverMute = false; dv.serverDeaf = false; }
     }
     function down(why) {
         dv.up = false; dv.why = why || "closed"; dv.call = false;
+        dv.mute = false; dv.deaf = false; dv.serverMute = false; dv.serverDeaf = false;
         people.clear();
     }
 

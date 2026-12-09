@@ -3,15 +3,16 @@ import QtQuick.Shapes
 
 // panacea-island settings: the island itself, in miniature, in whichever style is on. Centred at the top
 // of its parent (a PsScreen); `w`, `h` are its size, `drop` pushes it up off the screen (auto-hide).
+// Defaults are the live island's (SYSTEM.md 2): notch h 38 with 12 shoulders, floating h 40 (`floatH`) at `floatGap` 10.
 Item {
     id: is
     property var sys
     property bool floating: sys.cfg.islandStyle === "floating"
     property real w: 190
-    property real h: 30
-    property real gap: floating ? 8 : 0
+    property real h: floating ? 40 : 38
+    property real gap: floating ? 10 : 0
     property real round: floating ? h / 2 : Math.min(18, h * 0.55)
-    property real flare: floating ? 0 : 9
+    property real flare: floating ? 0 : 12
     property real drop: 0
     property bool animate: true                     // false: the owner drives w / h (a preview with its own motion)
     property color body: "black"

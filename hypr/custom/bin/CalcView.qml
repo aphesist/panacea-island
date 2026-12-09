@@ -265,7 +265,7 @@ Item {
                     readonly property bool down: ma.pressed || view.lit === modelData.k
                     readonly property bool opNext: kind === "op" && !view.done && view.expr.slice(-1) === modelData.k
                     width: pad.keyW; height: view.keyH; radius: view.t.rSurface
-                    color: kind === "eq" ? view.t.accent   // no press colour (owner build 5): a key shrinks a touch
+                    color: kind === "eq" ? view.t.accentOn   // no press colour (owner build 5): a key shrinks a touch
                          : kind === "op" ? (opNext ? view.t.on : view.t.selected)
                          : ma.containsMouse ? view.t.surfaceHover : kind === "fn" ? view.t.surfaceLow : view.t.surface
                     scale: down ? 0.97 : 1
@@ -273,11 +273,11 @@ Item {
                     Behavior on scale { NumberAnimation { duration: view.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                     PkIcon { sys: view.sys; anchors.centerIn: parent; visible: !!key.modelData.icon; name: key.modelData.icon || "circle"
                              size: view.t.iMd
-                             color: key.opNext ? view.t.onInk : key.kind === "fn" ? view.t.soft : view.t.fg }
+                             color: key.kind === "eq" ? view.t.accentKnob : key.opNext ? view.t.onInk : key.kind === "fn" ? view.t.soft : view.t.fg }
                     Text {
                         anchors.centerIn: parent; visible: !key.modelData.icon
                         text: key.modelData.k === "()" ? "( )" : key.modelData.k
-                        color: key.kind === "fn" ? view.t.soft : view.t.fg
+                        color: key.kind === "eq" ? view.t.accentKnob : key.kind === "fn" ? view.t.soft : view.t.fg
                         font { family: view.t.font; pixelSize: key.kind === "fn" ? view.t.tEmph : 20 }
                     }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

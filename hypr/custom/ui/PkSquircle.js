@@ -108,8 +108,14 @@ function path(w, h, tl, tr, br, bl, s, inset) {
     w -= 2 * d; h -= 2 * d;
     if (!(w > 0) || !(h > 0)) return [Qt.point(0, 0)];
     var C = corners(w, h, tl, tr, br, bl, s, d, d);
-    var out = C[0].concat(C[1], C[2], C[3]);
-    out.push(out[0]);
+    var c0 = C[0], c1 = C[1], c2 = C[2], c3 = C[3];
+    var total = c0.length + c1.length + c2.length + c3.length + 1;
+    var out = new Array(total), k = 0, i;
+    for (i = 0; i < c0.length; i++) out[k++] = c0[i];
+    for (i = 0; i < c1.length; i++) out[k++] = c1[i];
+    for (i = 0; i < c2.length; i++) out[k++] = c2[i];
+    for (i = 0; i < c3.length; i++) out[k++] = c3[i];
+    out[k] = out[0];
     return out;
 }
 

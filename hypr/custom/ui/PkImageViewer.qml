@@ -368,17 +368,17 @@ FocusScope {
                 anchors.right: parent.right; anchors.rightMargin: iv.t.side - 7   // the glyphs end on the side rule
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 0
-                PkIconButton { sys: iv.sys; visible: iv.n > 1; icon: "caret-left"; size: 18
+                PkIconButton { sys: iv.sys; visible: iv.n > 1; icon: "caret-left"; size: iv.t.iMd
                                enabled: iv.index > 0 && !iv.cropMode; onClicked: iv.step(-1) }
-                PkIconButton { sys: iv.sys; visible: iv.n > 1; icon: "caret-right"; size: 18
+                PkIconButton { sys: iv.sys; visible: iv.n > 1; icon: "caret-right"; size: iv.t.iMd
                                enabled: iv.index < iv.n - 1 && !iv.cropMode; onClicked: iv.step(1) }
                 Item { visible: iv.n > 1; width: iv.t.s2; height: 1 }
-                PkIconButton { sys: iv.sys; icon: iv.zoomed ? "magnifying-glass-minus" : "magnifying-glass-plus"; size: 18
+                PkIconButton { sys: iv.sys; icon: iv.zoomed ? "magnifying-glass-minus" : "magnifying-glass-plus"; size: iv.t.iMd
                                selected: iv.zoomed; enabled: !iv.cropMode
                                onClicked: iv.zoomed ? iv.resetZoom() : iv.zoomAt(stage.width / 2, stage.height / 2, 2) }
-                PkIconButton { sys: iv.sys; icon: "crop"; size: 18; selected: iv.cropMode; onClicked: iv.toggleCrop() }
-                PkIconButton { sys: iv.sys; icon: "arrow-square-out"; size: 18; onClicked: iv.openExternally() }
-                PkIconButton { sys: iv.sys; icon: "x"; size: 18; onClicked: iv.close() }
+                PkIconButton { sys: iv.sys; icon: "crop"; size: iv.t.iMd; selected: iv.cropMode; onClicked: iv.toggleCrop() }
+                PkIconButton { sys: iv.sys; icon: "arrow-square-out"; size: iv.t.iMd; onClicked: iv.openExternally() }
+                PkIconButton { sys: iv.sys; icon: "x"; size: iv.t.iMd; onClicked: iv.close() }
             }
         }
 
@@ -735,7 +735,7 @@ FocusScope {
                     width: ocrFlick.width
                     text: iv.ocrText
                     readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
-                    color: iv.t.fg; selectionColor: iv.t.selection; selectedTextColor: iv.t.fg
+                    color: iv.t.fg; selectionColor: iv.t.selectionAccent; selectedTextColor: iv.t.fg
                     font { family: iv.t.font; pixelSize: iv.t.tBody }
                 }
             }

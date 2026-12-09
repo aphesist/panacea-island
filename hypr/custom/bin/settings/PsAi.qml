@@ -44,33 +44,126 @@ ColumnLayout {
     component Hair: Rectangle { Layout.fillWidth: true; height: 1; color: page.t.divider }
     component Dot: Rectangle { property color c: page.okC; width: 7; height: 7; radius: 3.5; color: c }
 
-    // =================================================================== hero: the island chat, in the real island
+    // =================================================================== hero: the island AI chat, live in the real island
+    property string heroState: "idle"
+    readonly property string heroModel: {
+        var raw = String(page.sys.cfg.aiModel || prefs.defaultModel || "opus");
+        return raw.indexOf(":") >= 0 ? raw : ("claude:" + raw);
+    }
+    readonly property string curLab: heroModel.split(":")[0]
+    function nextHeroState() {
+        var seq = ["idle", "thinking", "needs", "done"];
+        var i = seq.indexOf(heroState);
+        heroState = seq[(i + 1) % seq.length];
+    }
     PsScreen {
-        id: hero; sys: page.sys; Layout.fillWidth: true; implicitHeight: 250; round: page.t.rSurface
+        id: hero; sys: page.sys; Layout.fillWidth: true; implicitHeight: 276; round: page.t.rSurface
         Item {
             id: vs; width: 1000; height: hero.height / sc
             readonly property real sc: hero.width / 1000
             scale: sc; transformOrigin: Item.TopLeft
             PsIsle {
-                sys: page.sys; floating: false; animate: false; w: 540; h: 236; round: 26; flare: 12
+                sys: page.sys; floating: false; animate: false; w: 540; h: 276; round: page.t.rIsland; flare: 12
                 Item {
                     anchors.fill: parent
-                    AiLogo { labId: "claude"; grey: true; size: 20; x: 20; y: 13 }
-                    Txt { x: 50; y: 12; text: "Claude"; font.bold: true }
-                    PkSquircle { anchors.right: parent.right; anchors.rightMargin: 20; y: 52; width: ut.implicitWidth + 28; height: 34; radius: 17; color: page.t.control
-                        Txt { id: ut; anchors.centerIn: parent; text: "What changed in my Downloads?"; font.pixelSize: 14 } }
-                    AiLogo { labId: "claude"; grey: true; size: 20; x: 20; y: 106 }
-                    Txt { x: 50; y: 104; width: 450; wrapMode: Text.WordWrap; lineHeight: 1.25; font.pixelSize: 14
-                          text: "Eleven new files since Monday, mostly PDFs. Want me to sort them into folders?" }
-                    PkSquircle { x: 20; y: 176; width: 500; height: 44; radius: 22; color: "#000"; outlined: true; strokeColor: page.t.stroke
+                    // Top island tab bar
+                    Row {
+                        x: 20; y: 12; spacing: 14
+                        PkIcon { sys: page.sys; name: "house"; size: 17; color: page.t.muted; anchors.verticalCenter: parent.verticalCenter }
+                        PkSquircle {
+                            height: 28; width: aiTabRow.implicitWidth + 18; radius: 14; color: page.t.selected
+                            Row {
+                                id: aiTabRow; anchors.centerIn: parent; spacing: 6
+                                PkIcon { sys: page.sys; name: "sparkle"; filled: true; size: 15; color: page.t.accentFull; anchors.verticalCenter: parent.verticalCenter }
+                                Txt {
+                                    text: "AI"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font { pixelSize: 12; weight: Font.Bold }
+                                }
+                            }
+                        }
+                        PkIcon { sys: page.sys; name: "discord-logo"; size: 17; color: page.t.muted; anchors.verticalCenter: parent.verticalCenter }
+                        PkIcon { sys: page.sys; name: "spotify"; size: 17; color: page.t.muted; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Row {
+                        anchors.right: parent.right; anchors.rightMargin: 20; y: 16; spacing: 14
+                        PkIcon { sys: page.sys; name: "bell"; size: 16; color: page.t.muted }
+                        PkIcon { sys: page.sys; name: "gear"; size: 16; color: page.t.muted }
+                    }
+
+                    // Live 3D stippled liquid sphere + prompt
+                    Column {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 44; spacing: 8
+                        PkAiOrb {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            sys: page.sys
+                            size: 112
+                            state: page.heroState
+                            alive: page.visible
+                            interactive: true
+                            onClicked: page.nextHeroState()
+                        }
+                        Txt {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: page.heroState === "thinking" ? "Thinking"
+                                : page.heroState === "needs" ? "Waiting for you"
+                                : page.heroState === "done" ? "Ready"
+                                : "Ask anything"
+                            font { pixelSize: 17; weight: Font.Bold }
+                        }
+                    }
+
+                    // Composer bar with the user's real selected default model
+                    PkSquircle {
+                        x: 20; y: 214; width: 500; height: 44; radius: 22
+                        color: "#000000"; outlined: true; strokeColor: page.t.stroke
                         PkIcon { sys: page.sys; name: "plus"; size: 18; x: 14; anchors.verticalCenter: parent.verticalCenter; color: page.t.soft }
-                        Txt { x: 44; anchors.verticalCenter: parent.verticalCenter; text: "Ask anything"; color: page.t.muted; font.pixelSize: 14 }
-                        Row { anchors.right: parent.right; anchors.rightMargin: 52; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                            AiLogo { labId: "claude"; grey: true; size: 16; anchors.verticalCenter: parent.verticalCenter }
-                            Txt { text: page.modelLabel("claude:" + (page.sys.cfg.aiModel || "opus")); color: page.t.soft; font { pixelSize: 12; weight: Font.DemiBold } anchors.verticalCenter: parent.verticalCenter }
-                            PkIcon { sys: page.sys; name: "caret-down"; size: 12; color: page.t.muted; anchors.verticalCenter: parent.verticalCenter } }
-                        Rectangle { x: parent.width - 36; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 14; color: page.t.on
-                            PkIcon { sys: page.sys; anchors.centerIn: parent; name: "arrow-up"; size: 16; color: page.t.onInk } }
+                        Txt { x: 44; anchors.verticalCenter: parent.verticalCenter; text: "Message AI…"; color: page.t.muted; font.pixelSize: 14 }
+                        Row {
+                            anchors.right: parent.right; anchors.rightMargin: 52; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                            AiLogo { labId: page.curLab; grey: true; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                            Txt {
+                                text: page.modelLabel(page.heroModel)
+                                color: page.t.soft
+                                anchors.verticalCenter: parent.verticalCenter
+                                font { pixelSize: 12; weight: Font.DemiBold }
+                            }
+                            PkIcon { sys: page.sys; name: "caret-down"; size: 12; color: page.t.muted; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        Rectangle {
+                            x: parent.width - 36; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 14; color: page.t.on
+                            PkIcon { sys: page.sys; anchors.centerIn: parent; name: "arrow-up"; size: 16; color: page.t.onInk }
+                        }
+                    }
+                }
+            }
+        }
+        // Subtle animation-state switcher along the bottom of the visualizer frame
+        PkSquircle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+            height: 26; width: stRow.implicitWidth + 8; radius: 13
+            color: Qt.rgba(0, 0, 0, 0.72); outlined: true; strokeColor: page.t.stroke
+            Row {
+                id: stRow; anchors.centerIn: parent; spacing: 2
+                Repeater {
+                    model: [{ id: "idle", label: "Idle" }, { id: "thinking", label: "Thinking" }, { id: "needs", label: "Asking" }, { id: "done", label: "Done" }]
+                    PkSquircle {
+                        required property var modelData
+                        readonly property bool sel: page.heroState === modelData.id
+                        height: 20; width: stLbl.implicitWidth + 14; radius: 10
+                        color: sel ? page.t.selected : (stMa.containsMouse ? page.t.hover : "transparent")
+                        Behavior on color { ColorAnimation { duration: page.t.dFast } }
+                        Text {
+                            id: stLbl; anchors.centerIn: parent; text: parent.modelData.label
+                            color: parent.sel ? page.t.accentSubtle : page.t.muted
+                            font { family: page.t.font; pixelSize: 11; weight: parent.sel ? Font.DemiBold : Font.Normal }
+                        }
+                        MouseArea {
+                            id: stMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: page.heroState = parent.modelData.id
+                        }
                     }
                 }
             }
@@ -200,7 +293,11 @@ ColumnLayout {
         for (var i = 0; i < l.length; i++) if (l[i].id === p.slice(1).join(":")) return l[i].name;
         return p.slice(1).join(":") ? p[1].charAt(0).toUpperCase() + p[1].slice(1) : "";
     }
-    readonly property string curDefault: prefs.defaultModel || ("claude:" + (page.sys.cfg.aiModel || "opus"))
+    readonly property string curDefault: {
+        if (prefs.defaultModel) return prefs.defaultModel;
+        var m = String(page.sys.cfg.aiModel || "opus");
+        return m.indexOf(":") >= 0 ? m : ("claude:" + m);
+    }
     function pick(lab, id) {
         prefs.defaultModel = lab + ":" + id;
         page.sys.cfg.aiModel = lab === "claude" ? id : lab + ":" + id; page.sys.saveCfg();   // the bridge routes "lab:model" to that lab (a bare opus/sonnet/haiku is Claude)

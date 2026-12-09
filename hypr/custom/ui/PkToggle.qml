@@ -10,7 +10,7 @@ Item {
     readonly property var t: sys.pk
     property bool on: false
     property bool enabled: true
-    property bool tinted: false   // Settings: the on fill takes the system accent (Subtle and Full)
+    property bool tinted: true    // the on fill takes the system accent (Subtle and Full)
     signal toggled(bool on)
     implicitWidth: 46; implicitHeight: 28
     opacity: enabled ? 1 : 0.4
@@ -42,7 +42,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent; radius: height / 2
-        color: tg.on ? tg.onFill : tg.t.veil(0.1)
+        color: tg.on ? tg.onFill : tg.t.track
         border.width: tg.on ? 1 : 0; border.color: tg.onFill
         Behavior on color { ColorAnimation { duration: 220 } }
     }
@@ -55,7 +55,7 @@ Item {
         // the front end leads: the extra length trails behind the way it's going; held, it grows toward the middle
         readonly property real trail: tg.v > 0.05 ? 0.75 : tg.v < -0.05 ? 0.25 : (tg.on ? 1 : 0)
         x: Math.max(1, Math.min(tg.width - 1 - width, tg.pad + (tg.d - tg.dk) / 2 + tg.p * tg.travel - tg.stretch * trail))
-        color: tg.on ? (tg.tinted ? tg.t.accentKnob : tg.t.onInk) : tg.t.veil(0.5)
+        color: tg.on ? (tg.tinted ? tg.t.accentKnob : tg.t.onInk) : tg.t.muted
         Behavior on color { ColorAnimation { duration: 220 } }
     }
     MouseArea {

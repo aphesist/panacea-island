@@ -201,7 +201,7 @@ def system_src(slug, force=False):
 
 FILES = HERE + "/app-icons-art"   # artwork shipped with the script (zen's logo, obsidian's gem on a full-bleed tile)
 SHIPPED = {"zen-browser", "obsidian"}
-APP_ICON = {"desktop-pc-stream": "desktop-pc"}      # an app that borrows another's icon gets its own
+APP_ICON = {"desktop-pc-stream": "desktop-pc", "panacea-files": "panacea-files"}      # an app that borrows another's icon gets its own
 BRANDS = {"discord": ("#5865f2", "#ffffff"), "spotify-client": ("#000000", "#1ed760")}   # Simple Icons paths
 STYLE = {   # icon name -> (mode, tile colour, size of the artwork against the tile); the rest is measured
     "discord": ("glyph", "#5865f2", .64), "spotify-client": ("glyph", "#17171a", .66),
@@ -570,7 +570,7 @@ def main():
             keys["NoDisplay"] = "true"
         elif e.get("NoDisplay", "").lower() == "true":
             continue
-        else:
+        if app not in HIDE or app in SYSTEM:      # a hidden system app (panacea-files) still gets its baked tile
             name = e.get("X-Panacea-Icon") or e.get("Icon")
             if not name:
                 continue
@@ -591,7 +591,7 @@ def main():
                         print(f"app-icons: {app}: {err}")
                         continue
                 done[slug] = out
-            keys = {"Icon": done[slug], "X-Panacea-Icon": name}
+            keys.update({"Icon": done[slug], "X-Panacea-Icon": name})
         new = with_keys(text, keys)
         if own:
             put(path, new)

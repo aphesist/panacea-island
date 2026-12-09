@@ -20,7 +20,7 @@ PkSquircle {
     signal clicked()
     signal closed()
 
-    implicitHeight: Math.max(64, textCol.implicitHeight + 28)
+    implicitHeight: Math.max(56, Math.max(36, textCol.implicitHeight) + 2 * t.inset)
     radius: t.rSurface
     color: ma.containsMouse ? t.surfaceHover : t.surface
     Behavior on color { ColorAnimation { duration: nc.t.dFast } }
@@ -28,13 +28,13 @@ PkSquircle {
     MouseArea {
         id: ma; anchors.fill: parent; z: 2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nc.clicked()
         // inside the card's hover area, so pointing at it keeps it shown
-        PkIconButton {
-            sys: nc.sys
-            anchors.right: parent.right; anchors.rightMargin: 8; y: 8
-            icon: "x"; size: 13
+        PkSquircle {   // the 24 circle at the 10 inset (concentric in the card's R22: d = R - 12), `hoverPill` wash, 14 x
+            x: nc.width - nc.t.inset - 24; y: nc.t.inset; width: 24; height: 24; radius: 12
+            color: nc.t.hoverPill
             opacity: ma.containsMouse ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: nc.t.dFast } }
-            onClicked: nc.closed()
+            PkIcon { sys: nc.sys; anchors.centerIn: parent; name: "x"; size: nc.t.iXs; color: nc.t.fg }
+            MouseArea { anchors.fill: parent; enabled: parent.opacity > 0.5; cursorShape: Qt.PointingHandCursor; onClicked: nc.closed() }
         }
     }
 
@@ -48,8 +48,8 @@ PkSquircle {
 
     Column {
         id: textCol
-        x: nc.t.inset + 44; y: nc.t.inset; width: parent.width - x - 40   // 36 px tile at the inset + 8
-        spacing: 3
+        x: nc.t.inset + 36 + nc.t.inset; y: nc.t.inset; width: parent.width - x - nc.t.contentInset   // text column 56 = inset + tile 36 + inset; right edge W - 20
+        spacing: 2
         Row {
             spacing: 6
             Rectangle { visible: nc.urgent; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: nc.t.accent }
@@ -65,7 +65,7 @@ PkSquircle {
             maximumLineCount: nc.lines
             elide: Text.ElideRight
             textFormat: Text.StyledText      // the spec allows <b>, <i>, <a> in the body
-            linkColor: nc.t.fg
+            linkColor: nc.t.link
             font { family: nc.t.font; pixelSize: nc.t.tLabel }
             lineHeight: 1.1
         }

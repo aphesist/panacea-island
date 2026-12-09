@@ -111,9 +111,9 @@ Text {
         anchors.fill: parent
         active: ic.drawn !== null && !ic.soft
         opacity: ic.color.a
-        layer.enabled: ic.color.a < 1
+        layer.enabled: ic.visible && ic.color.a < 1
         layer.smooth: true
-        layer.textureSize: Qt.size(width * Screen.devicePixelRatio * 2, height * Screen.devicePixelRatio * 2)
+        layer.textureSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * 1.5), Math.ceil(height * Screen.devicePixelRatio * 1.5))
         sourceComponent: Component {
             Shape {
                 preferredRendererType: Shape.CurveRenderer
@@ -141,9 +141,9 @@ Text {
         anchors.fill: parent
         active: ic.spark
         opacity: ic.color.a
-        layer.enabled: ic.color.a < 1
+        layer.enabled: ic.visible && ic.color.a < 1
         layer.smooth: true
-        layer.textureSize: Qt.size(width * Screen.devicePixelRatio * 2, height * Screen.devicePixelRatio * 2)
+        layer.textureSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * 1.5), Math.ceil(height * Screen.devicePixelRatio * 1.5))
         sourceComponent: Component {
             Shape {
                 preferredRendererType: Shape.CurveRenderer
@@ -169,20 +169,16 @@ Text {
         }
         transform: Translate { x: ic.size * 0.03; y: ic.size * 0.03 }
     }
-    Loader {   // Zen: outer/inner radius of each ring in a 20 box
+    Loader {   // Zen: outer/inner radius of each ring in a 20 box (pure fill, no stroke overlap -> no FBO needed)
         anchors.fill: parent
         active: ic.rings
-        opacity: ic.color.a
-        layer.enabled: ic.color.a < 1
-        layer.smooth: true
-        layer.textureSize: Qt.size(width * Screen.devicePixelRatio * 2, height * Screen.devicePixelRatio * 2)
         sourceComponent: Component {
             Shape {
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
                     readonly property real k: ic.size / 20
                     scale: Qt.size(k, k)
-                    fillRule: ShapePath.OddEvenFill; fillColor: ic.ink; strokeColor: "transparent"; strokeWidth: -1
+                    fillRule: ShapePath.OddEvenFill; fillColor: ic.color; strokeColor: "transparent"; strokeWidth: -1
                     PathSvg { path: ic.filled ? "M0.7 10a9.3 9.3 0 1 0 18.6 0a9.3 9.3 0 1 0 -18.6 0ZM2.92 10a7.08 7.08 0 1 0 14.16 0a7.08 7.08 0 1 0 -14.16 0ZM4.18 10a5.82 5.82 0 1 0 11.64 0a5.82 5.82 0 1 0 -11.64 0ZM5.73 10a4.27 4.27 0 1 0 8.54 0a4.27 4.27 0 1 0 -8.54 0ZM7 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM8.18 10a1.82 1.82 0 1 0 3.64 0a1.82 1.82 0 1 0 -3.64 0Z"
                                            : "M1 10a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM2.45 10a7.55 7.55 0 1 0 15.1 0a7.55 7.55 0 1 0 -15.1 0ZM4.08 10a5.92 5.92 0 1 0 11.84 0a5.92 5.92 0 1 0 -11.84 0ZM5.08 10a4.92 4.92 0 1 0 9.84 0a4.92 4.92 0 1 0 -9.84 0ZM6.6 10a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0ZM7.32 10a2.68 2.68 0 1 0 5.36 0a2.68 2.68 0 1 0 -5.36 0Z" }
                 }
@@ -211,9 +207,9 @@ Text {
         anchors.fill: parent
         active: (ic.heavyOutline || ic.shaped) && !ic.soft
         opacity: ic.color.a
-        layer.enabled: ic.color.a < 1
+        layer.enabled: ic.visible && ic.color.a < 1
         layer.smooth: true
-        layer.textureSize: Qt.size(width * Screen.devicePixelRatio * 2, height * Screen.devicePixelRatio * 2)
+        layer.textureSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio * 1.5), Math.ceil(height * Screen.devicePixelRatio * 1.5))
         sourceComponent: Component {
             Shape {
                 preferredRendererType: Shape.CurveRenderer

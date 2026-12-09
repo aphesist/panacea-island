@@ -3,7 +3,7 @@ import "PkNotif.js" as Who
 
 // panacea-local (portal-patch v117): the collapsed island's compact pills (BUILD-SPEC "Missing island
 // states", previews /tmp/pk/brands2/out/claude.png and brands3/out/states3.png), on the side rule:
-// the lead icon under the pill's round end (pk.pillPad), the label on icon + 8, trailing text mirrored.
+// the lead slot (22) centred on the cap (pk.pillPad: x = h / 2), the label on slot + 8 (38), trailing text at W - 16 (SYSTEM.md 2.1).
 //   toast     any notification while the pointer is away: icon, app name (bold), what it says, "now";
 //             the island grows it into the card on hover (shell.qml, toastCompact)
 //   asks      the island chat's Claude asks something: the critter with an arm up + the red dot; stays
@@ -18,6 +18,8 @@ import "PkNotif.js" as Who
 Item {
     id: ip
     property var sys
+    // the lab at work (live.json's lab) or the lab whose reply asks: its own animated mark; Claude keeps the critter below
+    readonly property string workLab: ip.m === "asks" ? Who.lab(ip.sys.notifApp) : (ip.sys.claudeLab === "claude" ? "" : String(ip.sys.claudeLab || ""))
     readonly property var t: sys.pk
     property string mode: ""              // "", toast, asks, approval, allowed, working
     property real hostH: height           // the island's current height
@@ -30,9 +32,9 @@ Item {
     readonly property string m: mode !== "" ? mode : lastMode
 
     readonly property real h: sys.pillH
-    readonly property real iconW: m === "allowed" ? 18 : 22
-    readonly property real lead: t.pillPad(h, iconW)          // 11 for a 22 px icon in a 38 px pill
-    readonly property real trail: t.pillPad(h, 22)
+    readonly property real iconW: 22                          // the lead slot; an icon (20) sits centred in it
+    readonly property real lead: t.pillPad(h, iconW)          // 8 for the 22 slot in a 38 px pill: its centre on the cap centre
+    readonly property real trail: t.s4                        // trailing text: right edge at W - 16
 
     function plain(s) { return String(s || "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); }
     // the command an approval is about: its last line ("why" comes first)
@@ -80,25 +82,25 @@ Item {
         PkAppTile {
             visible: (ip.m === "toast" || ip.m === "approval") && ip.shown
             sys: ip.sys; anchors.fill: parent; radius: width / 2
-            kind: ip.sys.notifKind; lab: Who.lab(ip.sys.notifApp); source: ip.sys.notifImage; urgent: ip.sys.notifUrgent
+            kind: ip.sys.notifKind; lab: Who.lab(ip.sys.notifApp); source: ip.sys.notifImage; urgent: ip.sys.notifUrgent; asking: ip.m === "approval"
             wave: !icon.waved && ip.m === "toast"
         }
-        PkLabMark {   // another lab's reply that asks: its own animated mark
-            visible: ip.m === "asks" && ip.shown && Who.lab(ip.sys.notifApp) !== ""
-            anchors.centerIn: parent; sys: ip.sys; lab: Who.lab(ip.sys.notifApp); size: 22; state: "needs"
+        PkLabMark {
+            visible: (ip.m === "asks" || ip.m === "working") && ip.shown && ip.workLab !== ""
+            anchors.centerIn: parent; sys: ip.sys; lab: ip.workLab; size: 22; state: ip.m === "asks" ? "needs" : "working"
         }
         PkCritter {
-            visible: (ip.m === "working" || ip.m === "asks") && ip.shown && !(ip.m === "asks" && Who.lab(ip.sys.notifApp) !== "")   // its timers run only while it shows
-            anchors.centerIn: parent; px: 2
+            visible: (ip.m === "working" || ip.m === "asks") && ip.shown && ip.workLab === ""   // its timers run only while it shows
+            anchors.centerIn: parent; px: ip.t.critterPill
             wave: ip.m === "working"
             armUp: ip.m === "asks"
         }
-        PkIcon { visible: ip.m === "allowed"; sys: ip.sys; anchors.centerIn: parent; name: "check"; size: 18; filled: true; color: ip.t.fg }
-        Rectangle {   // the red dot: it needs you
+        PkIcon { visible: ip.m === "allowed"; sys: ip.sys; anchors.centerIn: parent; name: "check"; size: ip.t.iMd; filled: true; color: ip.t.fg }
+        Rectangle {   // the red dot: it needs you. 8 px `accent` + a 2 px black ring, centred on the lead circle's NE point at 45 deg
             visible: ip.m === "asks" || ip.m === "approval"
-            x: parent.width - 6; y: ip.m === "asks" ? 1 : -2
-            width: 9; height: 9; radius: 4.5
-            color: ip.t.accent; border.width: 2; border.color: ip.t.bg
+            width: 12; height: 12; radius: 6; color: ip.t.bg
+            x: parent.width / 2 * (1 + Math.SQRT1_2) - 6; y: parent.height / 2 * (1 - Math.SQRT1_2) - 6
+            Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: ip.t.accent }
         }
     }
 

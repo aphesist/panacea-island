@@ -23,13 +23,14 @@ Item {
         { id: "look",    title: "Appearance",       page: "PsLook.qml",   keys: "colour color accent highlight level iris motion animation speed bounce spring reduce glow light claude vpn widgets glass font text size theme" },
         { id: "alerts",  title: "Notifications",    page: "PsAlerts.qml", keys: "notifications toast timeout urgent preview sound effects volume osd audio" },
         { id: "time",    title: "Date & Weather",   page: "PsTime.qml",   keys: "clock time date timezone 24 hour seconds weekday weather city key celsius fahrenheit temperature" },
-        { id: "display", title: "Displays",         page: "SetDisplay.qml", keys: "display monitor resolution refresh scale arrangement night light brightness rotation" },
+        { id: "display", title: "Displays",         page: "PsDisplay.qml", keys: "display monitor resolution refresh scale arrangement night light brightness rotation" },
         { id: "input",   title: "Mouse & Keyboard", page: "PsInput.qml",  keys: "mouse touchpad pointer cursor speed acceleration keyboard layouts xkb" },
         { id: "apps",    title: "Apps",             page: "PsApps.qml",   keys: "launcher launchpad files clipboard passwords vault calendar wallpapers media lock search engine terminal shell fish zsh" },
-        { id: "startup", title: "Open at login",    page: "StartupView.qml", embed: true, keys: "startup autostart login boot session services" },
+        { id: "startup", title: "Open at login",    page: "PsStartup.qml", keys: "startup autostart login boot session services" },
         { id: "ai",      title: "AI",               page: "PsAi.qml",       keys: "ai claude chatgpt openai codex gemini grok copilot openrouter sign in login account api key keys model models default web browser notebook pc actions chat zen approval cards message box command picker shortcuts" },
-        { id: "discord", title: "Discord",          page: "SetDiscord.qml", keys: "discord vesktop voice call mute deafen overlay speaking volume" },
-        { id: "bots",    title: "Bots",             page: "SetBots.qml",    keys: "bots boopis agents orb team room approval cards pill" },
+        { id: "spotify", title: "Spotify",          page: "PsSpotify.qml", keys: "spotify music player library playlists albums liked songs queue search devices mini player" },
+        { id: "discord", title: "Discord",          page: "PsDiscord.qml", keys: "discord vesktop voice call mute deafen overlay speaking volume" },
+        { id: "bots",    title: "Bots",             page: "PsBots.qml",    keys: "bots boopis agents orb team room approval cards pill" },
         { id: "lock",    title: "Lock Screen",      page: "PsLock.qml",     keys: "lock screen blur password hint" },
         { id: "system",  title: "System",           page: "PsSystem.qml",   keys: "about system cpu ram disk temperature version update language battery charge limit default browser" }
     ]
@@ -43,7 +44,7 @@ Item {
         { id: "input",   title: "Mouse & Keyboard", icon: "keyboard",       pages: ["input"] },
         { id: "apps",    title: "Apps",             icon: "squares-four",   pages: ["apps", "startup"] },
         { id: "ai",      title: "AI",               icon: "sparkle",        pages: ["ai"] },
-        { id: "connect", title: "Connections",      icon: "plugs",          pages: ["discord", "bots"] },
+        { id: "connect", title: "Connections",      icon: "plugs",          pages: ["spotify", "discord", "bots"] },
         { id: "lock",    title: "Lock Screen",      icon: Feat.icon("lock"), pages: ["lock"] },
         { id: "system",  title: "System",           icon: "cpu",            pages: ["system"] }
     ]
@@ -87,8 +88,12 @@ Item {
     Connections {
         target: view.sys
         function onSettingsSectionChanged() { view.goToSection(view.sys.settingsSection); }
+        function onSettingsTabChanged() { if (view.tab !== view.sys.settingsTab) view.tab = view.sys.settingsTab; }
     }
-    onTabChanged: { scroll.contentY = 0; pageLoader.reload(); }
+    onTabChanged: {
+        scroll.contentY = 0; pageLoader.reload();
+        if (sys && sys.settingsTab !== tab) sys.settingsTab = tab;   // the shell keeps this page: reopening must not jump home
+    }
 
     RowLayout {
         anchors.fill: parent

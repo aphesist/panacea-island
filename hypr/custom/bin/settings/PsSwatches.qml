@@ -29,6 +29,7 @@ Item {
     Row {
         y: 4; spacing: 20
         Item {   // custom hue
+            id: custom
             width: 32; height: 32; scale: cma.pressed ? 0.94 : 1
             Behavior on scale { NumberAnimation { duration: sw.t.dFast } }
             Shape {
@@ -59,6 +60,18 @@ Item {
                 PkIcon { visible: dot.index === sw.index; sys: sw.sys; x: 8; y: 8; name: "check"; filled: true; size: 16; color: "#ffffff" }
                 MouseArea { id: dma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { sw.picking = false; sw.save(dot.modelData); } }
             }
+        }
+    }
+
+    // a click anywhere outside the popover (and off the custom swatch, which toggles it) closes it; a passive
+    // handler on the window's root, so swatches below still get their click
+    TapHandler {
+        parent: sw.Window.window ? sw.Window.window.contentItem : null
+        enabled: sw.picking
+        grabPermissions: PointerHandler.ApprovesTakeOverByAnything
+        onTapped: p => {
+            var g = p.scenePosition;
+            if (!pop.contains(pop.mapFromItem(null, g.x, g.y)) && !custom.contains(custom.mapFromItem(null, g.x, g.y))) sw.picking = false;
         }
     }
 

@@ -25,6 +25,7 @@ Item {
 
     focus: true
     Component.onCompleted: forceActiveFocus()
+    onVisibleChanged: if (visible) updCache.reload()
     Keys.onEscapePressed: if (!view.goBack()) view.sys.collapse()
 
     function goBack() {
@@ -229,18 +230,47 @@ Item {
                 anchors.right: parent.right
                 spacing: view.t.gap
                 // volume: Pipewire answers with a signal, so the slider holds what was set for a moment
-                PkVSlider {
-                    id: vol
-                    sys: view.sys; visible: view.sys.cfg.featAudio
-                    width: ctl.sliderW; height: ctl.height
-                    readonly property var a: view.sys.sinkAudio
-                    property real held: -1
-                    value: held >= 0 ? held : (a && !a.muted ? a.volume : 0)
-                    icon: !a || a.muted || value < 0.01 ? "speaker-x" : value < 0.5 ? "speaker-low" : "speaker-high"
-                    onMoved: v => { held = Math.round(v * 100) / 100; volHold.restart(); if (a) { if (a.muted) a.muted = false; a.volume = held; } }
-                    onIconClicked: if (a) a.muted = !a.muted
-                    Timer { id: volHold; interval: 400; onTriggered: vol.held = -1 }
-                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: view.sys.togglePage("audio") }
+                Column {
+                    visible: view.sys.cfg.featAudio
+                    width: ctl.sliderW; height: ctl.height; spacing: 6
+                    PkVSlider {
+                        id: vol
+                        sys: view.sys
+                        width: ctl.sliderW; height: ctl.height - 38
+                        readonly property var a: view.sys.sinkAudio
+                        property real held: -1
+                        value: held >= 0 ? held : (a && !a.muted ? a.volume : 0)
+                        icon: !a || a.muted || value < 0.01 ? "speaker-x" : value < 0.5 ? "speaker-low" : "speaker-high"
+                        onMoved: v => { held = Math.round(v * 100) / 100; volHold.restart(); if (a) { if (a.muted) a.muted = false; a.volume = held; } }
+                        onIconClicked: if (a) a.muted = !a.muted
+                        Timer { id: volHold; interval: 400; onTriggered: vol.held = -1 }
+                        MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: view.sys.togglePage("audio") }
+                    }
+                    PkSquircle {
+                        width: ctl.sliderW; height: 32; radius: 14
+                        color: mixMa.containsMouse ? view.t.surfaceHover : view.t.surface
+                        scale: mixMa.pressed ? 0.97 : 1
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                        Row {
+                            anchors.centerIn: parent; spacing: 5
+                            PkIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                sys: view.sys; name: "sliders-horizontal"; size: 14
+                                color: view.t.fg
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Mix"; color: view.t.fg
+                                font { family: view.t.font; pixelSize: view.t.tCaption; weight: Font.Medium }
+                            }
+                        }
+                        MouseArea {
+                            id: mixMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: view.sys.togglePage("audio")
+                        }
+                    }
                 }
                 PkVSlider {
                     id: bright
@@ -326,11 +356,11 @@ Item {
                     x: seek.dur > 0 ? tNow.width + 6 : 0
                     width: parent.width - (seek.dur > 0 ? tNow.width + tEnd.width + 12 : 0); height: parent.height
                     WaveBars { anchors.fill: parent; barCount: 44; gap: 3; barColor: view.t.track
-                               active: !!media.p && media.p.isPlaying && media.visible }
+                               active: !!media.p && media.p.isPlaying && media.visible && view.visible }
                     Item {
                         width: bars.width * seek.frac; height: bars.height; clip: true
-                        WaveBars { width: bars.width; height: bars.height; barCount: 44; gap: 3; barColor: view.t.fg
-                                   active: !!media.p && media.p.isPlaying && media.visible }
+                        WaveBars { width: bars.width; height: bars.height; barCount: 44; gap: 3; barColor: view.sys.mediaAccent || view.t.fg
+                                   active: !!media.p && media.p.isPlaying && media.visible && view.visible }
                     }
                     MouseArea {
                         anchors.fill: parent; anchors.margins: -4; enabled: seek.usable; cursorShape: Qt.PointingHandCursor; preventStealing: true
@@ -390,7 +420,7 @@ Item {
                 Rectangle { x: view.t.side + 5; y: 19; width: 10; height: 10; radius: 5; color: view.t.accent   // centred where a tile's icon sits
                             opacity: view.sys.recActive && !view.sys.recPaused ? recBlink.v : 1
                             QtObject { id: recBlink; property real v: 1 }
-                            SequentialAnimation on opacity { running: view.sys.recActive && !view.sys.recPaused && !view.t.still; loops: Animation.Infinite
+                            SequentialAnimation on opacity { running: view.visible && view.sys.recActive && !view.sys.recPaused && !view.t.still; loops: Animation.Infinite
                                 NumberAnimation { to: 0.25; duration: 700 } NumberAnimation { to: 1; duration: 700 } } }
                 // stop: a round red button with a white square, like the media card's play circle
                 Rectangle {
@@ -623,7 +653,7 @@ Item {
             title: view.pg === "netmenu" ? wifiPage.menuSsid : "Wi-Fi"; back: true
             onBackClicked: view.goBack()
             PkIconButton { sys: view.sys; visible: view.pg === "wifi" && wifiPage.on; icon: "arrows-clockwise"; size: view.t.iMd
-                           RotationAnimation on rotation { running: view.sys.wifiBusy && !view.t.still; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
+                           RotationAnimation on rotation { running: view.visible && view.sys.wifiBusy && !view.t.still; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
                            onClicked: view.sys.scanWifi() }
             PkToggle { sys: view.sys; anchors.verticalCenter: parent.verticalCenter; visible: view.pg === "wifi"; on: wifiPage.on; onToggled: view.sys.toggleWifi() }
         }
@@ -821,7 +851,7 @@ Item {
             sys: view.sys; width: parent.width; title: "Bluetooth"; back: true
             onBackClicked: view.goBack()
             PkIconButton { sys: view.sys; icon: "arrows-clockwise"; size: view.t.iMd
-                           RotationAnimation on rotation { running: !!view.sys.btAdapter && view.sys.btAdapter.discovering && !view.t.still; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
+                           RotationAnimation on rotation { running: view.visible && !!view.sys.btAdapter && view.sys.btAdapter.discovering && !view.t.still; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
                            onClicked: view.sys.scanBt() }
             PkToggle { sys: view.sys; anchors.verticalCenter: parent.verticalCenter; on: view.sys.btOn; onToggled: view.sys.toggleBt() }
         }
@@ -1023,7 +1053,7 @@ Item {
                             font { family: view.t.font; pixelSize: me.info ? view.t.tLabel : view.t.tBody; weight: me.checkable && me.modelData.checkState === Qt.Checked ? Font.Bold : Font.Normal }   // build 8: bold = the current item, not hover
                         }
                         PkIcon { sys: view.sys; visible: me.modelData.hasChildren; anchors.right: parent.right; anchors.rightMargin: view.t.side - 6
-                                 anchors.verticalCenter: parent.verticalCenter; name: "caret-right"; size: 13; active: meMa.containsMouse; color: meMa.containsMouse ? view.t.fg : view.t.muted }
+                                 anchors.verticalCenter: parent.verticalCenter; name: "caret-right"; size: 14; active: meMa.containsMouse; color: meMa.containsMouse ? view.t.fg : view.t.muted }
                         MouseArea {
                             id: meMa
                             anchors.fill: parent

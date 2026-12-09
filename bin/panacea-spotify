@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""Panacea Spotify connector backend (PKCE OAuth + GNOME keyring + MPRIS fallback).
+
+Non-secret config (client_id, cached profile name) lives in ~/.config/panacea-spotify/config.json.
+Access and refresh tokens live strictly in the GNOME keyring via `secret-tool` (never in plain text).
+"""
+import base64
+import hashlib
+import http.server
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CFG_DIR = os.path.expanduser("~/.config/panacea-spotify")
+CFG_PATH = os.path.join(CFG_DIR, "config.json")
+REDIRECT_HOST = "127.0.0.1"
+REDIRECT_PORT = 8889
+REDIRECT_URI = f"http://{REDIRECT_HOST}:{REDIRECT_PORT}/callback"
+SCOPES = " ".join([
+    "user-read-playback-state",
+    "user-modify-playback-state",
+    "user-read-currently-playing",
+    "user-library-read",
+    "user-library-modify",
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "user-read-recently-played",
+])
+
+
+def load_cfg():
+    try:
+        with open(CFG_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_cfg(data):
+    os.makedirs(CFG_DIR, exist_ok=True)
+    with open(CFG_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+
+def keyring_get():
+    if not shutil.which("secret-tool"):
+        return None
+    r = subprocess.run(
+        ["secret-tool", "lookup", "service", "panacea-spotify", "key", "tokens"],
+        capture_output=True, text=True, timeout=5,
+    )
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    try:
+        return json.loads(r.stdout.strip())
+    except Exception:
+        return None
+
+
+def keyring_set(tok):
+    if not shutil.which("secret-tool"):
+        raise RuntimeError("secret-tool not installed")
+    p = subprocess.run(
+        ["secret-tool", "store", "--label=Panacea Spotify", "service", "panacea-spotify", "key", "tokens"],
+        input=json.dumps(tok), text=True, capture_output=True, timeout=5,
+    )
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.strip() or "Failed to store token in keyring")
+
+
+def keyring_clear():
+    if shutil.which("secret-tool"):
+        subprocess.run(
+            ["secret-tool", "clear", "service", "panacea-spotify", "key", "tokens"],
+            capture_output=True, text=True, timeout=5,
+        )
+
+
+def mpris_running():
+    if not shutil.which("playerctl"):
+        return False
+    r = subprocess.run(["playerctl", "-l"], capture_output=True, text=True, timeout=3)
+    return "spotify" in (r.stdout or "").lower()
+
+
+def mpris_cmd(*args):
+    if not shutil.which("playerctl"):
+        return False
+    r = subprocess.run(["playerctl", "-p", "spotify", *args], capture_output=True, text=True, timeout=3)
+    return r.returncode == 0
+
+
+def http_json(url, method="GET", headers=None, body=None, form=None, timeout=10):
+    hdrs = dict(headers or {})
+    data = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
+    elif body is not None:
+        data = json.dumps(body).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace").strip()
+            if not raw:
+                return resp.status, {}
+            try:
+                return resp.status, json.loads(raw)
+            except Exception:
+                return resp.status, {"raw": raw}
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace").strip()
+        try:
+            err = json.loads(raw)
+        except Exception:
+            err = {"error": raw or str(e)}
+        return e.code, err
+
+
+def get_access_token():
+    tok = keyring_get()
+    if not tok or not tok.get("access_token"):
+        return None
+    if time.time() < float(tok.get("expires_at", 0)) - 60:
+        return tok["access_token"]
+    # Refresh expired access token
+    cfg = load_cfg()
+    cid = (cfg.get("client_id") or "").strip()
+    rt = tok.get("refresh_token")
+    if not cid or not rt:
+        return tok.get("access_token")
+    code, res = http_json(
+        "https://accounts.spotify.com/api/token",
+        method="POST",
+        form={
+            "grant_type": "refresh_token",
+            "refresh_token": rt,
+            "client_id": cid,
+        },
+    )
+    if code == 200 and res.get("access_token"):
+        tok["access_token"] = res["access_token"]
+        if res.get("refresh_token"):
+            tok["refresh_token"] = res["refresh_token"]
+        tok["expires_at"] = time.time() + int(res.get("expires_in", 3600))
+        keyring_set(tok)
+        return tok["access_token"]
+    return None
+
+
+def api(path, method="GET", body=None):
+    token = get_access_token()
+    if not token:
+        return 401, {"error": "not_signed_in"}
+    url = path if path.startswith("https://") else ("https://api.spotify.com/v1" + path)
+    return http_json(url, method=method, headers={"Authorization": f"Bearer {token}"}, body=body)
+
+
+def pick_img(images):
+    if not images:
+        return ""
+    for im in images:
+        w = im.get("width") or 0
+        if 120 <= w <= 360:
+            return im.get("url") or ""
+    return images[0].get("url") or ""
+
+
+def norm_track(t, fallback_img=""):
+    if not isinstance(t, dict) or not t.get("uri"):
+        return None
+    alb = t.get("album") or {}
+    artists = ", ".join(a.get("name", "") for a in (t.get("artists") or []) if a.get("name"))
+    return {
+        "id": t.get("id") or "",
+        "uri": t.get("uri") or "",
+        "name": t.get("name") or "",
+        "artist": artists,
+        "album": alb.get("name") or "",
+        "durationMs": int(t.get("duration_ms") or 0),
+        "image": pick_img(alb.get("images")) or fallback_img,
+    }
+
+
+def cmd_status():
+    cfg = load_cfg()
+    tok = keyring_get()
+    signed = bool(tok and tok.get("access_token"))
+    user = cfg.get("user") or ""
+    product = cfg.get("product") or ""
+    if signed and not user:
+        code, me = api("/me")
+        if code == 200:
+            user = me.get("display_name") or me.get("id") or ""
+            product = (me.get("product") or "").capitalize()
+            cfg["user"] = user
+            cfg["product"] = product
+            save_cfg(cfg)
+    print(json.dumps({
+        "ok": True,
+        "signedIn": signed,
+        "clientId": cfg.get("client_id") or "",
+        "user": user,
+        "product": product,
+        "mpris": mpris_running(),
+        "redirectUri": REDIRECT_URI,
+    }))
+
+
+def cmd_set_client_id(cid):
+    cid = cid.strip()
+    cfg = load_cfg()
+    cfg["client_id"] = cid
+    save_cfg(cfg)
+    cmd_status()
+
+
+def cmd_login():
+    cfg = load_cfg()
+    cid = (cfg.get("client_id") or "").strip()
+    if not cid:
+        print(json.dumps({"ok": False, "error": "Enter your Spotify Client ID first."}))
+        return 1
+
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    state = secrets.token_urlsafe(16)
+    got = {"code": None, "error": None}
+    done = threading.Event()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            p = urllib.parse.urlparse(self.path)
+            if p.path != "/callback":
+                self.send_response(404)
+                self.end_headers()
+                return
+            qs = urllib.parse.parse_qs(p.query)
+            if qs.get("state", [""])[0] != state:
+                got["error"] = "State mismatch"
+            elif "error" in qs:
+                got["error"] = qs["error"][0]
+            else:
+                got["code"] = qs.get("code", [""])[0]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            msg = "Spotify connected. You can close this tab." if got["code"] else f"Sign-in cancelled: {got['error']}"
+            html = (
+                "<!doctype html><html><body style='background:#000;color:#fff;font-family:system-ui;"
+                "display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>"
+                f"<div style='padding:24px 32px;border:1px solid rgba(255,255,255,.14);border-radius:18px'>{msg}</div>"
+                "</body></html>"
+            )
+            self.wfile.write(html.encode("utf-8"))
+            done.set()
+
+        def log_message(self, *args):
+            pass
+
+    http.server.HTTPServer.allow_reuse_address = True
+    try:
+        srv = http.server.HTTPServer((REDIRECT_HOST, REDIRECT_PORT), Handler)
+    except OSError as e:
+        print(json.dumps({"ok": False, "error": f"Callback port {REDIRECT_PORT} busy: {e}"}))
+        return 1
+
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+
+    auth_url = "https://accounts.spotify.com/authorize?" + urllib.parse.urlencode({
+        "client_id": cid,
+        "response_type": "code",
+        "redirect_uri": REDIRECT_URI,
+        "code_challenge_method": "S256",
+        "code_challenge": challenge,
+        "state": state,
+        "scope": SCOPES,
+    })
+    subprocess.Popen(["xdg-open", auth_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    done.wait(timeout=180)
+    srv.shutdown()
+    srv.server_close()
+
+    if not got["code"]:
+        print(json.dumps({"ok": False, "error": got["error"] or "Sign-in timed out."}))
+        return 1
+
+    code, res = http_json(
+        "https://accounts.spotify.com/api/token",
+        method="POST",
+        form={
+            "client_id": cid,
+            "grant_type": "authorization_code",
+            "code": got["code"],
+            "redirect_uri": REDIRECT_URI,
+            "code_verifier": verifier,
+        },
+    )
+    if code != 200 or not res.get("access_token"):
+        err = res.get("error_description") or res.get("error") or f"HTTP {code}"
+        print(json.dumps({"ok": False, "error": str(err)}))
+        return 1
+
+    keyring_set({
+        "access_token": res["access_token"],
+        "refresh_token": res.get("refresh_token", ""),
+        "expires_at": time.time() + int(res.get("expires_in", 3600)),
+    })
+
+    mc, me = api("/me")
+    if mc == 200:
+        cfg["user"] = me.get("display_name") or me.get("id") or "Spotify"
+        cfg["product"] = (me.get("product") or "").capitalize()
+        save_cfg(cfg)
+
+    cmd_status()
+    return 0
+
+
+def cmd_logout():
+    keyring_clear()
+    cfg = load_cfg()
+    cfg.pop("user", None)
+    cfg.pop("product", None)
+    save_cfg(cfg)
+    cmd_status()
+
+
+def cmd_library():
+    tok = get_access_token()
+    if not tok:
+        print(json.dumps({"ok": False, "signedIn": False}))
+        return 0
+
+    out = {
+        "ok": True,
+        "signedIn": True,
+        "playback": None,
+        "likedCurrent": False,
+        "playlists": [],
+        "albums": [],
+        "liked": [],
+        "queue": [],
+        "devices": [],
+    }
+
+    c, pb = api("/me/player")
+    if c == 200 and isinstance(pb, dict) and pb.get("item"):
+        tr = norm_track(pb.get("item"))
+        dev = pb.get("device") or {}
+        out["playback"] = {
+            "playing": bool(pb.get("is_playing")),
+            "shuffle": bool(pb.get("shuffle_state")),
+            "repeat": pb.get("repeat_state") or "off",
+            "progressMs": int(pb.get("progress_ms") or 0),
+            "deviceId": dev.get("id") or "",
+            "deviceName": dev.get("name") or "",
+            "deviceType": (dev.get("type") or "").lower(),
+            "track": tr,
+        }
+        if tr and tr.get("id"):
+            lc, lr = api(f"/me/tracks/contains?ids={tr['id']}")
+            if lc == 200 and isinstance(lr, list) and lr:
+                out["likedCurrent"] = bool(lr[0])
+
+    c, pls = api("/me/playlists?limit=24")
+    if c == 200:
+        for p in pls.get("items") or []:
+            if not isinstance(p, dict):
+                continue
+            out["playlists"].append({
+                "id": p.get("id") or "",
+                "uri": p.get("uri") or "",
+                "name": p.get("name") or "",
+                "count": int((p.get("tracks") or {}).get("total") or 0),
+                "owner": (p.get("owner") or {}).get("display_name") or "",
+                "image": pick_img(p.get("images")),
+            })
+
+    c, albs = api("/me/albums?limit=16")
+    if c == 200:
+        for item in albs.get("items") or []:
+            a = (item or {}).get("album") or {}
+            if not a.get("id"):
+                continue
+            artists = ", ".join(x.get("name", "") for x in (a.get("artists") or []) if x.get("name"))
+            year = (a.get("release_date") or "")[:4]
+            out["albums"].append({
+                "id": a.get("id") or "",
+                "uri": a.get("uri") or "",
+                "name": a.get("name") or "",
+                "artist": artists,
+                "year": year,
+                "image": pick_img(a.get("images")),
+            })
+
+    c, lks = api("/me/tracks?limit=30")
+    if c == 200:
+        for item in lks.get("items") or []:
+            tr = norm_track((item or {}).get("track"))
+            if tr:
+                out["liked"].append(tr)
+
+    c, qd = api("/me/player/queue")
+    if c == 200:
+        for item in (qd.get("queue") or [])[:25]:
+            tr = norm_track(item)
+            if tr:
+                out["queue"].append(tr)
+
+    c, dv = api("/me/player/devices")
+    if c == 200:
+        for d in dv.get("devices") or []:
+            out["devices"].append({
+                "id": d.get("id") or "",
+                "name": d.get("name") or "",
+                "type": (d.get("type") or "").lower(),
+                "active": bool(d.get("is_active")),
+                "volume": int(d.get("volume_percent") or 0),
+            })
+
+    print(json.dumps(out))
+    return 0
+
+
+def cmd_playlist_tracks(pid):
+    c, data = api(f"/playlists/{urllib.parse.quote(pid)}?fields=id,uri,name,images,tracks.items(track(id,uri,name,duration_ms,artists(name),album(name,images)))")
+    if c != 200:
+        print(json.dumps({"ok": False, "error": f"HTTP {c}"}))
+        return 1
+    tracks = []
+    for it in ((data.get("tracks") or {}).get("items") or []):
+        tr = norm_track((it or {}).get("track"))
+        if tr:
+            tracks.append(tr)
+    print(json.dumps({
+        "ok": True,
+        "title": data.get("name") or "",
+        "subtitle": f"{len(tracks)} tracks",
+        "image": pick_img(data.get("images")),
+        "contextUri": data.get("uri") or "",
+        "tracks": tracks,
+    }))
+    return 0
+
+
+def cmd_album_tracks(aid):
+    c, data = api(f"/albums/{urllib.parse.quote(aid)}")
+    if c != 200:
+        print(json.dumps({"ok": False, "error": f"HTTP {c}"}))
+        return 1
+    img = pick_img(data.get("images"))
+    artists = ", ".join(x.get("name", "") for x in (data.get("artists") or []) if x.get("name"))
+    tracks = []
+    for t in ((data.get("tracks") or {}).get("items") or []):
+        tr = norm_track(t, fallback_img=img)
+        if tr:
+            tr["album"] = data.get("name") or ""
+            tracks.append(tr)
+    print(json.dumps({
+        "ok": True,
+        "title": data.get("name") or "",
+        "subtitle": f"{artists}  ·  {(data.get('release_date') or '')[:4]}",
+        "image": img,
+        "contextUri": data.get("uri") or "",
+        "tracks": tracks,
+    }))
+    return 0
+
+
+def cmd_search(q):
+    q = q.strip()
+    if not q:
+        print(json.dumps({"ok": True, "tracks": [], "albums": [], "playlists": []}))
+        return 0
+    c, data = api("/search?" + urllib.parse.urlencode({"q": q, "type": "track,album,playlist", "limit": 8}))
+    if c != 200:
+        print(json.dumps({"ok": False, "tracks": [], "albums": [], "playlists": []}))
+        return 1
+    tracks = [x for x in (norm_track(t) for t in ((data.get("tracks") or {}).get("items") or [])) if x]
+    albums = []
+    for a in ((data.get("albums") or {}).get("items") or []):
+        if not isinstance(a, dict) or not a.get("id"):
+            continue
+        artists = ", ".join(x.get("name", "") for x in (a.get("artists") or []) if x.get("name"))
+        albums.append({
+            "id": a.get("id") or "",
+            "uri": a.get("uri") or "",
+            "name": a.get("name") or "",
+            "artist": artists,
+            "year": (a.get("release_date") or "")[:4],
+            "image": pick_img(a.get("images")),
+        })
+    playlists = []
+    for p in ((data.get("playlists") or {}).get("items") or []):
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        playlists.append({
+            "id": p.get("id") or "",
+            "uri": p.get("uri") or "",
+            "name": p.get("name") or "",
+            "count": int((p.get("tracks") or {}).get("total") or 0),
+            "image": pick_img(p.get("images")),
+        })
+    print(json.dumps({"ok": True, "tracks": tracks, "albums": albums, "playlists": playlists}))
+    return 0
+
+
+def cmd_action(act, rest):
+    if act == "toggle":
+        c, pb = api("/me/player")
+        if c == 200 and isinstance(pb, dict):
+            ep = "/me/player/pause" if pb.get("is_playing") else "/me/player/play"
+            ac, _ = api(ep, method="PUT")
+            if ac in (200, 204):
+                print(json.dumps({"ok": True}))
+                return 0
+        ok = mpris_cmd("play-pause")
+        print(json.dumps({"ok": ok}))
+        return 0
+    if act == "next":
+        ac, _ = api("/me/player/next", method="POST")
+        if ac not in (200, 204):
+            mpris_cmd("next")
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "prev":
+        ac, _ = api("/me/player/previous", method="POST")
+        if ac not in (200, 204):
+            mpris_cmd("previous")
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "seek" and rest:
+        ms = max(0, int(float(rest[0])))
+        ac, _ = api(f"/me/player/seek?position_ms={ms}", method="PUT")
+        if ac not in (200, 204):
+            mpris_cmd("position", str(ms / 1000.0))
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "shuffle" and rest:
+        val = "true" if rest[0] in ("1", "true", "on") else "false"
+        api(f"/me/player/shuffle?state={val}", method="PUT")
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "repeat" and rest:
+        st = rest[0] if rest[0] in ("off", "context", "track") else "off"
+        api(f"/me/player/repeat?state={st}", method="PUT")
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "like" and len(rest) >= 2:
+        tid, on = rest[0], rest[1] in ("1", "true", "on")
+        api(f"/me/tracks?ids={urllib.parse.quote(tid)}", method="PUT" if on else "DELETE")
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "device" and rest:
+        api("/me/player", method="PUT", body={"device_ids": [rest[0]], "play": True})
+        print(json.dumps({"ok": True}))
+        return 0
+    if act == "play" and rest:
+        body = json.loads(rest[0])
+        ac, res = api("/me/player/play", method="PUT", body=body)
+        print(json.dumps({"ok": ac in (200, 204), "code": ac, "res": res}))
+        return 0
+    print(json.dumps({"ok": False, "error": f"Unknown action: {act}"}))
+    return 1
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] == "status":
+        cmd_status()
+        return 0
+    cmd = args[0]
+    if cmd == "set-client-id" and len(args) >= 2:
+        cmd_set_client_id(args[1])
+        return 0
+    if cmd == "login":
+        return cmd_login()
+    if cmd == "logout":
+        cmd_logout()
+        return 0
+    if cmd == "library":
+        return cmd_library()
+    if cmd == "playlist-tracks" and len(args) >= 2:
+        return cmd_playlist_tracks(args[1])
+    if cmd == "album-tracks" and len(args) >= 2:
+        return cmd_album_tracks(args[1])
+    if cmd == "search":
+        return cmd_search(" ".join(args[1:]))
+    return cmd_action(cmd, args[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

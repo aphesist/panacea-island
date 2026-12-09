@@ -35,7 +35,7 @@ Item {
                 T { anchors.centerIn: parent; text: "3"; color: h.pk.accentKnob; font { pixelSize: 12; weight: Font.Bold } } }
             Rectangle { x: 225; y: 56; width: 695; height: 1; color: h.pk.divider }
             // rows card (PkRow 44, rSurface 22, 6 inset)
-            PkSquircle { x: 240; y: 72; width: 660; height: 144; radius: h.pk.rSurface; color: h.pk.surface; outlined: true
+            PkSquircle { x: 240; y: 72; width: 660; height: 144; radius: h.pk.rSurface; color: "#000000"; outlined: true; strokeColor: h.pk.stroke
                 T { x: 20; y: 28 - implicitHeight / 2; text: "Dark mode"; font { pixelSize: 13; weight: Font.DemiBold } }
                 PkSquircle { x: 660 - 20 - 46; y: 14; width: 46; height: 28; radius: 14; color: h.pk.accentOn
                     Rectangle { x: 21; y: 3; width: 22; height: 22; radius: 11; color: h.pk.accentKnob } }
@@ -61,7 +61,7 @@ Item {
                 PkIcon { sys: h.sys; anchors.centerIn: parent; name: "check"; size: 14; color: h.pk.onInk } }
             T { x: 572; y: 281 - implicitHeight / 2; text: "Sync"; color: h.pk.soft }
             // next group, cropped by the screen edge
-            PkSquircle { x: 240; y: 322; width: 660; height: 100; radius: h.pk.rSurface; color: h.pk.surface; outlined: true
+            PkSquircle { x: 240; y: 322; width: 660; height: 100; radius: h.pk.rSurface; color: "#000000"; outlined: true; strokeColor: h.pk.stroke
                 T { x: 20; y: 28 - implicitHeight / 2; text: "Reduce motion"; font { pixelSize: 13; weight: Font.DemiBold } }
                 PkSquircle { x: 660 - 20 - 46; y: 14; width: 46; height: 28; radius: 14; color: h.pk.track
                     Rectangle { x: 3; y: 4; width: 20; height: 20; radius: 10; color: h.pk.muted } } }

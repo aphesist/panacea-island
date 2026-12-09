@@ -82,7 +82,7 @@ Font `JetBrainsMono Nerd Font` (monospace: advance = 0.6 em, line box = 1.319 em
 Numbers that change use `tnum`/mono (timers, counts, %): a digit change never shifts layout. Pill: label 12 Bold fg, detail 12 regular soft, trailing meta 11 muted, **trailing value that is the state** (OSD %, battery %) 12 Bold fg. Card: caption 11 muted, title 14 Bold, body 12 soft, max 3 lines (2 in a stack), column spacing 2, first line box top = tile top = 10.
 
 ### 1.7 Icons
-Fluent UI System Icons (Regular outline = idle; Filled = selected/on) via `PkIcon`; Phosphor only for brand marks; brand marks and logos full white. **Status icons with no selected state (toasts, OSD, headers) are always Filled; interactive icons are outline -> filled when selected.** Hover never changes the glyph. Token ladder `iXs 14, iSm 17, iMd 20, iLg 24, iXl 30`.
+Fluent UI System Icons (Regular outline = idle; Filled = selected/on) via `PkIcon`; Phosphor only for brand marks; brand marks and logos full white. **Status icons with no selected state (toasts, OSD, headers) are always Filled; interactive icons are outline -> filled when selected.** Hover never changes the glyph. Token ladder `iXs 14, iSm 16, iMd 20, iLg 24, iXl 28`.
 | Context | size | box | alignment |
 |---|---|---|---|
 | lead / trail icon in a pill (38) | **20** `iMd` | 22 slot | box centre on the cap centre (x = 19 / W - 19, y = 19) |
@@ -141,7 +141,7 @@ Apple's minimal (a 36.7-45 circle for a second activity) does not exist here: pe
 | secondary (text button) | 30 | content edge x = 20 (left of the primary), vertically on the pill's centre line | no fill; ink `soft`, hover wash `hover` (pill, radius h/2) + `fg`; danger ink `accentText` |
 | filled secondary | 34/30 | inside a page | `control` -> `controlHover` |
 | danger | 34 | | `accent` fill, white ink |
-Hover on the white pill: darker `on` x 1.05; press: scale **0.97**, 120 ms; disabled opacity 0.4. Icon in a button: 16 today -> 17 token (D14).
+Hover on the white pill: darker `on` x 1.05; press: scale **0.97**, 120 ms; disabled opacity 0.4. Icon in a button: 16 (`iSm`; 14 in small / pill buttons).
 **The one placement rule**: the pill's end cap is concentric with the holder's corner: `d = R - h/2`. Derived values: 30 in R32 -> 17; 26 in R19 -> 6; 34 in R32 -> 15; 44 in R32 -> 10 (the only height for which d = inset). A left text action aligns to the content edge 20, not to the pill.
 
 ### 3.2 Rings and progress
@@ -186,12 +186,12 @@ What the video shows (30 fps frames, 33 ms apart; X's profile tabs on an iPhone,
    - the **old label slides left, behind a hard clip edge at its icon's right edge**: letters vanish from the left ("Posts" -> "osts" -> "sts" -> "ts" -> gone); the text is not scaled and not faded;
    - the **new label slides out from behind its own icon**, rightwards, through the same kind of edge: its right end shows first ("plies" -> "eplies" -> "Replies");
    - the tab widths change (old: icon + 8 + label -> icon; new: icon -> icon + 8 + label), so the icons travel with the layout; the outline <-> filled glyph swap happens during the same 170 ms;
-   - the **underline** (2 px, `fg`, radius 1, spans the whole selected tab including its label) is one shape that **translates and resizes** from the old tab's rect to the new one's (measured travel 49 / 63 / 37 px in successive frames: ease-out), never fading out and in.
+   - ~~the sliding underline~~ **removed per owner 2026-12-08** (the reference video had one; the island's strip does not get it). The selected tab is marked by its filled icon + label only.
 2. **Page.** A horizontal pager: the old page translates out by `-(W + 8)` and the new page in from `+(W + 8)` (direction = order of the tabs: a tab to the right moves content left), **8 px (`gap`) of black between the pages** (6-8 in the video), both pages clipped to the page rectangle with a hard edge, same spring, pure x translation.
-3. **Spring [chosen from the measurement]**: perceptual duration **0.25 s**, bounce **0** (critically damped): `omega0 = 2pi/0.25 = 25.1`, stiffness **631**, damping **50.3**; 95 % at 0.19 s, settled (1 %) at ~0.26 s. One spring for the strip, indicator and pager. This is faster than the 0.5 s island shape spring on purpose: a swap is a gesture, a morph is a state change.
-4. Interruptible: a second tap retargets the springs with the current velocity (nothing restarts from rest). Hover wash behind a tab (`hoverPill`) is independent of the swap. Reduce motion: instant (indicator jumps, page replaced, no slide).
-5. **Inside the island**: the island's tab strip (Home / Claude / Zen ...) uses 1 and the indicator; the page body is pager-clipped to the island body (inset 10, R `rControl`), while the island's own height/width follow the shape spring (4.0) concurrently; incoming page content fades in only by the `room` rule if the shape is still growing.
-Live today: the page swap is only the new page sliding **24 px** from its side while fading in over 240 ms (300 ms spline), the old page vanishes instantly, and the tab strip has no label clip or sliding underline (D30).
+3. **Spring [chosen from the measurement]**: perceptual duration **0.25 s**, bounce **0** (critically damped): `omega0 = 2pi/0.25 = 25.1`, stiffness **631**, damping **50.3**; 95 % at 0.19 s, settled (1 %) at ~0.26 s. One spring for the strip and pager. This is faster than the 0.5 s island shape spring on purpose: a swap is a gesture, a morph is a state change.
+4. Interruptible: a second tap retargets the springs with the current velocity (nothing restarts from rest). Hover wash behind a tab (`hoverPill`) is independent of the swap. Reduce motion: instant (page replaced, no slide).
+5. **Inside the island**: the island's tab strip (Home / Claude / Zen ...) uses 1; the page body is pager-clipped to the island body (inset 10, R `rControl`), while the island's own height/width follow the shape spring (4.0) concurrently; incoming page content fades in only by the `room` rule if the shape is still growing.
+Live (v135): tab click -> label clip + slide (no underline: removed per owner 2026-12-08), pager with the old page leaving (grabbed image), 260 ms curve; a page change that does not come from a tab click is instant.
 
 ---------------------------------------------------------------------------------------------------------------
 
@@ -307,42 +307,42 @@ Both styles share: type, colours, strokes, icon sizes, stack, OSD grammar, motio
 
 ## 9. Deviations (live code vs this system)
 
-| # | Where | Today | Fix |
-|---|---|---|---|
-| D1 | `PkTheme.pillPad` | `h/2 - icon/2 + 3`: icon centre 3 px inside the cap centre (22, not 19) | `round(h/2 - icon/2)`; lead centre = 19 |
-| D2 | `PkToastLine` (BT, Wi-Fi) | centred RowLayout, caption-over-name two lines, 24 icon, ring 36 away, island = content + 48 | pill grammar 2.1 (PillRow in the harness): lead on cap, label+detail one line, ring on W - 19 |
-| D3 | `PkRing` | 28 px; ring floats (owner screenshot: ring 36 px from the text, 14 from the end) | 26, centre W - 19 |
-| D4 | Wi-Fi toast | signal ring next to a signal glyph | remove the ring |
-| D5 | `IslandToasts` charger/OSD/night rows | `anchors.centerIn` rows, 22/12/11 spacings, 14 DemiBold text, width = content + 32/48 | OSD W = 256 on the axis grid; text 12 Bold |
-| D6 | `IslandPill` | lead via `pillPad` (+3), `allowed` check icon 18, trailing text at `pillPad(h,22)` = 11 from the end, label at icon + 8 | slot 22, icon 20, label x = 38, trailing text W - 16 |
-| D7 | critical battery pill | label 14 DemiBold "5% battery", lead at `pillPad` | 12 Bold "Battery 5%"; Saver already 26 at d = 6 (compliant) |
-| D8 | shell toast card height | `toastCapsule.implicitHeight + 24` (stale inset 12) while margins are `inset` 10 | `implicitHeight + 2 x inset` |
-| D9 | shell card actions | `toastCapsule` margins = 10 on all sides, so the white pill sits 10 from corner edges (owner "white pill edge") | pill at `R - h/2` = 17 right + bottom |
-| D10 | `NotifStack` | scaled 0.94/0.88, peek 8 / 7, radii x0.94/0.88, black .66/.36 | translated copies: inset 8n, down 8n, radius R - 8n, .78/.45 |
-| D11 | `PkNotifCard` | text spacing 3, tile y 10 / text y 10, ✕ = icon button 13 at margin 8 | spacing 2; ✕ 24 circle at the 10 inset (concentric in R22) |
-| D12 | `PkButton` | 34 / small 28; icons 14 / 16 | 34 / 30 (26 inside pills); icons on ladder |
-| D13 | `PkChip` 32, `PkSegmented` 32 | off the height ladder (and a pill-in-pill) | 30; segmented removed per owner |
-| D14 | icon sizes | 16 (menu, search, buttons), 13 (caret, x), 12, 17 token | map to 14 / 17 (or Fluent masters, O4) |
-| D15 | `PkToggle` | raw `veil(0.1)` / `veil(0.5)` | `track` / `muted` tokens |
-| D16 | `PkMenuPanel`/`Row` | pad 6 + edge 6 = content 12 from panel edge; "12 padding" comment | edge 4 so content lands on 10 |
-| D17 | `PkSection`, menu | hard-coded 6 row inset | token `rowInset` |
-| D18 | `PkAppTile` pill | circle 22 at `pillPad` (11) | d = `h/2 - 11` (8 notch, 9 floating) |
-| D19 | `IslandPill` badge | dot 9 + 2 ring at (w - 6, -2) improvised | 8 + 2 ring at the 45 deg point of the lead circle |
-| D20 | comments in `PkAppTile`, shell, `PkNotifCard`, DESIGN.md | r26, r14, 12 inset, 8 inset, 24 side rule, gap 9 | rewrite to this document |
-| D21 | recording dot (`nothingCapsule`, shell.qml ~7494, 7915) | exists only inside the idle clock pill (7 px; 8 px vertical); hidden by `visible: !btToastActive && !wifiToastActive && !acToastActive && !recPickActive && !voxActive && !osdActive && !toastActive && !zenBarShown && !mpvShown && !botsPillShown && !chatPillShown && !expanded`: vanishes in every other state; blinks .25 <-> 1 in 620 ms (ignores Reduce motion); paused colour `colWarn` amber (second colour) | side marks, section 6 |
-| D22 | recording state source | `record.sh status` polled every **15 s** when idle (1 s when recording): an externally started recording shows late | subscribe/inotify on the status file, or poll 2 s |
-| D23 | dictation (`voxActive`) | `voxState.length > 0 && !expanded && voxTo !== "chat"`: indicator gone while the island is expanded or routed to chat; its pill hides the clock and any rec dot; dot 7 px | gold wave mark + keep the voice wave only in its own pill |
-| D24 | mic / camera / call / screen share | no mic or camera indicator at all; Discord call only as a split half (`splitActs`, floating style and both halves occupied) | side marks (dot + wave), section 6 |
-| D25 | durations | kit `dFast` 120 vs shell `animFast` 325 | one name each: `dFast` 120 (colour), `animFast` -> `dMorphFade` 325 |
-| D26 | charger light | green liquid (`PkCharge`): second accent colour | owner decision O5 |
-| D27 | minimal / twin | exists only in floating style (split); notch style has none | not needed: marks (6) |
-| D28 | `PkRing`, `PkToastLine` type | 9 / 11 / 14 mixed roles | roles in 1.6 |
-| D29 | `PkCritter` pill | 2 px cells fixed, no token | token for 2/3 px |
-| D31 | `PsIsle` (settings previews) | floating gap 8, round `h/2`, flare 9 (notch) | `floatGap` 10, flare 12, `floatH` 40 |
-| D32 | live floating card | tile and close button at the 10 inset (not concentric in round top corners) | tile d 14, close d 20, text col 60 |
-| D30 | page / tab swap (shell.qml ~8227) | only the new page slides 24 px + fades 240 ms, the old page vanishes instantly; tab strip has no label clip, no sliding underline | spec 4.1 |
+| # | Where | Today | Fix | Status |
+|---|---|---|---|---|
+| D1 | `PkTheme.pillPad` | `h/2 - icon/2 + 3`: icon centre 3 px inside the cap centre (22, not 19) | `round(h/2 - icon/2)`; lead centre = 19 | Fixed 2026-12-08: `pillPad` = `round(h/2 - icon/2)`. BotsPill, IslandHalf, MpvBar moved to new `sidePad` (the old +3), layout unchanged. |
+| D2 | `PkToastLine` (BT, Wi-Fi) | centred RowLayout, caption-over-name two lines, 24 icon, ring 36 away, island = content + 48 | pill grammar 2.1 (PillRow in the harness): lead on cap, label+detail one line, ring on W - 19 | Fixed 2026-12-08 for the compact pill: `PkToastLine` rewritten (fills the pill, icon on the cap, name Bold + detail soft, ring on W - 19); island width = `IslandToasts.btWidth/wifiWidth` (240..440). |
+| D3 | `PkRing` | 28 px; ring floats (owner screenshot: ring 36 px from the text, 14 from the end) | 26, centre W - 19 | Fixed 2026-12-08: 26 px, centre W - 19 (placed by `PkToastLine`). |
+| D4 | Wi-Fi toast | signal ring next to a signal glyph | remove the ring | Fixed 2026-12-08: no ring on Wi-Fi; detail shows Weak signal at quality <= 33. |
+| D5 | `IslandToasts` charger/OSD/night rows | `anchors.centerIn` rows, 22/12/11 spacings, 14 DemiBold text, width = content + 32/48 | OSD W = 256 on the axis grid; text 12 Bold | Fixed 2026-12-08: charger = pill grammar (bolt on the cap, label x 38, % at W - 16, 12 Bold, W 240); OSD and night light on the axis grid, `osdWidth` 256 / 258, shell no longer adds 32. |
+| D6 | `IslandPill` | lead via `pillPad` (+3), `allowed` check icon 18, trailing text at `pillPad(h,22)` = 11 from the end, label at icon + 8 | slot 22, icon 20, label x = 38, trailing text W - 16 | Fixed 2026-12-08: slot 22, icon 20, label x 38, trailing at W - 16, allowed check 20. |
+| D7 | critical battery pill | label 14 DemiBold "5% battery", lead at `pillPad` | 12 Bold "Battery 5%"; Saver already 26 at d = 6 (compliant) | Fixed 2026-12-08: 12 Bold "Battery 5%" on x 38, icon via `pillPad`. Label colour `accentText` (reading "same grammar" as the 15 % pill); Saver unchanged. |
+| D8 | shell toast card height | `toastCapsule.implicitHeight + 24` (stale inset 12) while margins are `inset` 10 | `implicitHeight + 2 x inset` | Fixed 2026-12-08: `implicitHeight + 2 x inset` (portal-patch v133). |
+| D9 | shell card actions | `toastCapsule` margins = 10 on all sides, so the white pill sits 10 from corner edges (owner "white pill edge") | pill at `R - h/2` = 17 right + bottom | Fixed 2026-12-08: pill at d 17 right + bottom (Layout margins `rIsland - 15 - inset`), secondary text on x 20, card spacing 8 (portal-patch v133). |
+| D10 | `NotifStack` | scaled 0.94/0.88, peek 8 / 7, radii x0.94/0.88, black .66/.36 | translated copies: inset 8n, down 8n, radius R - 8n, .78/.45 | Fixed 2026-12-08: `NotifStack` = translated copies (inset `gap` x n, n x 8 lower, radius R - 8n, .78 / .45), stack height card + 16 (portal-patch v134 syncs the file). |
+| D11 | `PkNotifCard` | text spacing 3, tile y 10 / text y 10, ✕ = icon button 13 at margin 8 | spacing 2; ✕ 24 circle at the 10 inset (concentric in R22) | Fixed 2026-12-08: spacing 2, text column 56 (right edge W - 20), 24 circle at the 10 inset (`hoverPill`, icon 14), height `max(36, text) + 2 x inset` (min 56). The shell's own toast card keeps its PkIconButton close (not in this row). |
+| D12 | `PkButton` | 34 / small 28; icons 14 / 16 | 34 / 30 (26 inside pills); icons on ladder | Fixed 2026-12-08: 34 / small 30 / new `pill` 26; side padding 14; icon `iSm` 16 (14 small / pill); label 12 DemiBold. No caller uses `pill` yet. |
+| D13 | `PkChip` 32, `PkSegmented` 32 | off the height ladder (and a pill-in-pill) | 30; segmented removed per owner | Fixed 2026-12-08: `PkChip` 30; `PkSegmented.qml` deleted (it had no users; `PkMenuSelect` / `PkPictureChoice` are the spec'd controls). A stale copy stays in `~/.config/panacea/` (unused, harmless). |
+| D14 | icon sizes | 16 (menu, search, buttons), 13 (caret, x), 12, 17 token | map to 14 / 17 (or Fluent masters, O4) | Fixed 2026-12-08 for the kit and views: `iSm` 16, `iXl` 28, carets / small x 13 -> 14 (PkTile, PkSearch, Home, Discord, BotCard, PsIsland), toolbar 18 -> 20 (PkImageViewer, BotChatBox, MusicWidget). Open: `chat-patch.py` strays (`iXs - 1`, `iXs + 1`, `iXs - 3` = 13 / 15 / 11), logos at 30 (AiLogo), PsAi 18, PsInput 22 (not icons / preview). |
+| D15 | `PkToggle` | raw `veil(0.1)` / `veil(0.5)` | `track` / `muted` tokens | Fixed 2026-12-08: off fill `track`, off knob `muted`. |
+| D16 | `PkMenuPanel`/`Row` | pad 6 + edge 6 = content 12 from panel edge; "12 padding" comment | edge 4 so content lands on 10 | Fixed 2026-12-08: row edge 4 (pad 6 + 4 = 10); wash radius stays `concentric(22, rowInset)` = 16; `PkMenuPanel.textX` follows. |
+| D17 | `PkSection`, menu | hard-coded 6 row inset | token `rowInset` | Fixed 2026-12-08: token `rowInset` 6 in `PkTheme`, used by `PkSection` and `PkMenuPanel`. |
+| D18 | `PkAppTile` pill | circle 22 at `pillPad` (11) | d = `h/2 - 11` (8 notch, 9 floating) | Fixed 2026-12-08: via D1 + D6, the 22 circle sits at x = 8 (9 floating). |
+| D19 | `IslandPill` badge | dot 9 + 2 ring at (w - 6, -2) improvised | 8 + 2 ring at the 45 deg point of the lead circle | Fixed 2026-12-08: 8 px `accent` + 2 px black ring (12 total), centred on the lead circle's NE point. |
+| D20 | comments in `PkAppTile`, shell, `PkNotifCard`, DESIGN.md | r26, r14, 12 inset, 8 inset, 24 side rule, gap 9 | rewrite to this document | Fixed 2026-12-08: DESIGN.md rewritten to inset 10 / content edge 20 / axis 28 / rowText 36 / concentric pills (and points to this file); headers of PkTheme, PkAppTile, PkRow, PkSection, PkField, PkSearch, PkHeader, the shell's toast-card patch comments. |
+| D21 | recording dot (`nothingCapsule`, shell.qml ~7494, 7915) | exists only inside the idle clock pill (7 px; 8 px vertical); hidden by `visible: !btToastActive && !wifiToastActive && !acToastActive && !recPickActive && !voxActive && !osdActive && !toastActive && !zenBarShown && !mpvShown && !botsPillShown && !chatPillShown && !expanded`: vanishes in every other state; blinks .25 <-> 1 in 620 ms (ignores Reduce motion); paused colour `colWarn` amber (second colour) | side marks, section 6 | Open: no side marks live (section 6 not built); this row and D23 / D24 wait for the marks. |
+| D22 | recording state source | `record.sh status` polled every **15 s** when idle (1 s when recording): an externally started recording shows late | subscribe/inotify on the status file, or poll 2 s | Fixed 2026-12-08: poll 2 s idle (1 s recording), portal-patch v134 (no inotify: the state file is deleted on stop and a killed recorder leaves it behind, so a poll is the robust source). |
+| D23 | dictation (`voxActive`) | `voxState.length > 0 && !expanded && voxTo !== "chat"`: indicator gone while the island is expanded or routed to chat; its pill hides the clock and any rec dot; dot 7 px | gold wave mark + keep the voice wave only in its own pill | Open: waits for the section 6 marks. |
+| D24 | mic / camera / call / screen share | no mic or camera indicator at all; Discord call only as a split half (`splitActs`, floating style and both halves occupied) | side marks (dot + wave), section 6 | Open: waits for the section 6 marks. |
+| D25 | durations | kit `dFast` 120 vs shell `animFast` 325 | one name each: `dFast` 120 (colour), `animFast` -> `dMorphFade` 325 | Fixed 2026-12-08: shell `animFast` -> `dMorphFade` (portal-patch v133); `animFast` kept as an alias only for Panacea's own views (BatteryDetails, Launchpad, ControlsView). |
+| D26 | charger light | green liquid (`PkCharge`): second accent colour | owner decision O5 | Fixed (owner decision: charger = accent). |
+| D27 | minimal / twin | exists only in floating style (split); notch style has none | not needed: marks (6) | Not needed (owner: marks, section 6). |
+| D28 | `PkRing`, `PkToastLine` type | 9 / 11 / 14 mixed roles | roles in 1.6 | Fixed 2026-12-08: ring numeral 9 DemiBold, pill type 12 Bold / 12 soft / 11 muted via the rewritten `PkToastLine`. |
+| D29 | `PkCritter` pill | 2 px cells fixed, no token | token for 2/3 px | Fixed 2026-12-08: tokens `critterPill` 2 / `critterCard` 3 in `PkTheme` (PkAppTile, IslandPill); `PkLabMark`'s own px ladder left as is. |
+| D31 | `PsIsle` (settings previews) | floating gap 8, round `h/2`, flare 9 (notch) | `floatGap` 10, flare 12, `floatH` 40 | Fixed 2026-12-08: `PsIsle` defaults floating gap 10, notch flare 12, h 40 floating / 38 notch; callers that pass their own scaled sizes (PsAi, PsLook, PsNotifDemo, PsIsland tiles) unchanged. |
+| D32 | live floating card | tile and close button at the 10 inset (not concentric in round top corners) | tile d 14, close d 20, text col 60 | Fixed 2026-12-08 (portal-patch v134): floating card tile at d 14, text column 60, close box centred where a 24 circle at d 20 sits (it is still `PkIconButton`, 28 box); notch close centred at 22 (spec 2.3). Needs a human look on the real floating island. |
+| D30 | page / tab swap (shell.qml ~8227) | only the new page slides 24 px + fades 240 ms, the old page vanishes instantly; tab strip has no label clip, no sliding underline | spec 4.1 | Fixed 2026-12-08 (portal-patch v134): label clip + slide, old page leaves (grabbed to an image on a tab click) with 8 px gap, one 260 ms critically damped curve (`PkMotion.swap`). Page swaps NOT started from a tab click (keys, gestures, code) switch instantly (no old page to slide). Needs a human look. Update v135 (owner 2026-12-08): the sliding underline was removed again; label clip and page slide stay. |
 
-Count: **32** (D1-D32).
+Count: **32** (D1-D32). Status 2026-12-08 (batches A and B): fixed D1-D20, D22, D25, D26, D28-D32; D27 not needed; open: D21, D23, D24 (wait for the section 6 marks).
 
 ---------------------------------------------------------------------------------------------------------------
 
@@ -368,3 +368,5 @@ Media: album-colour wave/progress approved (dark covers: keep hue, raise lightne
 - **Model-specific UI speaks as the active lab** (owner 2026-12-08): approval cards, offline/error cards, the thinking bubble, notifications and the working pill name the active lab ("Grok wants to run a command", "Gemini can't be reached") with its animated mark where allowed. Generic "AI" only where no model is involved (the tab, the empty placeholder).
 - Model selector (composer) and chat: logos GREYED (monochrome). Settings / onboarding cards: the lab's official logo IN ITS OFFICIAL COLOURS (owner 2026-12-08; monochrome brands stay white).
 - AI page answers: model lists fetched from each lab's own CLI/API (no hard-coded list); default model = dropdown; "Every model can" = a switch per ability, PC actions ask first by default; same lab with account + key: account first, key as fallback; "Connect an AI" shows whenever no AI is signed in; sign-in cards in 2 columns (no orphan gap).
+**Resolved 2026-12-09 (round 6, cards & repass):**
+- **Rule: card surfaces.** Every card or group surface is either **pure black `#000000` with a `t.stroke` hairline (`outlined: true`)** (Settings groups, Sound mixer cards, CaptureToast frame, AI/Boopis/Spotify cards) OR **strokeless `t.surface` fill** (HomeView tiles and compact action pills like `Mix`) — never a filled grey (`t.surface`) with a stroke border.

@@ -1,8 +1,7 @@
 import QtQuick
 
 // Panacea kit - one row of a pop-up menu (PkMenuPanel: PkMenuSelect, PkMenu). The row sits 6 px
-// inside the menu with r8 (nested in the menu's 14), its content on the menu's 12 padding (side
-// rule). `hot` (the pointer, or the keys) = the hover pill (`hoverPill`: `hover` doesn't read on
+// inside the menu with r16 (concentric(22, 6)), its content 4 px further in: 10 from the panel edge. `hot` (the pointer, or the keys) = the hover pill (`hoverPill`: `hover` doesn't read on
 // the raised grey) and white text; the current item (`checked`) = the thick check and bold text,
 // no pill (BUILD-SPEC "HOVER vs SELECTED", "POP-UP MENUS"); a press adds nothing; the rest soft.
 // lead: the check column (PkMenuSelect: 22; 0 = none). icon: an optional Fluent icon in front of
@@ -20,11 +19,11 @@ Item {
     property bool danger: false
     property bool iconCol: icon !== ""                 // keep the icon column (other rows have icons)
     property int lead: 22
-    readonly property int edge: 6                     // the menu's 12 padding, from the row's own 6
+    readonly property int edge: 4                     // content lands on 10 from the panel edge: the panel's 6 pad + 4 (SYSTEM.md 3.6)
     readonly property int textX: edge + lead + (iconCol ? 16 + 10 : 0)
     signal clicked()
     signal hovered()
-    PkHoverWash { sys: mr.sys; radius: mr.t.concentric(mr.t.rSurface, mr.edge); tone: mr.t.hoverPill; hovered: mr.hot && mr.enabled }
+    PkHoverWash { sys: mr.sys; radius: mr.t.concentric(mr.t.rSurface, mr.t.rowInset); tone: mr.t.hoverPill; hovered: mr.hot && mr.enabled }
     PkIcon { sys: mr.sys; visible: mr.checked && mr.lead > 0; x: mr.edge - 1; anchors.verticalCenter: parent.verticalCenter
              name: "check"; size: 16; active: true; color: mr.t.fg }
     PkIcon {

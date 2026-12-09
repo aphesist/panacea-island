@@ -7,13 +7,14 @@ Item {
     property var sys
     readonly property var t: sys.pk
     property real value: 0.5          // 0..1
+    readonly property alias pressed: ma.pressed
     signal moved(real value)
     implicitWidth: 240; implicitHeight: 22
     function setFrom(x) { hs.moved(Math.max(0, Math.min(1, (x - 9) / (width - 18)))); }
     Rectangle {
         x: 9; width: parent.width - 18; height: 4; radius: 2; anchors.verticalCenter: parent.verticalCenter
         color: hs.t.track
-        Rectangle { width: parent.width * hs.value; height: 4; radius: 2; color: hs.t.fg }
+        Rectangle { width: parent.width * hs.value; height: 4; radius: 2; color: hs.t.accentFull }
     }
     Rectangle {
         x: (parent.width - 18) * hs.value; anchors.verticalCenter: parent.verticalCenter

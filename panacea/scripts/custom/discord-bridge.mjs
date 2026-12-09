@@ -105,6 +105,11 @@ const PAGE = String.raw`(() => {
 
 // ---- the bridge -----------------------------------------------------------------------------
 let ws = null, nextId = 1, waiters = new Map(), linkSent = "", injectTimer = null;
+let retryMs = 3000, retryTimer = null;
+function scheduleConnect(ms) {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, ms);
+}
 
 // Why it can't be reached: "closed" (not running), "noflag" (the port isn't in
 // vesktop-flags.conf) or "restart" (it is, but this Vesktop was started before).
@@ -154,12 +159,15 @@ async function connect() {
     list = await res.json();
   } catch {
     link(whyDown());
-    return setTimeout(connect, 3000);
+    const d = retryMs;
+    retryMs = Math.min(Math.round(retryMs * 1.5), 15000);
+    return scheduleConnect(d);
   }
   const page = list.find(t => t.type === "page" && /^https:\/\/(\w+\.)?discord\.com\//.test(t.url));
-  if (!page || !page.webSocketDebuggerUrl) { link("closed"); return setTimeout(connect, 2000); }
+  if (!page || !page.webSocketDebuggerUrl) { link("closed"); return scheduleConnect(2000); }
   ws = new WebSocket(page.webSocketDebuggerUrl);
   ws.onopen = async () => {
+    retryMs = 3000;
     await send("Runtime.addBinding", { name: "__panaceaVoice" });
     await send("Runtime.enable");
     inject();
@@ -188,7 +196,8 @@ async function connect() {
     for (const r of waiters.values()) r(null);
     waiters.clear();
     link(whyDown());
-    setTimeout(connect, 2000);
+    retryMs = 3000;
+    scheduleConnect(2000);
   };
   ws.onerror = () => {};
 }
@@ -196,6 +205,7 @@ async function connect() {
 if (!ONCE) createInterface({ input: process.stdin }).on("line", line => {
   let c; try { c = JSON.parse(line); } catch { return; }
   if (!c || typeof c.cmd !== "string") return;
+  if (c.cmd === "refresh" && (!ws || ws.readyState !== 1)) { retryMs = 3000; scheduleConnect(0); return; }
   send("Runtime.evaluate", { expression: `window.__panaceaVoiceCmd && window.__panaceaVoiceCmd(${JSON.stringify(c)})` });
 }).on("close", () => process.exit(0));   // the island went away
 

@@ -2,8 +2,8 @@ import QtQuick
 
 // Panacea kit - a page header: back caret (sub-pages), a big title with an optional line
 // under it, and whatever goes on the right (a switch, icon buttons, a Save button).
-// Side rule: the back caret or `icon` in the icon column (24 from the island side), the title on
-// the text column (56) after one, else on 24; the trailing control ends at w - 24, all on the
+// Side rule: the back caret or `icon` on the lead axis (centre 28 from the island side), the title on
+// the text column (56) after one, else on 20; the trailing control ends at w - 20, all on the
 // title line. The subtitle sits under the title.
 Item {
     id: hd
@@ -35,8 +35,8 @@ Item {
         }
         PkText { sys: hd.sys; role: "sub"; visible: hd.sub !== ""; width: parent.width; text: hd.sub }
     }
-    // the trailing control ends on w - 24; an icon button pads its glyph by 7 (its hover wash), so
-    // its glyph, not its wash, lands there; a white main-action pill reaches out to the 12 inset
+    // the trailing control ends on w - 20; an icon button pads its glyph by 7 (its hover wash), so
+    // its glyph, not its wash, lands there; a white main-action pill sits concentric in the corner (SYSTEM.md 3.1)
     readonly property real trailPad: {
         for (var i = act.children.length - 1; i >= 0; i--) { var c = act.children[i];
             if (!c.visible) continue;

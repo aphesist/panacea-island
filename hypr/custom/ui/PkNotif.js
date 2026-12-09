@@ -5,7 +5,7 @@
 // "Panacea Claude Code") are ordinary app notifications with the real Claude logo.
 // The island chat's other labs ("Panacea Grok"...): a finished reply or an approval from that model. They are "critter"-kind
 // notifications too (same pill, asks, click-to-chat), shown with the lab's own animated mark (PkLabMark), named after the lab.
-var LABS = { "Grok": "grok", "ChatGPT": "openai", "Gemini": "gemini", "GitHub Copilot": "copilot", "OpenRouter": "other" };
+var LABS = { "AI": "ai", "Grok": "grok", "ChatGPT": "openai", "Gemini": "gemini", "GitHub Copilot": "copilot", "OpenRouter": "other" };
 function lab(app) {
     var m = /^Panacea (.+)$/.exec(String(app || ""));
     return m && LABS[m[1]] ? LABS[m[1]] : "";

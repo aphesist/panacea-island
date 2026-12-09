@@ -38,7 +38,7 @@ Item {
              hover: ma.containsMouse      // orb 3: the pointer on the card turns the bot to look at it
              pointer: ma.containsMouse ? orb.mapFromItem(ma, ma.mouseX, ma.mouseY) : null }
 
-    PkIconButton { sys: c.sys; anchors.right: parent.right; anchors.rightMargin: -6; y: -2; icon: "x"; size: 13
+    PkIconButton { sys: c.sys; anchors.right: parent.right; anchors.rightMargin: -6; y: -2; icon: "x"; size: 14
                    opacity: ma.containsMouse ? 1 : 0; z: 2
                    Behavior on opacity { NumberAnimation { duration: c.t.dFast } }
                    onClicked: c.closed() }

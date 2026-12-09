@@ -12,7 +12,7 @@ ColumnLayout {
     spacing: 22
     function set(k, v) { sys.cfg[k] = v; sys.saveCfg(); }
     property date now: new Date()
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: page.now = new Date() }
+    Timer { interval: 1000; running: page.visible; repeat: true; triggeredOnStart: true; onTriggered: page.now = new Date() }
     property string tzNow: ""
     property bool ntp: true
     property var zones: []
@@ -85,7 +85,7 @@ ColumnLayout {
                 sys: page.sys; size: 40; filled: true; color: page.t.fg
                 name: /rain|drizzle/i.test(page.sys.weatherDesc || "") ? "drop" : /clear|sun/i.test(page.sys.weatherDesc || "") ? "sun" : "cloud"
                 transform: Translate {
-                    SequentialAnimation on y { loops: Animation.Infinite; running: !page.sys.noMotion
+                    SequentialAnimation on y { loops: Animation.Infinite; running: page.visible && !page.sys.noMotion
                         NumberAnimation { to: -4; duration: 1600; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 2; duration: 1600; easing.type: Easing.InOutSine } }
                 }

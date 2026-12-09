@@ -12,7 +12,7 @@ back on its own). Re-run by panacea-portal-patch.path after Panacea updates.
 import os, sys
 
 D = os.path.expanduser("~/.config/panacea")
-VERSION = "v132"
+VERSION = "v148"
 TAG_PREFIX = "// panacea-local portal patch "
 TAG = TAG_PREFIX + VERSION
 
@@ -269,10 +269,14 @@ SHELL = [
      '            property bool   glowAgents: true\n'
      '            property string glowStyle: "standard"\n'
      '            property int    glowLap: 1800\n'
-     '            property int    glowIntensity: 70\n'),
+     '            property int    glowIntensity: 70\n'
+     '            property bool   cameraDotEnabled: false\n'
+     '            property string cameraDotColor: "#30D158"\n'
+     '            property string shareGlowColor: ""\n'),
     ('reduceMotion: false, animMove: 230, animFade: 200, animHover: 150, animBounce: 0,',
      'reduceMotion: false, animMove: 230, animFade: 200, animHover: 150, animBounce: 0,\n'
-     '        glowEnabled: true, glowClaude: true, glowVpn: true, glowAgents: true, glowStyle: "standard", glowLap: 1800, glowIntensity: 70,'),
+     '        glowEnabled: true, glowClaude: true, glowVpn: true, glowAgents: true, glowStyle: "standard", glowLap: 1800, glowIntensity: 70,\n'
+     '        cameraDotEnabled: false, cameraDotColor: "#30D158", shareGlowColor: "",'),
     ('    property string vpnQuickAction: ""\n',
      '    property string vpnQuickAction: ""\n'
      '    // ' + TAG + ': who lights the island edge right now. Sources, strongest first:\n'
@@ -282,9 +286,9 @@ SHELL = [
      '    property string claudeLab: ""         // the lab that is answering (live.json): the edge glows in ITS colours, never Claude\'s orange for another model\n'
      '    readonly property var claudeGlowColors: ["#f4b28f", "#d97757", "#a8492a"]\n'
      '    readonly property var labGlowColors: ({ gemini: ["#fc413d", "#fbbc04", "#00b95c", "#3186ff"] })\n'
-     '    FileView { id: glowClaudeFile; path: Quickshell.env("HOME") + "/.cache/panacea-claude/live.json"; printErrors: false\n'
+     '    FileView { id: glowClaudeFile; path: Quickshell.env("HOME") + "/.cache/panacea-claude/live.json"; printErrors: false; watchChanges: true; onFileChanged: reload()\n'
      '        onLoaded: { try { var cj = JSON.parse(text()); root.claudeWorking = !!cj.busy; root.claudeLab = String(cj.lab || ""); } catch (e) {} } }\n'
-     '    Timer { interval: 900; repeat: true; triggeredOnStart: true; running: root.cfg.glowEnabled && root.cfg.glowClaude\n'
+     '    Timer { interval: root.claudeWorking ? 600 : 1500; repeat: true; triggeredOnStart: true; running: root.cfg.glowEnabled && root.cfg.glowClaude\n'
      '            onTriggered: glowClaudeFile.reload(); onRunningChanged: if (!running) root.claudeWorking = false }\n'
      '    Timer { interval: 5000; repeat: true; running: Object.keys(root.glowExternal).length > 0\n'
      '            onTriggered: { var now = Date.now(), e = {}, changed = false;\n'
@@ -315,7 +319,9 @@ SHELL = [
     # the glow sits on the island's outline (not inside it): beside the flare corners, above the island
     ('        opacity: root.cornersOn ? 1 : 0\n        Behavior on opacity { NumberAnimation { duration: root.animFast } }\n    }\n}\n',
      '        opacity: root.cornersOn ? 1 : 0\n        Behavior on opacity { NumberAnimation { duration: root.animFast } }\n    }\n\n'
-     '    // ' + TAG + ': the activity glow, on the island\'s exact outline (flares included)\n'
+     '    // ' + TAG + ': monitor-border share glow, persistent floating side marks (SYSTEM.md 6 & 10), and edge glow\n'
+     '    ShareBorderGlow { id: shareGlow; sys: root; z: 980 }\n'
+     '    IslandSideMarks { id: sideMarks; sys: root; capsule: capsule; z: 990 }\n'
      '    IslandGlow {\n'
      '        z: 1000; enabled: false\n'
      '        active: root.glowNow !== null && !root.wallsOpen && capsule.visible\n'
@@ -807,7 +813,7 @@ SHELL += [
     ("            readonly property real armGap: 22\n",
      "            readonly property real armGap: 22\n"
      "            // " + TAG + ": something else sits at the left edge (recording, weather): the clock goes after it\n"
-     "            readonly property bool leftBusy: root.recActive || (root.weatherReady && root.cfg.weatherOnIsland)\n"),
+     "            readonly property bool leftBusy: root.weatherReady && root.cfg.weatherOnIsland\n"),
     ("                    Layout.preferredWidth: Math.max(wsRow.implicitWidth, nothingCapsule.wsReserve)\n",
      "                    visible: !root.cfg.wsCorner   " + TAG + ": in the corner instead\n"
      "                    Layout.preferredWidth: Math.max(wsRow.implicitWidth, nothingCapsule.wsReserve)\n"),
@@ -863,7 +869,7 @@ SHELL += [
      "                width: here ? 17 : 6\n"
      "                height: 6\n"
      "                radius: 3\n"
-     "                color: root.colFg\n"
+     "                color: here ? root.pk.accentFull : root.colFg\n"
      "                opacity: here ? 1 : (wsDotMa.containsMouse ? 0.6 : 0.3)\n"
      "                Behavior on width { enabled: wsDot.settled; NumberAnimation { duration: root.animMs; easing.type: Easing.OutCubic } }\n"
      "                Behavior on opacity { enabled: wsDot.settled; NumberAnimation { duration: root.animFast } }\n"
@@ -880,6 +886,12 @@ SHELL += [
      "    }\n"
      "}\n\n"
      "PanelWindow {\n    id: wallFadeWin\n"),
+    ("                        radius: 3\n"
+     "                        color: root.colFg\n"
+     "                        opacity: here ? 1 : (wsMa.containsMouse ? 0.6 : 0.3)\n",
+     "                        radius: 3\n"
+     "                        color: here ? root.pk.accentFull : root.colFg   " + TAG + "\n"
+     "                        opacity: here ? 1 : (wsMa.containsMouse ? 0.6 : 0.3)\n"),
 ]
 
 ISLAND_SETTINGS = [
@@ -1026,7 +1038,35 @@ SHELL += [
      "            function goBack() { return !!(item && typeof item.goBack === \"function\" && item.goBack()); }\n"
      "            onLoaded: item.forceActiveFocus()\n"
      "            sourceComponent: root.cfg.pkHome ? homeComp : classicControlsComp } }\n"
-     "        Component { id: homeComp; HomeView { sys: root } }\n"
+     "        Item {   // " + TAG + ": Home stays built across close and tab switches (zero rebuild hitch)\n"
+     "            id: homeKeepHome\n"
+     "            visible: false\n"
+     "            width: root.panelW - 2 * root.pk.inset; height: 520\n"
+     "        }\n"
+     "        HomeView {\n"
+     "            id: homeKeep\n"
+     "            sys: root\n"
+     "            parent: homeKeepHome\n"
+     "            width: homeKeepHome.width\n"
+     "        }\n"
+     "        Component {\n"
+     "            id: homeComp\n"
+     "            FocusScope {\n"
+     "                id: homeSlot\n"
+     "                implicitHeight: homeKeep.implicitHeight\n"
+     "                function goBack() { return typeof homeKeep.goBack === \"function\" ? homeKeep.goBack() : false; }\n"
+     "                Component.onCompleted: {\n"
+     "                    homeKeep.parent = homeSlot;\n"
+     "                    homeKeep.width = Qt.binding(function () { return homeSlot.width; });\n"
+     "                    homeKeep.focus = true;\n"
+     "                    Qt.callLater(function () { homeKeep.forceActiveFocus(); });\n"
+     "                }\n"
+     "                Component.onDestruction: {\n"
+     "                    homeKeep.parent = homeKeepHome;\n"
+     "                    homeKeep.width = Qt.binding(function () { return homeKeepHome.width; });\n"
+     "                }\n"
+     "            }\n"
+     "        }\n"
      "        Component { id: classicControlsComp; ControlsView { sys: root } }\n"),
     ('            Text { anchors.centerIn: parent; text: root.vpnBusy ? "···" : root.vpnCountry; color: root.vpnConnected ? root.colBg : root.colFg; font { family: root.fontBody; pixelSize: 12; bold: true } }\n',
      '            Text { visible: !root.cfg.pkHome; anchors.centerIn: parent; text: root.vpnBusy ? "···" : root.vpnCountry; color: root.vpnConnected ? root.colBg : root.colFg; font { family: root.fontBody; pixelSize: 12; bold: true } }\n'
@@ -1056,7 +1096,7 @@ SHELL += [
 
 # ---- System screens (v38): island pages built from the kit. Each is a page name, a component
 # and an IPC call (`qs -p ~/.config/panacea ipc call pill <name>`).
-SCREENS = [("updates", "UpdatesView"), ("logs", "LogsView"), ("screen", "ScreenView"), ("editor", "EditorView"), ("startup", "StartupView"), ("calc", "CalcView"), ("discord", "DiscordView"), ("bots", "BotsPage")]
+SCREENS = [("updates", "UpdatesView"), ("logs", "LogsView"), ("screen", "ScreenView"), ("editor", "EditorView"), ("startup", "StartupView"), ("calc", "CalcView"), ("discord", "DiscordView"), ("bots", "BotsPage"), ("spotify", "SpotifyView")]
 SHELL += [
     ('                           : root.page === "agents"   ? agentsComp\n',
      ''.join('                           : root.page === "%s" ? %sComp   ' % (n, n) + TAG + '\n' for n, _ in SCREENS)
@@ -1179,7 +1219,7 @@ SHELL += [
      '    }\n'
      '    FileView { id: rtxState; path: root.rtxPath; printErrors: false\n'
      '               onLoaded: root.rtxAwake = String(text()).trim() === "active" }\n'
-     '    Timer { interval: 2000; repeat: true; running: root.rtxPath !== ""; onTriggered: rtxState.reload() }\n'),
+     '    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: root.rtxPath !== "" && root.expanded; onTriggered: rtxState.reload() }\n'),
 ]
 
 # ---- RTX sleep (v56): pollers never call nvidia-smi. Each call wakes the RTX from runtime sleep,
@@ -1674,7 +1714,6 @@ SHELL += [
      "            }\n"
      "            SequentialAnimation {\n"
      "                id: mpvBarIn\n"
-     "                PauseAnimation { duration: Math.round(root.animMs * 0.45) }\n"
      "                NumberAnimation { target: mpvBarItem; property: \"opacity\"; to: 1; duration: root.animFast; easing.type: Easing.OutCubic }\n"
      "            }\n"
      "        }\n\n"
@@ -1752,13 +1791,23 @@ SHELL += [
      "            property string botsTab: \"open\"            // open (while boopis runs) | always | off\n"
      "            property string botsPill: \"busy\"           // busy | needs | off: the collapsed island (never on idle)\n"
      "            property bool   botsCards: true\n"
-     "            property bool   botsApprovals: true\n"),
+     "            property bool   botsApprovals: true\n"
+     "            property bool   spotifyEnabled: true\n"
+     "            property bool   spotifyMiniPlayer: true\n"
+     "            property bool   spotifyAlbumAccent: true\n"
+     "            property bool   spotifyHoverCard: false\n"
+     "            property string spotifyPillStyle: \"popup\"\n"
+     "            property bool   spotifyIdleBadge: true\n"),
     ("    onDiscordTabShownChanged: if (!discordTabShown && page === \"discord\") page = \"main\"\n",
      "    onDiscordTabShownChanged: if (!discordTabShown && page === \"discord\") page = \"main\"\n"
      "    BotsLink { id: botsLink; sys: root }   " + TAG + ": boopis bots\n"
      "    OrbStore { id: orbStore }\n"
      "    readonly property var bots: botsLink\n"
      "    readonly property var orbs: orbStore\n"
+     "    SpotifyBackend { id: spotifyBe; sys: root }   " + TAG + ": spotify connector\n"
+     "    readonly property var spotify: spotifyBe\n"
+     "    readonly property bool spotifyTabShown: cfg.spotifyEnabled\n"
+     "    onSpotifyTabShownChanged: if (!spotifyTabShown && page === \"spotify\") page = \"main\"\n"
      "    readonly property bool botsTabShown: cfg.botsEnabled && (cfg.botsTab === \"always\" || (cfg.botsTab !== \"off\" && (botsLink.up || botsLink.running)))   // v91: open = the app is open, Local API or not\n"
      "    onBotsTabShownChanged: if (!botsTabShown && page === \"bots\") page = \"main\"\n"
      "    property bool botsCardOpen: false     // BotsIsland holds a card\n"
@@ -1780,12 +1829,12 @@ SHELL += [
      "    function botsOpenRoomNow(id) { botsOpenRoom = id; if (page !== \"bots\" || !expanded) togglePage(\"bots\"); else botsRoomAsked(id); }\n"
      "    signal botsRoomAsked(string id)\n"
      "    function openSettingsPage(id) {\n"
-     "        settingsTab = ({ bots: " + str(_settings_index("bots")) + " })[id] || 0;\n"
+     "        settingsTab = ({ bots: " + str(_settings_index("bots")) + ", spotify: " + str(_settings_index("spotify")) + " })[id] || 0;\n"
      "        if (page !== \"settings\" || !expanded) togglePage(\"settings\");\n"
      "    }\n"),
     # the tab: beside Discord's, the current bot's orb as its icon
     ('.concat(root.discordTabShown ? [{page:"discord", title:"Discord", icon:0}] : [])',
-     '.concat(root.discordTabShown ? [{page:"discord", title:"Discord", icon:0}] : []).concat(root.botsTabShown ? [{page:"bots", title:"Bots", icon:0}] : [])'),
+     '.concat(root.discordTabShown ? [{page:"discord", title:"Discord", icon:0}] : []).concat(root.botsTabShown ? [{page:"bots", title:"Bots", icon:0}] : []).concat(root.spotifyTabShown ? [{page:"spotify", title:"Spotify", icon:0}] : [])'),
     ("""                                             color: root.pk.accent; border.width: 2; border.color: "#000000" } }
 """, """                                             color: root.pk.accent; border.width: 2; border.color: "#000000" } }
                         // """ + TAG + """: the Bots tab: the current bot's orb, still; a red dot when one needs you
@@ -1799,17 +1848,20 @@ SHELL += [
                                         color: root.page === "bots" ? root.colFg : root.colMuted }
                                Rectangle { visible: root.bots.anyNeeds; x: parent.width - 5; y: -2; width: 8; height: 8; radius: 4
                                            color: root.pk.accent; border.width: 2; border.color: "#000000" } }
+                        PkIcon { visible: modelData.page === "spotify"; sys: root; anchors.verticalCenter: parent.verticalCenter
+                                 name: "spotify"; size: 19; filled: root.page === "spotify"; active: tabMa.containsMouse
+                                 color: root.page === "spotify" ? root.pk.accentFull : root.colFg }
 """),
     ("readonly property var tabRank: ({ main: 0, chat: 1, zentab: 2, discord: 3, vpn: 4 })",
-     "readonly property var tabRank: ({ main: 0, chat: 1, zentab: 2, discord: 3, bots: 3.5, vpn: 4 })"),
+     "readonly property var tabRank: ({ main: 0, chat: 1, zentab: 2, discord: 3, bots: 3.5, spotify: 3.7, vpn: 4 })"),
     ('.concat(root.discordTabShown ? ["discord"] : []).concat(["vpn"])',
-     '.concat(root.discordTabShown ? ["discord"] : []).concat(root.botsTabShown ? ["bots"] : [])   // v66: exactly the tabs in the bar (VPN is not one)'),
+     '.concat(root.discordTabShown ? ["discord"] : []).concat(root.botsTabShown ? ["bots"] : []).concat(root.spotifyTabShown ? ["spotify"] : [])   // v66: exactly the tabs in the bar (VPN is not one)'),
     ('&& !(page === "discord" && discordTabShown)\n',
-     '&& !(page === "discord" && discordTabShown) && !(page === "bots" && botsTabShown)\n'),
+     '&& !(page === "discord" && discordTabShown) && !(page === "bots" && botsTabShown) && !(page === "spotify" && spotifyTabShown)\n'),
     ('&& !(p === "discord" && root.discordTabShown); }',
-     '&& !(p === "discord" && root.discordTabShown) && !(p === "bots" && root.botsTabShown); }'),
-    ('calc: "Calculator", discord: "Discord" })[p]', 'calc: "Calculator", discord: "Discord", bots: "Bots" })[p]'),
-    ('calc: "calculator", discord: "discord-logo" })[p]', 'calc: "calculator", discord: "discord-logo", bots: "robot" })[p]'),
+     '&& !(p === "discord" && root.discordTabShown) && !(p === "bots" && root.botsTabShown) && !(p === "spotify" && root.spotifyTabShown); }'),
+    ('calc: "Calculator", discord: "Discord" })[p]', 'calc: "Calculator", discord: "Discord", bots: "Bots", spotify: "Spotify" })[p]'),
+    ('calc: "calculator", discord: "discord-logo" })[p]', 'calc: "calculator", discord: "discord-logo", bots: "robot", spotify: "spotify" })[p]'),
     # dictation: into a bot's chat too, like the Claude chat
     ('function voxTarget(): string { return (root.expanded && root.page === "chat") ? "chat" : "app"; }',
      'function voxTarget(): string { return (root.expanded && (root.page === "chat" || (root.page === "bots" && root.botsTabShown))) ? "chat" : "app"; }   // bots: a chat box, or talk mode on the stage'),
@@ -1960,7 +2012,9 @@ SHELL += [
     ("            item: hoverPad.active ? hoverPad : null\n            intersection: Intersection.Combine\n        }\n",
      "            item: hoverPad.active ? hoverPad : null\n            intersection: Intersection.Combine\n        }\n"
      "        Region { item: reachStrip.active ? reachStrip : null; intersection: Intersection.Combine }   " + TAG + "\n"
-     "        Region { item: islandTwin.visible ? islandTwin : null; intersection: Intersection.Combine }\n"),
+     "        Region { item: islandTwin.visible ? islandTwin : null; intersection: Intersection.Combine }\n"
+     "        Region { item: sideMarks.rightHit.visible ? sideMarks.rightHit : null; intersection: Intersection.Combine }\n"
+     "        Region { item: sideMarks.leftHit.visible ? sideMarks.leftHit : null; intersection: Intersection.Combine }\n"),
     # which side each window is on (this screen's desktop), from the Zen-only poll
     ("        root.mpvPid = mpid;\n",
      "        root.mpvPid = mpid;\n"
@@ -1986,11 +2040,6 @@ SHELL += [
      "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
                                        "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
                                        "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - nothingCapsule.opacity }"))),
-    ("            id: mpvBarItem\n",
-     "            id: mpvBarItem\n" + "".join(
-     "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
-                                       "layer.enabled: root.floatFx && opacity > 0.02 && opacity < 0.98",
-                                       "layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: 1 - mpvBarItem.opacity }"))),
     ("            id: botsIslandItem\n",
      "            id: botsIslandItem\n" + "".join(
      "            " + l + "\n" for l in ("scale: root.floatFx ? 0.9 + 0.1 * opacity : 1   " + TAG + ": Dynamic island motion",
@@ -2602,6 +2651,7 @@ SHELL += [
      "            id: capsuleFill\n"
      "            anchors.fill: parent\n"
      "            z: -1\n"
+     "            gpu: true\n"
      "            color: root.colBg\n"
      "            smoothing: root.pk.smooth\n"
      "            topLeftRadius: capsule.topLeftRadius; topRightRadius: capsule.topRightRadius\n"
@@ -2611,12 +2661,12 @@ SHELL += [
     ("        radius: root.cfg.islandRadius > 0 ? root.cfg.islandRadius : 24\n        color: root.colBg\n",
      "        radius: root.pk.rIsland   " + TAG + ": the island's corner, G2 (the fill below)\n"
      '        color: "transparent"\n'
-     "        PkSquircle { anchors.fill: parent; z: -1; color: root.colBg; radius: root.pk.rIsland; smoothing: root.pk.smooth }\n"),
+     "        PkSquircle { anchors.fill: parent; z: -1; gpu: true; color: root.colBg; radius: root.pk.rIsland; smoothing: root.pk.smooth }\n"),
     ("        Rectangle {\n            id: leftCover\n",
-     "        PkSquircle {   " + TAG + ": G2, exactly the capsule's fill\n            id: leftCover\n            smoothing: root.pk.smooth\n"),
+     "        PkSquircle {   " + TAG + ": G2, exactly the capsule's fill\n            id: leftCover\n            gpu: true\n            smoothing: root.pk.smooth\n"),
     ("        Rectangle {\n            anchors.fill: parent\n            z: 499\n            visible: (root.fileOverIsland || fileAbsorbAnimation.running) && !root.expanded\n            color: root.colBg\n            radius: Math.min(18, height / 2)\n",
      "        PkSquircle {   " + TAG + ": the drop target covers the island exactly (its G2 outline)\n"
-     "            anchors.fill: parent\n            z: 499\n            visible: (root.fileOverIsland || fileAbsorbAnimation.running) && !root.expanded\n            color: root.colBg\n"
+     "            anchors.fill: parent\n            z: 499\n            gpu: true\n            visible: (root.fileOverIsland || fileAbsorbAnimation.running) && !root.expanded\n            color: root.colBg\n"
      "            smoothing: root.pk.smooth\n"
      "            topLeftRadius: capsule.topLeftRadius; topRightRadius: capsule.topRightRadius\n"
      "            bottomLeftRadius: capsule.bottomLeftRadius; bottomRightRadius: capsule.bottomRightRadius\n"),
@@ -2814,7 +2864,7 @@ SHELL += [
     ('                               BotsGlyph { visible: !parent.b; anchors.centerIn: parent; size: 18\n'
      '                                        color: root.page === "bots" ? root.colFg : root.colMuted }\n',
      '                               BotsGlyph { visible: !parent.b; anchors.centerIn: parent; size: 18\n'
-     '                                        color: root.colFg }   ' + TAG + '\n'),
+     '                                        color: root.page === "bots" ? root.pk.accentFull : root.colFg }   ' + TAG + '\n'),
     ("                color: root.pk.selected   // v107: the kit's selected\n", "                color: " + NOPILL + "\n"),
     ('                color: gearMa.containsMouse ? root.pk.hover : "transparent"\n'
      '                PkIcon { sys: root; anchors.centerIn: parent; name: "gear-six"; size: root.pk.iMd; color: gearMa.containsMouse ? root.pk.fg : root.pk.soft }\n',
@@ -3105,7 +3155,7 @@ _TOAST_NEW = r'''        // ------------------------------------------ свёр�
                     Layout.preferredWidth: 36; Layout.preferredHeight: 36
                     Layout.alignment: Qt.AlignTop
                     radius: root.pk.rSurface   // concentric: the card's 26 - the 12 inset
-                    kind: root.notifKind; lab: Who.lab(root.notifApp); source: root.notifImage; urgent: root.notifUrgent
+                    kind: root.notifKind; lab: Who.lab(root.notifApp); source: root.notifImage; urgent: root.notifUrgent; asking: root.approvalToast
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -3347,20 +3397,20 @@ SHELL += [
      '                                source: "file://" + Quickshell.env("HOME") + "/.config/panacea-claude/claude-logo.svg"\n'
      '                                opacity: 1 }   ' + TAG + ': logos never dimmed\n',
      '                        PkIcon { visible: modelData.page === "chat"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the real logo, outline / solid\n'
-     '                                 name: "sparkle"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
+     '                                 name: "sparkle"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.page === modelData.page ? root.pk.accentFull : root.colFg }\n'),
     ('                        Image { visible: modelData.page === "zentab" && status === Image.Ready\n'
      '                                anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17\n'
      '                                sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true\n'
      '                                source: Qt.resolvedUrl("zen-logo.svg")\n'
      '                                opacity: 1 }   ' + TAG + ': logos never dimmed\n',
      '                        PkIcon { visible: modelData.page === "zentab"; sys: root; anchors.verticalCenter: parent.verticalCenter   ' + TAG + ': the real logo, outline / solid\n'
-     '                                 name: "zen"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.colFg }\n'),
+     '                                 name: "zen"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse; color: root.page === modelData.page ? root.pk.accentFull : root.colFg }\n'),
     ('                                 name: "discord-logo"; size: 18; filled: true\n'
      '                                 color: root.colFg   ' + TAG + '\n',
      '                                 name: "discord"; size: 19; filled: root.page === modelData.page; active: tabMa.containsMouse\n'
-     '                                 color: root.colFg   ' + TAG + ': the real logo, outline / solid\n'),
+     '                                 color: root.page === modelData.page ? root.pk.accentFull : root.colFg   ' + TAG + ': the real logo, outline / solid\n'),
     ('                                 name: "home"; size: 19; filled: root.page === "main"; color: root.colFg }\n',
-     '                                 name: "home"; size: 19; filled: root.page === "main"; active: tabMa.containsMouse; color: root.colFg }   ' + TAG + ': hover = heavier\n'),
+     '                                 name: "home"; size: 19; filled: root.page === "main"; active: tabMa.containsMouse; color: root.page === "main" ? root.pk.accentFull : root.colFg }   ' + TAG + ': hover = heavier\n'),
     ('            RowLayout {\n'
      '                Layout.fillWidth: true\n'
      '                spacing: 12\n'
@@ -3381,8 +3431,8 @@ SHELL += [
     # (v117: the Bots tab's replacement by the static bot face is gone: the tab is the animated orb again)
     ('                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 17; filled: true; color: root.colFg }\n'
      '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.colFg }   // v92: boopis mark\n',
-     '                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 19; filled: true; color: root.colFg }   ' + TAG + ': the current page: filled\n'
-     '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.colFg }   // v92: boopis mark (v117: back, as before v116)\n'),
+     '                    PkIcon { visible: pageTab.shown !== "bots"; sys: root; anchors.verticalCenter: parent.verticalCenter; name: root.pageIcon(pageTab.shown); size: 19; filled: true; color: root.pk.accentFull }   ' + TAG + ': the current page: filled\n'
+     '                    BotsGlyph { visible: pageTab.shown === "bots"; anchors.verticalCenter: parent.verticalCenter; size: 17; color: root.pk.accentFull }   // v92: boopis mark (v117: back, as before v116)\n'),
     ('                    color: blkMa.pressed ? root.pk.pressed : blkMa.containsMouse ? root.pk.surfaceHover : root.pk.surface\n',
      '                    color: blkMa.containsMouse ? root.pk.surfaceHover : root.pk.surface   ' + TAG + ': no grey press\n'),
 ] + [
@@ -3429,7 +3479,7 @@ SHELL += [
      "                          for (var i = st.length - 1; i >= 0; i--) if (st[i].k === \"tool\" || st[i].k === \"text\") { s = String(st[i].t || \"\"); break; }\n"
      "                          root.chatLiveStep = s.split(\"\\n\")[0].slice(0, 160); root.chatLiveStarted = Number(j.started || 0);\n"
      "                          root.chatLiveBusy = !!j.busy; } catch (e) {} } }\n"
-     "    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: !root.expanded\n"
+     "    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: false\n"
      "            onTriggered: chatLiveFile.reload(); onRunningChanged: if (!running) root.chatLiveBusy = false }\n"
      "    readonly property bool chatPillShown: chatLiveBusy && !expanded && !toastActive && !osdActive && !btToastActive && !wifiToastActive\n"
      "        && !acToastActive && !recPickActive && !voxActive && !splitOn && !botsPillShown && !mpvShown && !zenBarShown && !pillSide && !fileOverIsland\n"
@@ -3455,7 +3505,7 @@ SHELL += [
      "            if (capsuleHover.hovered) { toastTimer.interval = 1200; restart(); return; }\n"),
     # the island's size and corners
     ("                : root.toastActive ? 440\n",
-     "                : root.toastActive ? (root.toastCompact ? capsule.evenUp(toastPill.implicitWidth) : 440)   " + TAG + ": the pill / the card\n"),
+     "                : root.toastActive ? (root.toastCompact ? capsule.evenUp(toastPill.implicitWidth) : (root.captureToast ? capsule.evenUp(captureToastItem.idealWidth) : 440))   " + TAG + ": the pill / the card\n"),
     ("                : root.pillSide  ? capsule.evenUp(Math.max(vertCapsule.implicitHeight + 30,\n",
      "                : root.chatPillShown ? capsule.evenUp(toastPill.implicitWidth)   " + TAG + ": Claude at work\n"
      "                : root.pillSide  ? capsule.evenUp(Math.max(vertCapsule.implicitHeight + 30,\n"),
@@ -3566,13 +3616,13 @@ SHELL += [
                     Layout.fillWidth: true; Layout.preferredHeight: 34
                     radius: height / 2
                     color: root.pk.bg
-                    border.width: 1; border.color: nameField.activeFocus ? root.pk.veil(0.22) : root.pk.stroke
+                    border.width: 1; border.color: nameField.activeFocus ? root.pk.accentSubtle : root.pk.stroke
                     TextInput {
                         id: nameField
                         anchors { fill: parent; leftMargin: root.pk.side; rightMargin: root.pk.side }
                         verticalAlignment: TextInput.AlignVCenter
                         text: filesWrap.pick ? String(filesWrap.pick.name || "") : ""
-                        color: root.pk.fg; selectionColor: root.pk.selection; selectByMouse: true; clip: true
+                        color: root.pk.fg; selectionColor: root.pk.selectionAccent; selectedTextColor: root.pk.fg; selectByMouse: true; clip: true
                         font { family: root.pk.font; pixelSize: root.pk.tBody }
                         Keys.onReturnPressed: filesWrap.accept()
                         Keys.onEscapePressed: root.endIslandPick(false, [])
@@ -3858,8 +3908,448 @@ SHELL += [
      'PkTextButton { visible: !root.approvalToast && (root.toastStackOpen || root.toastListA > 0.01); opacity: root.toastListA; sys: root; text: "Dismiss all"'),
 ]
 
+
+# ---- v133 (SYSTEM.md section 9, batch A): the toast card on its numbers (D8 height = content + 2 x inset, D9 the white pill
+# concentric at R - h/2 = 17 from the right and bottom, gap 8, secondary text on the content edge 20), the compact pills'
+# widths from IslandToasts (D2 / D5: Bluetooth, Wi-Fi, charger, OSD 256 on the axis grid), D25 animFast -> dMorphFade.
+SHELL += [
+    ("            anchors.margins: root.pk.inset\n            spacing: 10\n",
+     "            anchors.margins: root.pk.inset\n            spacing: root.pk.gap   " + TAG + ": 8 between the rows of a card\n"),
+    ("                visible: root.approvalToast || root.toastStackN > 0 || root.claudeReply\n                spacing: 4\n",
+     "                visible: (root.approvalToast || root.toastStackN > 0 || root.claudeReply) && !root.captureToast\n                spacing: 4\n"
+     "                Layout.leftMargin: 2   " + TAG + ": the secondary text sits on the content edge 20 (10 + 2 + its 8)\n"
+     "                Layout.rightMargin: root.pk.rIsland - 15 - root.pk.inset   " + TAG + ": the white pill concentric with the corner: d = R - h / 2 = 17\n"
+     "                Layout.bottomMargin: root.pk.rIsland - 15 - root.pk.inset\n"),
+    ("toastCapsule.implicitHeight + 24", "toastCapsule.implicitHeight + 2 * root.pk.inset", "all"),
+    ("capsule.evenUp(Math.max(btCapsule.implicitWidth + 48, 240))", "capsule.evenUp(islandToasts.btWidth)"),
+    ("capsule.evenUp(Math.max(wifiCapsule.implicitWidth + 48, 240))", "capsule.evenUp(islandToasts.wifiWidth)"),
+    ("capsule.evenUp(Math.max(acCapsule.implicitWidth + 48, 240))", "capsule.evenUp(islandToasts.acWidth)"),
+    ("capsule.evenUp(islandToasts.osdWidth + 32)", "capsule.evenUp(islandToasts.osdWidth)"),
+    ("    readonly property int animFast: Math.round(animMs * 0.52)\n",
+     "    readonly property int dMorphFade: Math.round(animMs * 0.52)   " + TAG + ": the shell's fade of a visibility change (325 ms); the kit's dFast (120) is the colour / hover time\n"
+     "    readonly property int animFast: dMorphFade   // the old name, still read by Panacea's own views\n"),
+    ("root.animFast", "root.dMorphFade", "all"),
+]
+
+
+# ---- v134 (SYSTEM.md section 9, batch B): D22 the recording state is polled every 2 s (was 15 s), D30 the tab / page swap of 4.1
+# (label clip, the old page leaves, one 0.25 s spring; the sliding underline was removed again in v135, owner 2026-12-08), D32 the floating card's corner children
+# (tile d 14, close circle d 20, text column 60).
+SHELL += [
+    ("        interval: root.recActive ? 1000 : 15000\n",
+     "        interval: root.recActive ? 1000 : 2000   " + TAG + ": 2 s idle: an externally started recording shows within 2 s (D22)\n"),
+    # D32: the toast card in the floating style
+    ("            RowLayout {\n                Layout.fillWidth: true\n                spacing: 8   " + TAG + ": the text on 56 (36 px tile at the 12 inset + 8)\n",
+     "            RowLayout {\n                Layout.fillWidth: true\n"
+     "                Layout.leftMargin: root.floating ? root.pk.rIsland - 18 - root.pk.inset : 0   " + TAG + ": floating: the tile is concentric in the round top corner, d = R - 36 / 2 = 14 (D32)\n"
+     "                Layout.topMargin: root.floating ? root.pk.rIsland - 18 - root.pk.inset : 0\n"
+     "                spacing: root.pk.inset   " + TAG + ": the text column after the tile: 10 + 36 + 10 = 56 (60 floating)\n"),
+    ("                    Layout.topMargin: -7; Layout.rightMargin: -7\n",
+     "                    Layout.topMargin: root.floating ? root.pk.rIsland - 14 - root.pk.inset : -2   " + TAG + ": the 24 close circle's centre at 22 (notch) / 32 (floating: d = R - 12 = 20) from the top and right edges; this box is 28\n"
+     "                    Layout.rightMargin: root.floating ? root.pk.rIsland - 14 - root.pk.inset : -2\n"),
+    # D30: tab strip
+    ("                delegate: Rectangle {\n                    required property var modelData\n                    width: root.page === modelData.page ? tabText.implicitWidth + 48 : 40\n",
+     "                delegate: Rectangle {\n                    id: tabItem\n                    required property var modelData\n                    required property int index\n"
+     "                    readonly property bool sel: root.page === modelData.page\n"
+     "                    width: sel ? tabText.implicitWidth + 48 : 40\n"),
+    ("\n                    Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n",
+     "\n                    Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: PkMotion.swap; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.swapCurve } }\n"),
+    ("\n                Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }\n",
+     "\n                Behavior on width { enabled: !root.noMotion; NumberAnimation { duration: PkMotion.swap; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.swapCurve } }\n"),
+    ("                        spacing: 8\n                        IslandTabIcon {", "                        spacing: 0\n                        IslandTabIcon {"),
+    ("                        Text { id: tabText; anchors.verticalCenter: parent.verticalCenter; opacity: root.page === modelData.page ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }\n"
+     "                               text: modelData.title; color: root.colFg; font { family: root.fontBody; pixelSize: 12; bold: true } }\n",
+     "                        Item {   " + TAG + ": the label clip: its left edge is the icon's right edge; the old label slides left behind it, the new one out from behind it (no fade, no scale)\n"
+     "                            clip: true; anchors.verticalCenter: parent.verticalCenter; width: tabText.implicitWidth + 8; height: 34\n"
+     "                            Text { id: tabText; anchors.verticalCenter: parent.verticalCenter\n"
+     "                                   x: tabItem.sel ? 8 : -width\n"
+     "                                   Behavior on x { enabled: !root.noMotion; NumberAnimation { duration: PkMotion.swap; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.swapCurve } }\n"
+     "                                   text: modelData.title; color: root.colFg; font { family: root.fontBody; pixelSize: 12; bold: true } }\n"
+     "                        }\n"),
+    ("onClicked: { root.page = modelData.page; root.holdOpen = modelData.page === \"chat\"; } }\n",
+     "onClicked: contentLoader.goTab(modelData.page) }\n"),
+    # D30: the pager
+    ("            transform: Translate { id: pageSlide }\n"
+     "            NumberAnimation { id: pageSlideAnim; target: pageSlide; property: \"x\"; to: 0; duration: 300; easing.type: Easing.OutCubic }\n"
+     "            NumberAnimation { id: pageFadeAnim; property: \"opacity\"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }\n"
+     "            function pageEnter() {\n"
+     "                var r = tabRank[root.page], q = tabRank[lastTabPage];\n"
+     "                if (item && r !== undefined && q !== undefined && r !== q && !root.noMotion) {\n"
+     "                    pageSlide.x = (r > q ? 1 : -1) * 24; pageSlideAnim.restart();\n"
+     "                    item.opacity = 0; pageFadeAnim.target = item; pageFadeAnim.restart();\n"
+     "                }\n"
+     "                lastTabPage = r !== undefined ? root.page : \"\";\n"
+     "            }\n",
+     "            " + TAG + ": the pager of SYSTEM.md 4.1. A tab click grabs the page that is leaving, switches, and then the grab slides out by\n"
+     "            // -(W + gap) while the new page slides in from +(W + gap): pure x translation, one 0.25 s spring, a hard clip at the page rectangle\n"
+     "            property real swapP: 1\n"
+     "            property int swapDir: 1\n"
+     "            property bool swapPending: false\n"
+     "            property var swapRes: null\n"
+     "            readonly property bool swapping: swapP < 1\n"
+     "            clip: swapping\n"
+     "            Image { id: swapOld; visible: contentLoader.swapping && source != \"\"; y: 0; cache: false\n"
+     "                    x: -contentLoader.swapP * contentLoader.swapDir * (contentLoader.width + root.pk.gap) }\n"
+     "            Binding { target: contentLoader.item; property: \"x\"; when: contentLoader.swapping\n"
+     "                      value: (1 - contentLoader.swapP) * contentLoader.swapDir * (contentLoader.width + root.pk.gap) }\n"
+     "            NumberAnimation { id: swapAnim; target: contentLoader; property: \"swapP\"; from: 0; to: 1; duration: PkMotion.swap; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.swapCurve }\n"
+     "            function goTab(p) {\n"
+     "                var go = function () { root.page = p; root.holdOpen = p === \"chat\"; };\n"
+     "                var r = tabRank[p], q = tabRank[root.page];\n"
+     "                if (!item || root.noMotion || r === undefined || q === undefined || r === q || item.width < 1 || item.height < 1) { go(); return; }\n"
+     "                var dir = r > q ? 1 : -1, w = item.width, h = item.height, d = root.screen ? root.screen.devicePixelRatio : 1;\n"
+     "                if (!item.grabToImage(function (res) {\n"
+     "                        swapAnim.stop(); swapP = 1;\n"
+     "                        swapRes = res; swapOld.width = w; swapOld.height = h; swapOld.source = res.url; swapDir = dir;\n"
+     "                        swapPending = true; go(); swapPending = false;\n"
+     "                    }, Qt.size(Math.round(w * d), Math.round(h * d)))) go();\n"
+     "            }\n"
+     "            function pageEnter() {\n"
+     "                var r = tabRank[root.page];\n"
+     "                if (item && swapPending) { swapP = 0; swapAnim.restart(); }\n"
+     "                lastTabPage = r !== undefined ? root.page : \"\";\n"
+     "            }\n"),
+]
+
+
+# ---- v135 (owner 2026-12-08, settings redo): Displays page. Mirror / Enabled / explicit position persist in the same
+# monOverrides map as resolution & scale ({w,h,rr,scale,transform,vrr,pos} + mirror: "<output>" + disabled: true), applied
+# through hl.monitor{ mirror=, disabled= } (hyprctl keyword as fallback). The last lit display is never disabled (monApply,
+# monReplay, and a rescue when a cable is pulled). pillFollow: the island follows the active screen (off = stays on pillScreen).
+SHELL += [
+    ('            property string pillScreen: "auto"\n',
+     '            property string pillScreen: "auto"\n'
+     '            property bool   pillFollow: false          ' + TAG + ': true = the island jumps to the active screen; false = it stays on pillScreen\n'),
+    ('pillScreen: "auto", pillAutoHide: false,', 'pillScreen: "auto", pillFollow: false, pillAutoHide: false,'),
+    ('        var want = root.cfg.pillScreen;\n        if (want && want !== "auto") {\n',
+     '        var want = root.cfg.pillScreen;\n        if (want && want !== "auto" && !root.cfg.pillFollow) {   // ' + TAG + '\n'),
+    (r'''    function monCmd(n, o) {
+        var mode = o.w + "x" + o.h + "@" + Number(o.rr).toFixed(2);
+        var lua = "hl.monitor({ output=\"" + n + "\", mode=\"" + mode
+                + "\", position=\"" + o.pos + "\", scale=" + Number(o.scale).toFixed(6)
+                + ", transform=" + o.transform + ", vrr=" + (o.vrr ? 1 : 0) + " })";
+        var legacy = n + "," + mode + "," + o.pos + "," + Number(o.scale).toFixed(6)
+                   + ",transform," + o.transform + ",vrr," + (o.vrr ? 1 : 0);
+        return "out=$(hyprctl eval '" + lua + "' 2>&1); case \"$out\" in ok*) ;; *) "
+             + "hyprctl keyword monitor '" + legacy + "' ;; esac";
+    }
+''',
+     r'''    function monCmd(n, o) {   // ''' + TAG + r''': o.disabled switches the output off, o.mirror = "<output>" mirrors it
+        var wrap = function (lua, legacy) {
+            return "out=$(hyprctl eval '" + lua + "' 2>&1); case \"$out\" in ok*) ;; *) "
+                 + "hyprctl keyword monitor '" + legacy + "' ;; esac";
+        };
+        if (o.disabled) return wrap("hl.monitor({ output=\"" + n + "\", disabled=true })", n + ",disable");
+        var mode = o.w > 0 ? o.w + "x" + o.h + "@" + Number(o.rr).toFixed(2) : "preferred";
+        var mir = o.mirror ? o.mirror : "";
+        var lua = "hl.monitor({ output=\"" + n + "\", mode=\"" + mode
+                + "\", position=\"" + (o.pos || "auto") + "\", scale=" + Number(o.scale || 1).toFixed(6)
+                + ", transform=" + (o.transform || 0) + ", vrr=" + (o.vrr ? 1 : 0)
+                + (mir ? ", mirror=\"" + mir + "\"" : "") + " })";
+        var legacy = n + "," + mode + "," + (o.pos || "auto") + "," + Number(o.scale || 1).toFixed(6)
+                   + ",transform," + (o.transform || 0) + ",vrr," + (o.vrr ? 1 : 0)
+                   + (mir ? ",mirror," + mir : "");
+        return wrap(lua, legacy);
+    }
+'''),
+    ('    function monApply(n, o) {\n        pMon.args = root.monCmd(n, o);\n',
+     '    function monApply(n, o) {\n'
+     '        if (o.disabled) {   // ' + TAG + ': never switch off the last lit display\n'
+     '            var lit = 0, scr = Quickshell.screens;\n'
+     '            for (var i = 0; i < scr.length; i++) if (scr[i].name !== n) lit++;\n'
+     '            if (lit < 1) o = Object.assign({}, o, { disabled: false });\n'
+     '        }\n'
+     '        pMon.args = root.monCmd(n, o);\n'),
+    ('''        var all = root.monMap(), parts = [];
+        for (var n in all) parts.push(root.monCmd(n, all[n]));
+''',
+     '''        var all = root.monMap(), parts = [], off = {}, lit = 0, scr = Quickshell.screens;   // ''' + TAG + '''
+        for (var k in all) if (all[k].disabled) off[k] = true;
+        for (var j = 0; j < scr.length; j++) if (!off[scr[j].name]) lit++;
+        for (var n in all) {
+            var e = all[n];
+            if (e.disabled && lit < 1) e = Object.assign({}, e, { disabled: false });   // nothing would stay lit: switch them back on
+            parts.push(root.monCmd(n, e));
+        }
+'''),
+    ('            if (n === "configreloaded") monReplayTimer.restart();\n',
+     '            if (n === "configreloaded") monReplayTimer.restart();\n'
+     '            if (n === "monitorremoved" || n === "monitorremovedv2") monRescueTimer.restart();   // ' + TAG + '\n'),
+    ('    Timer {\n        id: monReplayTimer\n',
+     '    Timer {   // ' + TAG + ': a cable pulled while the other display was switched off: bring it back\n'
+     '        id: monRescueTimer\n        interval: 900\n        onTriggered: if (Quickshell.screens.length === 0) root.monReplay()\n    }\n'
+     '    Timer {\n        id: monReplayTimer\n'),
+]
+# Settings stay built. Closing the island (the click around the panel, so you can reach a browser)
+# only unslots the page: the section, an open key field and a sign-in in progress are still there.
+SHELL += [
+    ('        function settings(): void { root.settingsTab = 0; root.togglePage("settings"); }\n',
+     '        function settings(): void { root.togglePage("settings"); }   ' + TAG + ': reopen on the page you left\n'),
+    ('                            onClicked: { root.settingsTab = 0; root.togglePage("settings"); } } }\n',
+     '                            onClicked: root.togglePage("settings") } }   ' + TAG + ': reopen where you were\n'),
+    ('        Component { id: settingsComp; SettingsPanel { sys: root; tab: root.settingsTab } }   // ' + TAG + '\n',
+     '        Item {   // ' + TAG + ': settings are built on first open and kept across a close\n'
+     '            id: settingsKeepHome\n'
+     '            property bool primed: false\n'
+     '            visible: false\n'
+     '            width: root.settingsW - 2 * root.pk.inset\n'
+     '            height: 780\n'
+     '        }\n'
+     '        Loader {\n'
+     '            id: settingsKeepLoader\n'
+     '            active: settingsKeepHome.primed\n'
+     '            parent: settingsKeepHome\n'
+     '            anchors.fill: parent\n'
+     '            sourceComponent: Component { SettingsPanel { sys: root; tab: root.settingsTab } }\n'
+     '        }\n'
+     '        Component {\n'
+     '            id: settingsComp\n'
+     '            FocusScope {\n'
+     '                id: settingsSlot\n'
+     '                implicitWidth: settingsKeepLoader.item ? settingsKeepLoader.item.implicitWidth : root.settingsW - 2 * root.pk.inset\n'
+     '                implicitHeight: settingsKeepLoader.item ? settingsKeepLoader.item.implicitHeight : 780\n'
+     '                function mount() {\n'
+     '                    if (!settingsKeepLoader.item) return;\n'
+     '                    settingsKeepLoader.item.parent = settingsSlot;\n'
+     '                    settingsKeepLoader.item.anchors.fill = settingsSlot;\n'
+     '                    settingsKeepLoader.item.forceActiveFocus();\n'
+     '                }\n'
+     '                Connections { target: settingsKeepLoader; function onLoaded() { settingsSlot.mount(); } }\n'
+     '                Component.onCompleted: { settingsKeepHome.primed = true; mount(); }\n'
+     '                Component.onDestruction: {\n'
+     '                    if (settingsKeepLoader.item) {\n'
+     '                        settingsKeepLoader.item.parent = settingsKeepHome;\n'
+     '                        settingsKeepLoader.item.anchors.fill = settingsKeepHome;\n'
+     '                    }\n'
+     '                }\n'
+     '            }\n'
+     '        }\n'),
+]
+# ---- v137-v138 (performance & battery): throttle collapsed subprocess pollers, clock date-cache, fullscreen fallback
+SHELL += [
+    ('    Timer {\n        interval: 3000\n        running: true\n        repeat: true\n        triggeredOnStart: true\n        onTriggered: { pWired.running = false; pWired.running = true; }\n    }\n',
+     '    Timer {   // ' + TAG + ': throttle wired poller while collapsed\n        interval: root.expanded ? 3000 : 12000\n        running: true\n        repeat: true\n        triggeredOnStart: true\n        onTriggered: { pWired.running = false; pWired.running = true; }\n    }\n'),
+    ('    Timer { interval: root.cfg.vpnPreferredClient ? 4000 : 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshVpnStatus() }\n',
+     '    Timer { interval: root.vpnBusy ? 2500 : (root.expanded && root.cfg.vpnPreferredClient ? 4000 : 15000); running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refreshVpnStatus() }   // ' + TAG + '\n'),
+    ('    Timer {\n        interval: 5000; running: !Compositor.isNiri; repeat: true; triggeredOnStart: true\n        onTriggered: pFullscreen.running = true\n    }\n',
+     '    Timer {   // ' + TAG + ': Hyprland.onRawEvent already probes live; fallback every 15s\n        interval: 15000; running: !Compositor.isNiri; repeat: true; triggeredOnStart: true\n        onTriggered: pFullscreen.running = true\n    }\n'),
+    ('                        anchors.leftMargin: 6\n\n                        spacing: 5\n                        visible: root.weatherReady && root.cfg.weatherOnIsland\n',
+     '                        anchors.leftMargin: 0   ' + TAG + ': keep weather flush inside weatheritem so it does not crowd the clock\n\n                        spacing: 4\n                        visible: root.weatherReady && root.cfg.weatherOnIsland\n'),
+    ('                        Text {\n                            Layout.alignment: Qt.AlignVCenter\n                            text: root.weatherTemp + "°"\n                            color: islWthMa2.containsMouse ? root.colOn : root.colFg\n                            font { family: root.fontFam; pixelSize: root.fontSize }\n                        }\n',
+     '                        DotText {   // ' + TAG + ': dot-matrix temperature aligned with DotIcon and clock\n                            Layout.alignment: Qt.AlignVCenter\n                            value: root.weatherTemp + "°"\n                            size: root.dotHClock\n                            color: islWthMa2.containsMouse ? root.colOn : root.colFg\n                        }\n'),
+    ('    Timer {\n        interval: 1000; running: true; repeat: true; triggeredOnStart: true\n        onTriggered: {\n            var d = new Date();\n            root.timeHour = d.getHours();\n            root.timeMinute = d.getMinutes();\n            root.timeSecond = d.getSeconds();\n            var hr = d.getHours();\n            var hr12 = (hr % 12) === 0 ? 12 : (hr % 12);\n            var mm = ("0" + d.getMinutes()).slice(-2);\n            var secStr = root.cfg.clockSeconds ? (":" + ("0" + d.getSeconds()).slice(-2)) : "";\n            var ampm = hr >= 12 ? "PM" : "AM";\n            root.timeText = root.cfg.clock12\n                ? (hr12 + ":" + mm + secStr + " " + ampm)\n                : Qt.formatDateTime(d, "HH:mm" + (root.cfg.clockSeconds ? ":ss" : ""));\n            root.secText = Qt.formatDateTime(d, "ss");\n            var dateLocale = Qt.locale(root.cfg.lang === "en" ? "en_US" : root.cfg.lang === "ru" ? "ru_RU" : root.cfg.lang === "tr" ? "tr_TR" : root.cfg.lang);\n            root.dateLong = (root.cfg.clockWeekday ? d.toLocaleDateString(dateLocale, "dddd") + ", " : "")\n                + d.toLocaleDateString(dateLocale, root.cfg.clockDateFmt || "d MMMM");\n            root.dayText = dateLocale.dayName(d.getDay(), Locale.ShortFormat);\n            root.dayNum = String(d.getDate());\n            root.weekend = d.getDay() === 0 || d.getDay() === 6;\n            root.monthText = dateLocale.monthName(d.getMonth(), Locale.LongFormat);\n        }\n    }\n',
+     '    Timer {   // ' + TAG + ': skip redundant locale/date formatting every second\n        interval: 1000; running: true; repeat: true; triggeredOnStart: true\n        property string _dayKey: ""\n        property string _timeKey: ""\n        onTriggered: {\n            var d = new Date();\n            var hr = d.getHours(), mn = d.getMinutes(), sc = d.getSeconds();\n            root.timeHour = hr;\n            root.timeMinute = mn;\n            root.timeSecond = sc;\n            var ss = (sc < 10 ? "0" : "") + sc;\n            root.secText = ss;\n            var tk = hr + ":" + mn + (root.cfg.clockSeconds ? ":" + sc : "") + (root.cfg.clock12 ? "a" : "b");\n            if (tk !== _timeKey) {\n                _timeKey = tk;\n                var hr12 = (hr % 12) === 0 ? 12 : (hr % 12);\n                var hh = (hr < 10 ? "0" : "") + hr;\n                var mm = (mn < 10 ? "0" : "") + mn;\n                var secStr = root.cfg.clockSeconds ? (":" + ss) : "";\n                root.timeText = root.cfg.clock12\n                    ? (hr12 + ":" + mm + secStr + (hr >= 12 ? " PM" : " AM"))\n                    : (hh + ":" + mm + secStr);\n            }\n            var dk = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate() + "|" + root.cfg.lang + "|" + root.cfg.clockWeekday + "|" + (root.cfg.clockDateFmt || "");\n            if (dk !== _dayKey) {\n                _dayKey = dk;\n                var dateLocale = Qt.locale(root.cfg.lang === "en" ? "en_US" : root.cfg.lang === "ru" ? "ru_RU" : root.cfg.lang === "tr" ? "tr_TR" : root.cfg.lang);\n                root.dateLong = (root.cfg.clockWeekday ? d.toLocaleDateString(dateLocale, "dddd") + ", " : "")\n                    + d.toLocaleDateString(dateLocale, root.cfg.clockDateFmt || "d MMMM");\n                root.dayText = dateLocale.dayName(d.getDay(), Locale.ShortFormat);\n                root.dayNum = String(d.getDate());\n                root.weekend = d.getDay() === 0 || d.getDay() === 6;\n                root.monthText = dateLocale.monthName(d.getMonth(), Locale.LongFormat);\n            }\n        }\n    }\n'),
+]
+# ---- v142 (SYSTEM.md 5, 6, 10): privacy monitor + Alcove media pill/card; hide inline rec dot (D21)
+SHELL += [
+    ("        && !recPickActive && !voxActive && !fileOverIsland\n"
+     "    property string botsOpenChat:",
+     "        && !recPickActive && !voxActive && !fileOverIsland\n"
+     "    // " + TAG + ": event-driven PipeWire privacy state + Alcove media pill/card\n"
+     "    PrivacyMonitor { id: privacyWatch }\n"
+     "    readonly property bool privacyMic: privacyWatch.mic || voxActive || (cfg.discordEnabled && discordVoice.inCall)\n"
+     "    readonly property bool privacyMicMuted: {\n"
+     "        if (cfg.discordEnabled && discordVoice.inCall && discordVoice.muted) return true;\n"
+     "        var s = Pipewire.defaultAudioSource;\n"
+     "        return !!(s && s.audio && s.audio.muted);\n"
+     "    }\n"
+     "    readonly property bool privacyCam: cfg.cameraDotEnabled && privacyWatch.cam\n"
+     "    readonly property bool privacyShare: privacyWatch.share\n"
+     "    readonly property bool privacyShareFull: privacyWatch.shareFull\n"
+     "    property bool mediaCardOpen: false\n"
+     "    property bool mediaPopActive: false\n"
+     "    property string mediaPopSeen: \"\"\n"
+     "    property bool mediaWasPlaying: false\n"
+     "    readonly property string mediaTrackKey: (mediaActive && player) ? (String(player.trackTitle || \"\") + \"||\" + String(player.trackArtist || \"\") + \"||\" + String(mediaArt || \"\")) : \"\"\n"
+     "    readonly property bool mediaPlayingNow: !!(mediaActive && player && player.isPlaying)\n"
+     "    Timer {\n"
+     "        id: mediaPopTimer\n"
+     "        interval: 4500\n"
+     "        onTriggered: {\n"
+     "            if (capsuleHover.hovered || root.mediaCardOpen) { interval = 1500; restart(); return; }\n"
+     "            root.mediaPopActive = false;\n"
+     "        }\n"
+     "    }\n"
+     "    onMediaTrackKeyChanged: {\n"
+     "        if (mediaPlayingNow && mediaTrackKey.length > 0 && mediaTrackKey !== mediaPopSeen) {\n"
+     "            mediaPopSeen = mediaTrackKey;\n"
+     "            mediaPopActive = true;\n"
+     "            mediaPopTimer.interval = 4500;\n"
+     "            mediaPopTimer.restart();\n"
+     "        }\n"
+     "    }\n"
+     "    onMediaPlayingNowChanged: {\n"
+     "        if (mediaPlayingNow && !mediaWasPlaying && mediaTrackKey.length > 0) {\n"
+     "            mediaPopSeen = mediaTrackKey;\n"
+     "            mediaPopActive = true;\n"
+     "            mediaPopTimer.interval = 4500;\n"
+     "            mediaPopTimer.restart();\n"
+     "        } else if (!mediaPlayingNow) {\n"
+     "            mediaPopActive = false;\n"
+     "            mediaPopTimer.stop();\n"
+     "        }\n"
+     "        mediaWasPlaying = mediaPlayingNow;\n"
+     "    }\n"
+     "    readonly property bool mediaPillShown: cfg.featPlayer && mediaActive && player\n"
+     "        && (mediaCardOpen || (cfg.spotifyMiniPlayer && (cfg.spotifyPillStyle || \"popup\") !== \"off\" && player.isPlaying\n"
+     "            && ((cfg.spotifyPillStyle || \"popup\") === \"art\" || (cfg.spotifyPillStyle || \"popup\") === \"compact\" || mediaPopActive)))\n"
+     "        && !expanded && !settingsMode && !pillSide && !pillHidden && !wallsOpen\n"
+     "        && !toastActive && !osdActive && !btToastActive && !wifiToastActive && !acToastActive\n"
+     "        && !recPickActive && !voxActive && !fileOverIsland && !mpvShown && !zenBarShown && !botsPillShown && !splitOn\n"
+     "    readonly property color mediaAccent: mediaIslandItem.accentColor\n"
+     "    Connections {\n"
+     "        target: root\n"
+     "        function onExpandedChanged() { if (root.expanded) root.mediaCardOpen = false; }\n"
+     "        function onMediaActiveChanged() { if (!root.mediaActive) { root.mediaCardOpen = false; root.mediaPopActive = false; } }\n"
+     "    }\n"
+     "    property string botsOpenChat:"),
+    ("        weatherDetailsOpen = false;\n",
+     "        weatherDetailsOpen = false;\n"
+     "        mediaCardOpen = false;   // " + TAG + "\n"),
+    ("                Rectangle {\n"
+     "                    Layout.preferredWidth: 7\n"
+     "                    Layout.preferredHeight: 7\n"
+     "                    Layout.alignment: Qt.AlignVCenter\n"
+     "                    radius: 4\n"
+     "                    visible: root.recActive\n"
+     "                    color: root.recPaused ? root.colWarn : root.colCrit\n"
+     "                    SequentialAnimation on opacity {\n"
+     "                        running: root.recActive && !root.recPaused\n"
+     "                        loops: Animation.Infinite\n"
+     "                        NumberAnimation { to: 0.25; duration: 620; easing.type: Easing.InOutSine }\n"
+     "                        NumberAnimation { to: 1.0;  duration: 620; easing.type: Easing.InOutSine }\n"
+     "                    }\n"
+     "                    onVisibleChanged: if (!visible) opacity = 1\n"
+     "                }\n",
+     "                Rectangle {   // " + TAG + ": D21 moved to IslandSideMarks\n"
+     "                    Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4; visible: false\n"
+     "                }\n"),
+    ("                : root.toastActive && !root.toastCompact ? root.pk.rIsland   " + TAG + ": the toast card is r26, its tile r14 at the inset\n",
+     "                : root.toastActive && !root.toastCompact ? root.pk.rIsland   " + TAG + ": the toast card is r26, its tile r14 at the inset\n"
+     "                : (root.mediaPillShown && root.mediaCardOpen) ? root.pk.rIsland\n"),
+    ("                : root.botsPillShown ? capsule.evenUp(botsIslandItem.implicitWidth)   " + TAG + ": bots\n",
+     "                : root.botsPillShown ? capsule.evenUp(botsIslandItem.implicitWidth)   " + TAG + ": bots\n"
+     "                : root.mediaPillShown ? capsule.evenUp(mediaIslandItem.implicitWidth)\n"),
+    ("root.botsPillShown ? botsIslandItem.implicitHeight : root.mpvShown ? mpvBarItem.implicitHeight",
+     "root.botsPillShown ? botsIslandItem.implicitHeight : root.mediaPillShown ? mediaIslandItem.implicitHeight : root.mpvShown ? mpvBarItem.implicitHeight"),
+    ("                     && !root.osdActive && !root.toastActive && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown   " + TAG + "\n",
+     "                     && !root.osdActive && !root.toastActive && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown && !root.mediaPillShown   " + TAG + "\n"),
+    ("        Mascot { id: mascot; sys: root; anchors.centerIn: parent; z: 10; visible: active && !root.pillSide && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown }   " + TAG + "\n",
+     "        Mascot { id: mascot; sys: root; anchors.centerIn: parent; z: 10; visible: active && !root.pillSide && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.chatPillShown && !root.mediaPillShown }   " + TAG + "\n"),
+    ("        Timer {\n            id: expandTimer; interval: 0\n",
+     "        Timer {\n            id: expandTimer; interval: root.mediaPillShown && !root.mediaCardOpen ? 320 : 0   // " + TAG + ": allow click on media pill\n"),
+    ("                if (!root.hoverExpandArmed) return;\n",
+     "                if (!root.hoverExpandArmed || root.mediaCardOpen) return;\n"),
+    ("                     && !root.zenBarShown && !root.mpvShown && !root.botsPillShown   " + TAG + "\n            cursorShape: Qt.PointingHandCursor\n            onClicked: capsule.openPanel()\n",
+     "                     && !root.zenBarShown && !root.mpvShown && !root.botsPillShown && !root.mediaPillShown   " + TAG + "\n"
+     "            cursorShape: Qt.PointingHandCursor\n            onClicked: capsule.openPanel()\n"),
+    ("                    DotText {\n"
+     "                        Layout.alignment: Qt.AlignVCenter\n"
+     "                        value: String(root.batteryPct)\n"
+     "                        size: root.dotHSmall\n"
+     "                        color: root.batteryPct <= 15 && !root.acOnline\n"
+     "                               ? root.colCrit : root.colFg\n"
+     "                    }\n"
+     "                }\n"
+     "            }\n"
+     "        }\n",
+     "                    DotText {\n"
+     "                        Layout.alignment: Qt.AlignVCenter\n"
+     "                        value: String(root.batteryPct)\n"
+     "                        size: root.dotHSmall\n"
+     "                        color: root.batteryPct <= 15 && !root.acOnline\n"
+     "                               ? root.colCrit : root.colFg\n"
+     "                    }\n"
+     "                }\n"
+     "                IslandMediaBadge { sys: root; hostVisible: nothingCapsule.visible }   " + TAG + "\n"
+     "            }\n"
+     "        }\n"),
+    ("        // " + TAG + ": bots (BotsIsland.qml): the pill, growing into a reply / approval card\n",
+     "        // " + TAG + ": Alcove media pill + expanded card (IslandMedia.qml)\n"
+     "        IslandMedia {\n"
+     "            id: mediaIslandItem\n"
+     "            anchors.top: parent.top\n"
+     "            anchors.horizontalCenter: parent.horizontalCenter\n"
+     "            width: parent.width\n"
+     "            height: parent.height\n"
+     "            z: 115\n"
+     "            sys: root\n"
+     "            clip: true\n"
+     "            active: root.mediaPillShown\n"
+     "            cardOpen: root.mediaCardOpen\n"
+     "            opacity: root.mediaPillShown ? 1 : 0\n"
+     "            visible: opacity > 0.01\n"
+     "            Behavior on opacity { NumberAnimation { duration: root.dMorphFade; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.soft } }\n"
+     "        }\n\n"
+     "        // " + TAG + ": bots (BotsIsland.qml): the pill, growing into a reply / approval card\n"),
+]
+WAVE_BARS = [
+    ("    onActiveChanged: active ? CavaSource.acquire() : CavaSource.release()\n",
+     "    property bool decaying: false   " + TAG + ": stop pause-decay timer once bars settle\n"
+     "    onActiveChanged: { if (active) { decaying = false; CavaSource.acquire(); } else { decaying = true; CavaSource.release(); } }\n"),
+    ("    Timer {\n        interval: 33\n        running: !wave.active\n        repeat: true\n        onTriggered: {\n            var a = [];\n            var changed = false;\n            for (var i = 0; i < wave.levels.length; i++) {\n                var v = Math.max(0.08, wave.levels[i] * 0.92);\n                if (Math.abs(v - wave.levels[i]) > 0.001) changed = true;\n                a.push(v);\n            }\n            if (changed) wave.levels = a;\n        }\n    }\n",
+     "    Timer {\n        interval: 33\n        running: !wave.active && wave.decaying\n        repeat: true\n        onTriggered: {\n            var a = [];\n            var changed = false;\n            for (var i = 0; i < wave.levels.length; i++) {\n                var v = Math.max(0.08, wave.levels[i] * 0.92);\n                if (Math.abs(v - wave.levels[i]) > 0.001) changed = true;\n                a.push(v);\n            }\n            if (changed) wave.levels = a;\n            else wave.decaying = false;\n        }\n    }\n"),
+]
+MIC_WAVE_BARS = [
+    ("    onActiveChanged: active ? MicCavaSource.acquire() : MicCavaSource.release()\n",
+     "    property bool decaying: false   " + TAG + ": stop pause-decay timer once bars settle\n"
+     "    onActiveChanged: { if (active) { decaying = false; MicCavaSource.acquire(); } else { decaying = true; MicCavaSource.release(); } }\n"),
+    ("    Timer {\n        interval: 33\n        running: !wave.active\n        repeat: true\n        onTriggered: {\n            var a = [];\n            var changed = false;\n            for (var i = 0; i < wave.levels.length; i++) {\n                var v = Math.max(0.08, wave.levels[i] * 0.85);\n                if (Math.abs(v - wave.levels[i]) > 0.001) changed = true;\n                a.push(v);\n            }\n            if (changed) wave.levels = a;\n        }\n    }\n",
+     "    Timer {\n        interval: 33\n        running: !wave.active && wave.decaying\n        repeat: true\n        onTriggered: {\n            var a = [];\n            var changed = false;\n            for (var i = 0; i < wave.levels.length; i++) {\n                var v = Math.max(0.08, wave.levels[i] * 0.85);\n                if (Math.abs(v - wave.levels[i]) > 0.001) changed = true;\n                a.push(v);\n            }\n            if (changed) wave.levels = a;\n            else wave.decaying = false;\n        }\n    }\n"),
+]
+NOTCH_CORNER = [
+    ("import QtQuick\n",
+     "import QtQuick\nimport QtQuick.Shapes   " + TAG + ": GPU curve renderer instead of CPU Canvas\n"),
+    ('Canvas {\n    id: corner\n\n    // "left"  — угол слева от пилюли (выемка смотрит влево-вниз)\n    // "right" — зеркально\n    property string side: "left"\n    property color fill: "#000000"\n    property real r: 12\n\n    width: r\n    height: r\n\n    onFillChanged: requestPaint()\n    onRChanged: requestPaint()\n    onSideChanged: requestPaint()\n\n    onPaint: {\n        var ctx = getContext("2d");\n        ctx.reset();\n        ctx.fillStyle = corner.fill;\n        ctx.beginPath();\n\n        if (side === "left") {\n            // центр выреза — в точке (0, r): нижний внешний угол\n            ctx.moveTo(0, 0);\n            ctx.lineTo(r, 0);\n            ctx.lineTo(r, r);\n            ctx.arc(0, r, r, 0, -Math.PI / 2, true);\n        } else {\n            // зеркально: центр выреза в (r, r)\n            ctx.moveTo(r, 0);\n            ctx.lineTo(0, 0);\n            ctx.lineTo(0, r);\n            ctx.arc(r, r, r, Math.PI, -Math.PI / 2, false);\n        }\n\n        ctx.closePath();\n        ctx.fill();\n    }\n}\n',
+     'Item {\n    id: corner\n    property string side: "left"\n    property color fill: "#000000"\n    property real r: 12\n    width: r\n    height: r\n    visible: r > 0.1 && opacity > 0.001\n    Shape {\n        anchors.fill: parent\n        preferredRendererType: Shape.CurveRenderer\n        ShapePath {\n            fillColor: corner.fill\n            strokeColor: "transparent"\n            strokeWidth: -1\n            startX: corner.side === "left" ? 0 : corner.r\n            startY: 0\n            PathLine { x: corner.side === "left" ? corner.r : 0; y: 0 }\n            PathLine { x: corner.side === "left" ? corner.r : 0; y: corner.r }\n            PathArc {\n                x: corner.side === "left" ? 0 : corner.r\n                y: 0\n                radiusX: corner.r\n                radiusY: corner.r\n                direction: corner.side === "left" ? PathArc.Counterclockwise : PathArc.Clockwise\n            }\n        }\n    }\n}\n'),
+]
+GENMON = [
+    ('        | "    { output = \\"" + .key + "\\""\n        + ", mode = \\"" + (.value.w|tostring) + "x" + (.value.h|tostring)\n        + "@" + ((.value.rr|tonumber) | tostring) + "\\""\n',
+     '        | select(.value.disabled | not)   # ' + TAG + ': off-switching is replayed by the shell (it knows what is connected)\n'
+     '        | "    { output = \\"" + .key + "\\""\n'
+     '        + ", mode = \\"" + (if (.value.w // 0) > 0 then (.value.w|tostring) + "x" + (.value.h|tostring) + "@" + ((.value.rr|tonumber) | tostring) else "preferred" end) + "\\""\n'
+     '        + (if (.value.mirror // "") != "" then ", mirror = \\"" + .value.mirror + "\\"" else "" end)\n'),
+]
+
+# capture hover toast + a finished recording announces itself.
+SHELL += [
+    # shotCopied
+    ('        pShotSay.command = ["notify-send", "-a", "Screenshot", "-i", String(path),   ' + TAG + '\n                            "-h", "int:transient:1",\n                            root.tr("Скриншот"),\n                            root.tr("В буфере обмена") + " · " + name];\n',
+     '        pShotSay.command = ["notify-send", "-a", "Screenshot", "-i", String(path),   ' + TAG + '\n                            "-h", "int:transient:1",\n                            "Saved to Pictures",\n                            name];\n'),
+    # recSaved
+    ('    function sayToast(title, body) {\n',
+     '    function recSaved(path) {\n        root.lastRecPath = String(path);\n        root.recPoster = "";\n        root.recDuration = "";\n        var poster = root.recPosterPath;\n        pRecPoster.command = ["sh", "-c",\n            "mkdir -p \\"$(dirname \\"$2\\")\\"; ffmpeg -y -v error -ss 0.2 -i \\"$1\\" -frames:v 1 -q:v 2 \\"$2\\" >/dev/null 2>&1; if [ -s \\"$2\\" ]; then echo poster; fi; d=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 \\"$1\\" 2>/dev/null || true); if [ -n \\"$d\\" ]; then echo \\"dur $d\\"; fi",\n            "_", String(path), poster];\n        pRecPoster.running = false;\n        pRecPoster.running = true;\n        var recName = String(path).split("/").pop();\n        pShotSay.command = ["notify-send", "-a", "Recording", "-i", "video-x-generic",\n                            "-h", "int:transient:1", "Saved to Videos", recName];\n        pShotSay.running = false;\n        pShotSay.running = true;\n    }\n\n    function sayToast(title, body) {\n'),
+    # activate
+    ('        if (root.lastShotPath.length > 0 && n && (String(n.summary || "").indexOf("Скриншот") >= 0\n                                              || String(n.summary || "").indexOf("Screenshot") >= 0\n                                              || (String(n.appName || "") === "Panacea" && String(n.image || "").indexOf(".png") >= 0))) {\n',
+     '        if (n && String(n.appName || "") === "Recording" && root.lastRecPath.length > 0) {\n            var recToOpen = root.lastRecPath;\n            root.dismissToast();\n            if (id >= 0) root.dropNotification(id);\n            Quickshell.execDetached(["xdg-open", recToOpen]);\n            return;\n        }\n\n        if (root.lastShotPath.length > 0 && n && (String(n.appName || "") === "Screenshot"\n                                              || String(n.summary || "").indexOf("Скриншот") >= 0\n                                              || String(n.summary || "").indexOf("Screenshot") >= 0\n                                              || String(n.summary || "").indexOf("Saved to Pictures") >= 0\n                                              || (String(n.appName || "") === "Panacea" && String(n.image || "").indexOf(".png") >= 0))) {\n'),
+    # startRecord
+    ('    function startRecord() {\n        if (root.recActive) return;\n        root.recError = "";\n',
+     '    function startRecord() {\n        if (root.recActive) return;\n        root.recStopping = false;\n        root.recError = "";\n'),
+    # startRecordOn
+    ('    function startRecordOn(output) {\n        root.recPick = false;\n        root.recError = "";\n',
+     '    function startRecordOn(output) {\n        root.recPick = false;\n        root.recStopping = false;\n        root.recError = "";\n'),
+    # stopRecord
+    ('    function stopRecord() {\n        if (!root.recActive) return;\n        pRecCmd.command = ["sh", "-c", root.recScript + " stop"];\n',
+     '    function stopRecord() {\n        if (!root.recActive) return;\n        root.recStopping = true;\n        pRecCmd.command = ["sh", "-c", root.recScript + " stop"];\n'),
+    # pRecCmd
+    ('    Process {\n        id: pRecCmd\n        onRunningChanged: if (!running) pRecStatus.running = true\n        stderr: SplitParser {\n',
+     '    Process {\n        id: pRecCmd\n        onRunningChanged: if (!running) pRecStatus.running = true\n        stdout: SplitParser {\n            // start() also prints the path; only a stop (recStopping) is a finished file\n            onRead: line => {\n                var t = line.trim();\n                if (!root.recStopping || t.length < 2 || t.charAt(0) !== "/") return;\n                if (t.indexOf(".mp4") < 0 && t.indexOf(".mkv") < 0 && t.indexOf(".webm") < 0) return;\n                root.recStopping = false;\n                root.recSaved(t);\n            }\n        }\n        stderr: SplitParser {\n'),
+    # poster
+    ('    Timer { id: recErrorClear; interval: 4000; onTriggered: root.recError = "" }\n',
+     '    Timer { id: recErrorClear; interval: 4000; onTriggered: root.recError = "" }\n    readonly property string recPosterPath: (Quickshell.env("HOME") || "") + "/.cache/panacea/rec-poster.jpg"\n    Process {\n        id: pRecPoster\n        stdout: SplitParser {\n            onRead: line => {\n                var s = line.trim();\n                if (s === "poster") { root.recPoster = root.recPosterPath; return; }\n                if (s.indexOf("dur ") !== 0) return;\n                var sec = parseFloat(s.substring(4));\n                if (!(sec > 0)) return;\n                var m = Math.floor(sec / 60), r = Math.floor(sec % 60);\n                root.recDuration = m + ":" + ("0" + r).slice(-2);\n            }\n        }\n    }\n'),
+    # captureProps
+    ("    readonly property bool toastCompact: toastActive && !pillSide && !toastStackOpen\n        && (notifCurrent === null || (approvalToast ? !approvalOpen : !capsuleHover.hovered))\n    // the island chat's Claude at work (~/.cache/panacea-claude/live.json, the bridge): the working pill\n",
+     '    readonly property bool toastCompact: toastActive && !pillSide && !toastStackOpen\n        && (notifCurrent === null || (approvalToast ? !approvalOpen : !capsuleHover.hovered))\n    property string lastRecPath: ""\n    property string recPoster: ""\n    property string recDuration: ""\n    property bool recStopping: false\n    readonly property string capturePath: {\n        if (root.notifApp === "Recording") return root.lastRecPath || "";\n        if (root.notifApp === "Screenshot") {\n            if (root.lastShotPath.length > 0) return root.lastShotPath;\n            var shotImg = root.notifImage || "";\n            if (shotImg.indexOf("/") === 0) return shotImg;\n        }\n        return "";\n    }\n    readonly property bool captureVideo: root.notifApp === "Recording"\n    readonly property bool captureToast: (root.notifApp === "Screenshot" || root.notifApp === "Recording") && root.capturePath.length > 0\n    // the island chat\'s Claude at work (~/.cache/panacea-claude/live.json, the bridge): the working pill\n'),
+    # rowVisible
+    ('            RowLayout {\n                Layout.fillWidth: true\n                Layout.leftMargin: root.floating ? root.pk.rIsland - 18 - root.pk.inset : 0   ' + TAG + ': floating: the tile is concentric in the round top corner, d = R - 36 / 2 = 14 (D32)\n',
+     '            RowLayout {\n                visible: !root.captureToast\n                Layout.fillWidth: true\n                Layout.leftMargin: root.floating ? root.pk.rIsland - 18 - root.pk.inset : 0   ' + TAG + ': floating: the tile is concentric in the round top corner, d = R - 36 / 2 = 14 (D32)\n'),
+    # captureInsert
+    ('                    icon: "x"; size: 14\n                    onClicked: root.dismissToast()\n                }\n            }\n            // an approval: the command in a nested r14 well at the inset\n',
+     '                    icon: "x"; size: 14\n                    onClicked: root.dismissToast()\n                }\n            }\n            CaptureToast {\n                id: captureToastItem\n                visible: root.captureToast\n                Layout.fillWidth: true\n                sys: root\n                path: root.capturePath\n                video: root.captureVideo\n                poster: root.recPoster\n                duration: root.recDuration\n            }\n            // an approval: the command in a nested r14 well at the inset\n'),
+]
+
 def main():
-    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL), (os.path.join(D, "scripts", "agent-approval.py"), AGENT_APPROVAL), (os.path.join(D, "scripts", "agent-notify.py"), AGENT_NOTIFY)]
+    targets = [(os.path.join(D, "FilesView.qml"), FILES), (os.path.join(D, "MediaView.qml"), MEDIA), (os.path.join(D, "SetMotion.qml"), MOTION), (os.path.join(D, "SetBarIsland.qml"), ISLAND_SETTINGS), (os.path.join(D, "SetSystem.qml"), SYSTEM), (os.path.join(D, "SetAppearance.qml"), APPEARANCE), (os.path.join(D, "WaveBars.qml"), WAVE_BARS), (os.path.join(D, "MicWaveBars.qml"), MIC_WAVE_BARS), (os.path.join(D, "NotchCorner.qml"), NOTCH_CORNER), (os.path.join(D, "scripts", "voxtype.sh"), VOXSH), (os.path.join(D, "scripts", "sysload.sh"), SYSLOAD), (os.path.join(D, "shell.qml"), SHELL), (os.path.join(D, "scripts", "genmonitors.sh"), GENMON), (os.path.join(D, "scripts", "agent-approval.py"), AGENT_APPROVAL), (os.path.join(D, "scripts", "agent-notify.py"), AGENT_NOTIFY)]
     plans = []
     for path, repl in targets:
         p = plan(path, repl)
@@ -3870,7 +4360,7 @@ def main():
     changed = False
     here = os.path.dirname(os.path.abspath(__file__))
     kit = sorted(n for n in os.listdir(os.path.join(here, "..", "ui")) if n.startswith("Pk") and n.endswith((".qml", ".js"))) if os.path.isdir(os.path.join(here, "..", "ui")) else []
-    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "AiBackend.qml", "AiLogo.qml", "AiFlow.qml", "AiErrCard.qml", "AiConnect.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbGrok.js", "GrokData.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "NotifStack.qml", "IslandPill.qml", "zen-logo.svg"] + sorted("settings/" + n for n in os.listdir(os.path.join(here, "settings")) if n.endswith(".qml")):   # written first: shell.qml uses them
+    for name in kit + ["HomeView.qml", "UpdatesView.qml", "LogsView.qml", "ScreenView.qml", "EditorView.qml", "StartupView.qml", "CalcView.qml", "AppChooserView.qml", "SettingsPanel.qml", "AiBackend.qml", "AiLogo.qml", "AiFlow.qml", "AiErrCard.qml", "AiConnect.qml", "NotifListView.qml", "TasksView.qml", "TasksChart.qml", "IslandGlow.qml", "PrivacyMonitor.qml", "IslandSideMarks.qml", "ShareBorderGlow.qml", "IslandMedia.qml", "IslandMediaBadge.qml", "SpotifyBackend.qml", "SpotifyView.qml", "CaptureToast.qml", "ZenTagIcon.qml", "ZenSearchView.qml", "ZenBar.qml", "MpvBar.qml", "MpvIconButton.qml", "DiscordVoice.qml", "DiscordView.qml", "DiscordOverlay.qml", "SetDiscord.qml", "OrbStore.qml", "BotTick.qml", "BotSpring.qml", "BotOrbGrok.js", "GrokData.qml", "BotOrbEyes.qml", "BotOrb.qml", "BotWave.qml", "BotSlideText.qml", "BotsLink.qml", "BotsPill.qml", "BotCard.qml", "BotApproval.qml", "BotChatBox.qml", "BotChat.qml", "BotRoom.qml", "BotTeam.qml", "BotsGlyph.qml", "BotsLastRow.qml", "BotsView.qml", "BotsPage.qml", "BotsIsland.qml", "SetBots.qml", "IslandHalf.qml", "ZenTabView.qml", "IslandToasts.qml", "LauncherPage.qml", "AuthPage.qml", "VaultPage.qml", "VaultSavePage.qml", "NotifStack.qml", "IslandPill.qml", "zen-logo.svg"] + sorted("settings/" + n for n in os.listdir(os.path.join(here, "settings")) if n.endswith(".qml")):   # written first: shell.qml uses them
         src = os.path.join(here, name)
         if not os.path.exists(src):
             src = os.path.join(here, "..", "ui", name)   # the design kit (PkMorph)

@@ -219,7 +219,7 @@ FocusScope {
                         id: search
                         anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
                         verticalAlignment: TextInput.AlignVCenter; clip: true
-                        color: view.sys.colFg; selectionColor: view.t.selection
+                        color: view.sys.colFg; selectionColor: view.t.selectionAccent; selectedTextColor: view.sys.colFg
                         font { pixelSize: 13; family: view.sys.fontFam }
                         onTextChanged: view.query = text
                         Text { anchors.verticalCenter: parent.verticalCenter; visible: !search.text

@@ -27,14 +27,14 @@ Item {
     PkSquircle {
         anchors.fill: parent; radius: vs.t.rSurface; color: vs.t.surface
     }
-    PkSliderInk { slider: vs; color: vs.t.fg; subColor: vs.t.muted }
+    PkSliderInk { slider: vs; color: vs.t.fg; subColor: vs.t.soft }
     // below the fill line: the white track shape and the same ink in black
     Item {
         anchors.bottom: parent.bottom
         width: parent.width; height: vs.fillH
         clip: true
-        PkSquircle { y: -(vs.height - parent.height); width: vs.width; height: vs.height; radius: vs.t.rSurface; color: vs.t.on }
-        PkSliderInk { slider: vs; y: -(vs.height - parent.height); color: vs.t.onInk; subColor: vs.t.onSub }
+        PkSquircle { y: -(vs.height - parent.height); width: vs.width; height: vs.height; radius: vs.t.rSurface; color: vs.t.accentFullOn }
+        PkSliderInk { slider: vs; y: -(vs.height - parent.height); color: vs.t.accentFullInk; subColor: vs.t.accentFullInk }
     }
 
     MouseArea {

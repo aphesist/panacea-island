@@ -5,9 +5,9 @@ import QtQuick
 // icon for lists of things (devices, files), not for settings. hot (selected): bold title and a
 // filled white icon, never a wash behind the row; hover: the wash, a heavier outline icon and a
 // white title (BUILD-SPEC "HOVER vs SELECTED").
-// Side rule (DESIGN "The side rule"): flush in a page it spans to the 12 inset (the wash's edge,
-// corner rSurface) with the icon column at 24 and the text column at 56 from the island side; in a
-// PkSection card (6 px in, corner rControl) the same columns, so rows line up across a page.
+// Side rule (SYSTEM.md 1.3): flush in a page it spans to the 10 inset (the wash's edge,
+// corner rSurface) with the icon on the lead axis (centre 28) and the text column at 56 from the island side; in a
+// PkSection card (6 px in, corner concentric(22, 6) = 16) the same columns, so rows line up across a page.
 // G2 corners (PkSquircle).
 PkSquircle {
     id: rw

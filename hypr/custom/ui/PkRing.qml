@@ -12,7 +12,7 @@ Item {
     property bool low: false
     property bool active: false
     property real fill: 0
-    implicitWidth: 28; implicitHeight: 28
+    implicitWidth: 26; implicitHeight: 26   // SYSTEM.md 3.2: 26 on the trailing cap (centre W - 19)
     onActiveChanged: if (active) { anim.stop(); fill = 0; anim.from = 0; anim.to = level; anim.start(); }
     onLevelChanged: if (active) { anim.stop(); anim.from = fill; anim.to = level; anim.start(); }
     onFillChanged: cv.requestPaint()

@@ -114,7 +114,7 @@ Item {
         opacity: card.player && card.player.canTogglePlaying ? 1 : 0.35
         scale: playMa.pressed ? 0.97 : 1
         Behavior on scale { NumberAnimation { duration: 120 } }
-        PkIcon { anchors.centerIn: parent; sys: card.sys; name: card.playing ? "pause" : "play"; size: 18; filled: true
+        PkIcon { anchors.centerIn: parent; sys: card.sys; name: card.playing ? "pause" : "play"; size: 20; filled: true
                  color: card.t ? card.t.onInk : "#000" }
         MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     enabled: !!(card.player && card.player.canTogglePlaying); onClicked: card.player.togglePlaying() }

@@ -13,6 +13,9 @@ FileView {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
+    property bool ready: false      // the saved values have been read (or there is no file): animations may start
+    onLoaded: ready = true
+    onLoadFailed: ready = true
     adapter: JsonAdapter {
         property string widgetStyle: "glass"   // desktop widgets: "glass" (black .55 over the blurred wallpaper) | "black"
         property string filesView: "grid"      // Files: "grid" | "list" (Panacea's own filesMode is left alone)

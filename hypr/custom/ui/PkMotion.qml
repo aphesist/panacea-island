@@ -17,6 +17,8 @@ Singleton {
     readonly property int ms: 625                       // settle time of the 0.5 s spring
     readonly property var curve: spring(bounce)
     readonly property var soft: spring(0)
+    readonly property int swap: 260                    // a tab / page swap (SYSTEM.md 4.1): the 0.25 s critically damped spring settles in ~0.26 s; play it with `swapCurve`
+    readonly property var swapCurve: soft
 
     // the spring's response as a Bezier spline (10 cubic pieces, exact slopes); t = 1 is the settle time
     function spring(b) {

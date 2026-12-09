@@ -17,7 +17,7 @@ Item {
     readonly property bool fl: sys.cfg.islandStyle === "floating"
 
     property real tm: 0
-    FrameAnimation { running: d.running && !d.sys.noMotion; onTriggered: d.tm += Math.min(frameTime, 0.05) }
+    FrameAnimation { running: d.running && d.visible && !d.sys.noMotion; onTriggered: d.tm += Math.min(frameTime, 0.05) }
     function out(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 4); }
     function back(x) { x = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * x * x * x + 1.2 * x * x; }
 

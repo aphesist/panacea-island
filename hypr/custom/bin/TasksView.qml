@@ -78,9 +78,10 @@ FocusScope {
         command: ["python3", "-I", view.tm, "stream"]
         running: true
         stdout: SplitParser { onRead: line => { try { view.take(JSON.parse(line)); } catch (e) {} } }
-        onExited: restartTimer.start()
+        onExited: if (view.visible) restartTimer.start()
     }
-    Timer { id: restartTimer; interval: 2000; onTriggered: streamProc.running = true }
+    Timer { id: restartTimer; interval: 2000; onTriggered: if (view.visible) streamProc.running = true }
+    Component.onDestruction: { restartTimer.stop(); streamProc.running = false; }
     Process { id: hwProc; command: ["python3", "-I", view.tm, "hw"]; running: true
               stdout: StdioCollector { onStreamFinished: { try { view.hw = JSON.parse(text); } catch (e) {} } } }
     function take(d) {
@@ -340,7 +341,7 @@ FocusScope {
                     id: search
                     anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
                     verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true
-                    color: view.sys.colFg; selectionColor: view.t.selection
+                    color: view.sys.colFg; selectionColor: view.t.selectionAccent; selectedTextColor: view.sys.colFg
                     font { pixelSize: 12; family: view.sys.fontFam }
                     onTextChanged: view.query = text
                     Keys.onDownPressed: list.forceActiveFocus()
@@ -637,7 +638,7 @@ FocusScope {
                     id: unitInput
                     anchors.fill: parent; anchors.leftMargin: view.t.side; anchors.rightMargin: view.t.side
                     verticalAlignment: TextInput.AlignVCenter; clip: true
-                    color: view.sys.colFg; font { pixelSize: 12; family: view.sys.fontFam }
+                    color: view.sys.colFg; selectionColor: view.t.selectionAccent; selectedTextColor: view.sys.colFg; font { pixelSize: 12; family: view.sys.fontFam }
                     onTextChanged: view.unitQuery = text
                     Text { anchors.verticalCenter: parent.verticalCenter; visible: !unitInput.text
                            text: "Search services"; color: view.sys.colMuted; font { pixelSize: 12; family: view.sys.fontFam } }

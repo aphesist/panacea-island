@@ -1,7 +1,7 @@
 import QtQuick
 
 // Panacea kit - a search pill: magnifier, the field, a clear button once there's text.
-// Side rule: spans to the 12 inset; magnifier in the icon column (24), text on the text column (56).
+// Side rule: spans to the 10 inset; magnifier on the lead axis, text on the text column (56).
 Rectangle {
     id: se
     property var sys
@@ -9,7 +9,7 @@ Rectangle {
     property alias text: input.text
     property alias input: input
     property string placeholder: "Search"
-    property bool tinted: false   // Settings: focus ring + selection take the system accent
+    property bool tinted: true    // focus ring + selection take the system accent
     signal accepted()
     implicitHeight: 34; implicitWidth: 240
     radius: height / 2
@@ -29,7 +29,7 @@ Rectangle {
         PkText { sys: se.sys; visible: !input.text && !input.preeditText; text: se.placeholder; color: se.t.faint
                  font.pixelSize: se.t.tLabel + 1; anchors.verticalCenter: parent.verticalCenter }
     }
-    PkIconButton { sys: se.sys; visible: input.text !== ""; icon: "x"; size: 13
+    PkIconButton { sys: se.sys; visible: input.text !== ""; icon: "x"; size: se.t.iXs
                    anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
                    onClicked: { input.text = ""; input.forceActiveFocus(); } }
 }

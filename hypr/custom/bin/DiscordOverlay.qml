@@ -32,6 +32,7 @@ PanelWindow {
     visible: cfg.discordEnabled && cfg.discordOverlay && dc.inCall && (cfg.discordOverlayFull || !sys.fullscreenActive)
 
     function shown(p) {
+        if (!p) return false;
         if (p.me && !cfg.discordOverlaySelf) return false;
         return cfg.discordOverlayMode !== "speaking" || (p.speaking && !p.muted);
     }
@@ -40,24 +41,25 @@ PanelWindow {
     component Face: Item {
         id: face
         required property var p
+        readonly property var q: p || ({})   // a person can leave mid-update: never read a null
         width: ov.size + 8; height: ov.size + 8
-        readonly property bool talking: face.p.speaking && !face.p.muted
+        readonly property bool talking: face.q.speaking && !face.q.muted
         Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"
                     border.width: Math.max(2, Math.round(ov.size / 16)); border.color: ov.ring
                     opacity: face.talking ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: ov.t.dFast } } }
         PkRoundImage { sys: ov.sys; anchors.centerIn: parent; width: ov.size; height: ov.size; radius: ov.size / 2
-                       source: face.p.avatar; sourceSize: Qt.size(ov.size * 2, ov.size * 2)
+                       source: face.q.avatar; sourceSize: Qt.size(ov.size * 2, ov.size * 2)
                        opacity: face.talking || !ov.cfg.discordOverlayDim ? 1 : 0.55
                        Behavior on opacity { NumberAnimation { duration: ov.t.dBase } } }
         Rectangle {
-            visible: face.p.muted || face.p.deafened
+            visible: face.q.muted || face.q.deafened
             readonly property int d: Math.max(14, Math.round(ov.size * 0.46))
             width: d; height: d; radius: d / 2; color: "#000000"
             anchors.right: parent.right; anchors.bottom: parent.bottom
             PkIcon { sys: ov.sys; anchors.centerIn: parent; size: parent.d - 5; filled: true
-                     name: face.p.deafened ? "speaker-slash" : "microphone-slash"
-                     color: face.p.serverMute || face.p.serverDeaf ? ov.t.accent : ov.t.soft }
+                     name: face.q.deafened ? "speaker-slash" : "microphone-slash"
+                     color: face.q.serverMute || face.q.serverDeaf ? ov.t.accent : ov.t.soft }
         }
     }
 

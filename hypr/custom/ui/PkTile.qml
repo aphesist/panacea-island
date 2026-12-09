@@ -24,7 +24,7 @@ PkSquircle {
     Behavior on color { ColorAnimation { duration: tl.t.dFast } }   // hover: the one hover timing
     PkIcon { sys: tl.sys; x: tl.t.side; y: 14; name: tl.icon; filled: tl.on; active: ma.containsMouse; size: tl.t.iLg; color: tl.on ? tl.t.onInk : tl.t.fg }
     PkIcon { sys: tl.sys; visible: tl.hasPage; anchors.right: parent.right; anchors.rightMargin: 12; y: 16
-             name: "caret-right"; size: 13; color: tl.on ? tl.t.onSub : tl.t.faint }
+             name: "caret-right"; size: tl.t.iXs; color: tl.on ? tl.t.onSub : tl.t.faint }
     Column {
         x: tl.t.side; width: parent.width - 2 * tl.t.side
         anchors.bottom: parent.bottom; anchors.bottomMargin: 12

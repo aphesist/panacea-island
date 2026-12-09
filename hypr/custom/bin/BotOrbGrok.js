@@ -252,9 +252,9 @@ function Face() {
         return e <= h.u1 ? st.fi : e < h.u2 ? 0 : t;
     }
     function snap() { var e = eyes(); return [settled(e[0]), settled(e[1])]; }
-    function morph(to) {
+    function morph(to, dur) {
         var from = snap(), tgt = EXPR[to];
-        st = { kind: "morph", path: pathKind(from, tgt, from.some(curved) || tgt.some(curved) || name === "sleepy" || to === "sleepy"), fi: inspW(), toName: to, from: from, to: tgt, t: 0, dur: ST_, held: false };
+        st = { kind: "morph", path: pathKind(from, tgt, from.some(curved) || tgt.some(curved) || name === "sleepy" || to === "sleepy"), fi: inspW(), toName: to, from: from, to: tgt, t: 0, dur: dur || ST_, held: false };
         name = to;
     }
     function lidMorph(to) { st = { kind: "lidMorph", fi: inspW(), toName: to, from: snap(), to: EXPR[to], t: 0, dur: CT_, held: false }; name = to; }
@@ -321,10 +321,11 @@ function poseOf(c) {                                // the pose a clip starts it
 }
 function unwrap(a, b) { return a + 360 * Math.round((b - a) / 360); }
 function angErr(a, b) { return Math.abs(((a - b) % 360 + 540) % 360 - 180); }
-function bridgeClip(a, b) {                          // the 0.35 s move from pose a to pose b
-    function two(x, y) { return [{ t: 0, v: x, ease: EASE_D }, { t: CT_, v: y, ease: EASE_A }]; }
+function bridgeClip(a, b, dur) {                   // move from pose a to pose b. dur defaults to the 0.35 s card bridge
+    dur = dur || CT_;
+    function two(x, y) { return [{ t: 0, v: x, ease: EASE_D }, { t: dur, v: y, ease: EASE_A }]; }
     var rot2 = [unwrap(a.rot[0], b.rot[0]), unwrap(a.rot[1], b.rot[1]), unwrap(a.rot[2], b.rot[2])];
-    return { name: "bridge", duration: CT_, sa: a.sa, rest: 0, pos: two(a.pos, b.pos), rot: two(a.rot, rot2), scl: two(a.scl, b.scl), zoom: two([a.zoom], [b.zoom]),
+    return { name: "bridge", duration: dur, sa: a.sa, rest: 0, pos: two(a.pos, b.pos), rot: two(a.rot, rot2), scl: two(a.scl, b.scl), zoom: two([a.zoom], [b.zoom]),
              lids: (a.lids === 0 && b.lids === 0) ? [] : two([a.lids], [b.lids]), expr: [] };
 }
 function poseNear(a, b) {
@@ -415,6 +416,8 @@ function Engine(opt) {
     var rand = rng(opt.seed === undefined ? 2654435769 : opt.seed), compact = opt.compact !== false;
     var face = Face(), dots = Dots();
     var cur = REST_CLIP, v = 0, playing = false, looping = true, pending = null, last = null, held = null, deferred = null, hideLids = false;
+    var nextBridge = 0, nextLoop = true;             // the next load() only: a thinking beat asks for a longer bridge and no loop-back snap
+    var gentle = false, visRot = null;               // thinking mark only: drawn rotation chases the clip instead of taking its whips
     var rot = [0, 0, 0], pos = [0, 0], scl = [1, 1], zoom = REST_ZOOM, sa = 0, loops = 0;
     var applyHold; var state = "idle", def = D.STATES.idle, stateT = 0, seqI = 0, lastLoops = 0, bags = {}, lastClip = null, started = false, emphasis = false;
     function resample() {
@@ -429,18 +432,36 @@ function Engine(opt) {
     function now(fn) { if (blinkNow() > 0) deferred = fn; else { fn(); updHide(); } }
     function fire(a, b) { if (held !== null) return; cur.expr.forEach(function (e) { if (e.t > a && e.t <= b) now(function () { face.play(e); }); }); }
     function seekTo(t) { v = t; deferred = null; resample(); face.seek(cur.expr, t); if (held !== null) face.seek([{ t: 0, name: held, through: false }], 99); }   // a held mood is settled, not frozen at its first frame (it was lost after a spin returned to rest)
-    function snapshot() { return { rot: rot.slice(), pos: pos.slice(), scl: scl.slice(), zoom: zoom, lids: lid(), expr: face.name, sa: sa }; }
+    function snapshot() {
+        var rr = (gentle && visRot) ? visRot : rot;   // bridge from the pose on screen, not the clip pose the slew has not reached
+        return { rot: rr.slice(), pos: pos.slice(), scl: scl.slice(), zoom: zoom, lids: lid(), expr: face.name, sa: sa };
+    }
+    function slew(dt) {
+        // reading rolls back 71 deg in 0.28 s and curious dumps ~60 deg in one frame. at 24 px that is a cut.
+        // chase the clip at 160 deg/s. the approval card never sets gentle, so its clips stay as recorded.
+        if (!gentle) { visRot = null; return; }
+        if (!visRot) { visRot = rot.slice(); return; }
+        var cap = 160 * dt;
+        for (var i = 0; i < 3; i++) {
+            var d = rot[i] - visRot[i];
+            if (d > cap) d = cap; else if (d < -cap) d = -cap;
+            visRot[i] += d;
+        }
+    }
     function setClip(c) { looping = false; cur = c; v = 0; sa = c.sa; }
     function startClip(req) {                          // se()
-        pending = null; setClip(req.clip); last = { clip: req.clip, name: req.name }; looping = true;
+        pending = null; setClip(req.clip); last = { clip: req.clip, name: req.name }; looping = req.loop !== false;
         if (req.playing) { playing = true; if (req.phase > 0) seekTo(req.phase * req.clip.duration); face.release(); if (req.phase <= 0) fire(-1e-9, 0); }
         else { seekTo(0); }
         resample();
     }
     function bridgeTo(req) {                           // ce()
         var snap = snapshot(), tgt = poseOf(req.clip);
-        pending = req; setClip(bridgeClip(snap, tgt)); looping = false; playing = true;
-        if (held === null && snap.expr !== tgt.expr) now(function () { face.morph(tgt.expr); });
+        pending = req; setClip(bridgeClip(snap, tgt, req.bridge)); looping = false; playing = true;
+        if (held === null && snap.expr !== tgt.expr) {
+            var md = (req.bridge && req.bridge > CT_) ? req.bridge : 0;   // eyes travel with the head, not in the 0.28 s snap
+            now(function () { face.morph(tgt.expr, md || undefined); });
+        }
     }
     function reBridge() { if (pending !== null || last === null || poseNear(snapshot(), poseOf(last.clip))) return false; bridgeTo({ clip: last.clip, name: last.name, playing: true, phase: 0 }); return true; }
     function stepClip(dt) {
@@ -453,7 +474,8 @@ function Engine(opt) {
         resample();
     }
     function load(name, phase) {
-        var clip = getClip(name), req = { clip: clip, name: name, playing: true, phase: phase };
+        var clip = getClip(name), req = { clip: clip, name: name, playing: true, phase: phase, bridge: nextBridge || CT_, loop: nextLoop };
+        nextBridge = 0; nextLoop = true;
         if (last !== null && (pending !== null || last.name !== name)) bridgeTo(req); else startClip(req);
     }
     function holdFace(name) {
@@ -488,6 +510,8 @@ function Engine(opt) {
     applyHold = function () { holdFace(def.face ? def.face : (emphasis ? "surprised" : null)); };
     var resting = false;
     function setState(s) {
+        var dotBeat = s === "thinking" && gentle;
+        if (!dotBeat) { gentle = false; visRot = null; }   // leaving the thinking mark: the card's clips are not slowed
         if (s === "rest") {                              // the avatar not playing: the home pose, still (the app's rest())
             state = s; def = { clips: [] }; stateT = 0; dots.on = false; resting = true; applyHold();
             if (last === null || last.name !== "rest" || pending !== null) bridgeTo({ clip: REST_CLIP, name: "rest", playing: false, phase: 0 });
@@ -495,6 +519,7 @@ function Engine(opt) {
         }
         if (!D.STATES[s]) s = "idle";
         state = s; def = D.STATES[s]; stateT = 0; seqI = 0; dots.on = (def.morph === "thinking"); resting = false;
+        if (dotBeat) nextBridge = Math.max(nextBridge, 0.75);   // the dots beat is a state, not a play(), so it still bridges
         applyHold(); playState();
     }
     // start in the rest clip, then the first state
@@ -520,11 +545,15 @@ function Engine(opt) {
             var c = VOCAB_CLIP[name];
             if (!c) return false;
             var loop = o.loop !== undefined ? o.loop : VOCAB.filter(function (v) { return v.name === name; })[0].kind === "loop";
+            if (typeof o.bridge === "number" && o.bridge > 0) nextBridge = o.bridge;
+            if (typeof o.bridge === "number" && o.bridge > CT_) gentle = true;
+            if (loop === false) nextLoop = false;
             if (state.indexOf("once:") !== 0 && state.indexOf("loop:") !== 0) prevState = state;
             playCustom(c, loop, prevState); return true;
         },
         mood: function (m) { moodName = (m && EXPR[m]) ? m : null; applyHold(); },
         setState: function (s) { if (s !== state) setState(s); },
+        soften: function (on) { gentle = !!on; if (!gentle) visRot = null; },
         get state() { return state; },
         get clipName() { return lastClip; },
         advance: function (dtIn) {
@@ -540,14 +569,17 @@ function Engine(opt) {
             face.step(dt);
             if (deferred && blinkNow() === 0) { var f = deferred; deferred = null; f(); }
             updHide();
-            dots.time += dt; spring(dots.amt, 14, dt, dots.on ? 1 : 0);
+            dots.time += dt; spring(dots.amt, gentle ? 4.2 : 14, dt, dots.on ? 1 : 0);
+            slew(dt);
         },
         // blink on demand (not used by the avatar's own clips, which carry their blinks)
         blink: function () { face.blink(); },
         frame: function () {
-            var R = rotM(rot[0], rot[1], rot[2]), mo = dotsFrame(dots), eyes = null;
-            if (dots.amt.x < 0.5) {
-                var e = inspectEyes(face.eyes(), face.inspect(), rot[1]), b = blinkNow();
+            var rr = (gentle && visRot) ? visRot : rot;
+            var R = rotM(rr[0], rr[1], rr[2]), mo = dotsFrame(dots), eyes = null;
+            // the dots used to delete the eyes at the halfway point of a 0.12 s spring. keep them on the shrinking head.
+            if (dots.amt.x < (gentle ? 0.9 : 0.5)) {
+                var e = inspectEyes(face.eyes(), face.inspect(), rr[1]), b = blinkNow();
                 eyes = [b > 1e-4 ? blinkShape(e[0], b) : e[0], b > 1e-4 ? blinkShape(e[1], b) : e[1]];
             }
             return { R: R, eyes: eyes, pos: pos, scl: scl, zoom: zoom / REST_ZOOM, sa: sa, morph: mo, expr: face.name, clip: lastClip, state: state };
@@ -625,9 +657,22 @@ function eyePaths(fr, k) {                           // k scales sphere radius -
             pts.push(p);
         }
         if (front === 0) continue;
-        var s = "";
-        for (var a = 0; a < pts.length; a++) s += (a ? "L" : "M") + (pts[a][0] * k).toFixed(3) + " " + (-pts[a][1] * k).toFixed(3);
-        out.push(s + "Z");
+        out.push(eyeSpline(pts, k));
     }
     return out;
+}
+// closed Catmull-Rom through the projected outline. Straight segments facet a few-pixel eye, and the
+// curve renderer crawls on them while the face turns.
+function eyeSpline(pts, k) {
+    var n = pts.length;
+    if (n < 3) return "";
+    function X(i) { i = (i % n + n) % n; return pts[i][0] * k; }
+    function Y(i) { i = (i % n + n) % n; return -pts[i][1] * k; }
+    var d = "M" + X(0).toFixed(2) + " " + Y(0).toFixed(2);
+    for (var i = 0; i < n; i++) {
+        var c1x = X(i) + (X(i + 1) - X(i - 1)) / 6, c1y = Y(i) + (Y(i + 1) - Y(i - 1)) / 6;
+        var c2x = X(i + 1) - (X(i + 2) - X(i)) / 6, c2y = Y(i + 1) - (Y(i + 2) - Y(i)) / 6;
+        d += "C" + c1x.toFixed(2) + " " + c1y.toFixed(2) + " " + c2x.toFixed(2) + " " + c2y.toFixed(2) + " " + X(i + 1).toFixed(2) + " " + Y(i + 1).toFixed(2);
+    }
+    return d + "Z";
 }

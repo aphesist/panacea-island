@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Shapes
 import "PkSquircle.js" as Sq
 
-// Panacea kit - an app's icon in a notification, concentric with what holds it (DESIGN "Corners"):
-// in a card (r26) a 36 px tile r14 at the 12 px inset, in a pill (r19) a 22 px circle at the 8 px
-// inset. The app's own image fills the tile's G2 shape; with no image a bell (a warning
+// Panacea kit - an app's icon in a notification, concentric with what holds it (SYSTEM.md 1.2):
+// in a card (R32) a 36 px tile at the 10 px inset (r22: a circle; floating card d 14), in a pill (R19) a 22 px
+// circle at d 8. The app's own image fills the tile's G2 shape; with no image a bell (a warning
 // when urgent) on a control veil. kind "claude": the real Claude logo (Simple Icons, white on the
 // brand's #d97757) for Claude Code and any other Claude session; "critter": the island chat's own
 // pixel Claude, no tile behind it (px 2 in a pill, 3 in a card).
@@ -16,6 +16,7 @@ Item {
     property string kind: ""            // "", "claude", "critter"
     property string lab: ""             // "critter" of another lab ("grok", "gemini"...): its animated PkLabMark instead of the critter
     property bool urgent: false
+    property bool asking: false
     property real radius: width / 2
     property bool wave: true
     implicitWidth: 36; implicitHeight: 36
@@ -68,12 +69,12 @@ Item {
         visible: at.kind === "critter" && at.lab !== ""
         anchors.centerIn: parent
         sys: at.sys; lab: at.lab; size: at.width >= 30 ? 36 : 22
-        state: at.wave ? "done" : "idle"
+        state: (at.urgent || at.asking) ? "needs" : (at.wave ? "done" : "idle")
     }
     PkCritter {
         visible: at.kind === "critter" && at.lab === ""
         anchors.centerIn: parent
-        px: at.width >= 30 ? 3 : 2
+        px: at.width >= 30 ? at.t.critterCard : at.t.critterPill
         wave: at.wave
     }
 }

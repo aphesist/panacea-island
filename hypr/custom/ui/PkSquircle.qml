@@ -37,21 +37,49 @@ Item {
     // visible but drawn at opacity 0 (the scene graph skips it), so the first frame of a fade-in does
     // not wait for the path to be built. Static transparent surfaces leave it off and cost nothing.
     property bool ready: false
-    readonly property var outline: outerInset > 0
-        ? Sq.offsetPath(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, outerInset, inset)
-        : Sq.path(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, inset)
+    // gpu: draw the fill with the analytic G2 SDF fragment shader (PkSquircleFill.frag.qsb) instead
+    // of rebuilding a 70-point PathPolyline + CurveRenderer triangulation on CPU every morph frame.
+    property bool gpu: false
+    readonly property bool _gpu: sq.gpu && !sq.outlined && sq.outerInset <= 0
+    // Skip path generation while transparent or GPU-rendered (do not gate on sq.visible: parent offscreen masks like PsScreen set visible: false on their wrapper)
+    readonly property bool _drawn: !sq._gpu && (sq.ready || sq.color.a > 0.002)
+    readonly property var outline: !_drawn ? []
+        : outerInset > 0
+            ? Sq.offsetPath(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, outerInset, inset)
+            : Sq.path(width, height, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, smoothing, inset)
     // the Shape is a child, not the root: a Shape sets its own implicit size from its path, which
     // would override the implicitWidth/Height a user of this drop-in gives it
-    Shape {
+    Loader {
         anchors.fill: parent
-        visible: sq.ready || sq.color.a > 0.002   // a transparent surface draws nothing (and, unless `ready`, is not built)
-        opacity: sq.color.a > 0.002 ? 1 : 0
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            fillColor: sq.color
-            strokeColor: "transparent"
-            strokeWidth: -1
-            PathPolyline { path: sq.outline }
+        active: !sq._gpu
+        sourceComponent: Component {
+            Shape {
+                visible: sq.ready || sq.color.a > 0.002   // a transparent surface draws nothing (and, unless `ready`, is not built)
+                opacity: sq.color.a > 0.002 ? 1 : 0
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: sq.color
+                    strokeColor: "transparent"
+                    strokeWidth: -1
+                    PathPolyline { path: sq.outline }
+                }
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: sq._gpu
+        sourceComponent: Component {
+            ShaderEffect {
+                visible: sq.ready || sq.color.a > 0.002
+                opacity: sq.color.a > 0.002 ? 1 : 0
+                property size size: Qt.size(width, height)
+                property vector4d radii: Qt.vector4d(sq.topLeftRadius, sq.topRightRadius, sq.bottomRightRadius, sq.bottomLeftRadius)
+                property color fillColor: sq.color
+                property real smoothing: sq.smoothing
+                property real inset: sq.inset
+                fragmentShader: Qt.resolvedUrl("PkSquircleFill.frag.qsb")
+            }
         }
     }
     Loader {

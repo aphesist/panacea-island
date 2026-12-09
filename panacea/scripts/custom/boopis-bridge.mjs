@@ -473,27 +473,38 @@ function dispatch(ev) {
 }
 
 // ---- start ----------------------------------------------------------------------------------------
+let retryMs = 5000, retryTimer = null;
+function scheduleStart(ms) {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(start, ms);
+}
+function nextBackoff() {
+  const d = retryMs;
+  retryMs = Math.min(Math.round(retryMs * 1.5), 15000);
+  return d;
+}
 async function gatewayUp() { try { const id = await control(ROOT, { verb: "identify" }); return id.state === "ready"; } catch { return false; } }
 async function start() {
-  if (!existsSync(DATA) || !existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return setTimeout(start, 5000); }
+  if (!existsSync(DATA) || !existsSync(ROOT)) { out({ t: "link", up: false, why: "nohome" }); return scheduleStart(nextBackoff()); }
   try { api = readApi(); } catch (e) {
     api = null;
     out({ t: "link", up: false, why: (await gatewayUp()) ? "off" : "closed", detail: e.code === "token_mode" ? e.message : "no local API" });
-    return setTimeout(start, 5000);
+    return scheduleStart(nextBackoff());
   }
   try {
     await get("/v1");
   } catch (e) {
     const off = e.status === 401 || e.status === 403;
     out({ t: "link", up: false, why: off ? "error" : (await gatewayUp()) ? "off" : "closed", detail: e.code });
-    return setTimeout(start, off ? 3000 : 5000);
+    return scheduleStart(off ? 3000 : nextBackoff());
   }
+  retryMs = 5000;
   out({ t: "link", up: true });
-  try { await snapshot(); } catch (e) { out({ t: "link", up: false, why: "error", detail: e.code || String(e.message || e) }); return setTimeout(start, 5000); }
+  try { await snapshot(); } catch (e) { out({ t: "link", up: false, why: "error", detail: e.code || String(e.message || e) }); return scheduleStart(nextBackoff()); }
   const why = await follow();          // stays here while the stream is open
   stream = null;
   out({ t: "link", up: false, why: "closed", detail: why });
-  setTimeout(start, 2000);             // re-read the address and token (a boopis restart or Rotate makes new ones)
+  scheduleStart(2000);                 // re-read the address and token (a boopis restart or Rotate makes new ones)
 }
 
 const ERRWORDS = { policy_refused: "Only Allow once or Deny can be answered from the island; grant the rest in boopis." };
@@ -517,7 +528,7 @@ createInterface({ input: process.stdin }).on("line", async line => {
     else if (c.cmd === "thread") await thread(c.bot);
     else if (c.cmd === "room") { openRoom = c.room; await roomLog(c.room); }
     else if (c.cmd === "roomSend") await post("/v1/rooms/" + enc(c.room) + "/say", { text: String(c.text || "") });
-    else if (c.cmd === "refresh") await snapshot();
+    else if (c.cmd === "refresh") { if (!stream) { retryMs = 5000; scheduleStart(0); } else await snapshot(); }
     else if (c.cmd === "seen") {
       if (lastSeq[c.room] && lastSeq[c.room] > (seenOf[c.room] || 0)) { seenOf[c.room] = lastSeq[c.room]; saveSeen(); }
       out({ t: "roomping", room: c.room, unseen: 0, last: null, seen: seenOf[c.room] || 0 });

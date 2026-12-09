@@ -15,7 +15,7 @@ ColumnLayout {
     function peekNow() { peek = true; peekOff.restart(); }
     Timer { id: peekOff; interval: 1800; onTriggered: page.peek = false }
     property date now: new Date()
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: page.now = new Date() }
+    Timer { interval: 1000; running: page.visible; repeat: true; triggeredOnStart: true; onTriggered: page.now = new Date() }
 
     component Bit: Item {       // one thing on the collapsed island; it grows in and out
         id: bit
@@ -36,7 +36,7 @@ ColumnLayout {
     }
     component Glyph: PkIcon {
         sys: page.sys; anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        size: 13; filled: true; color: "white"
+        size: 14; filled: true; color: "white"
     }
 
     PsScreen {
@@ -83,13 +83,13 @@ ColumnLayout {
                             Repeater { model: 4
                                 Rectangle { required property int index
                                     width: 2; radius: 1; color: "white"; anchors.verticalCenter: parent.verticalCenter; height: 4
-                                    SequentialAnimation on height { loops: Animation.Infinite; running: !page.sys.noMotion
+                                    SequentialAnimation on height { loops: Animation.Infinite; running: page.visible && page.cfg.featPlayer && !page.sys.noMotion
                                         NumberAnimation { to: 12; duration: 260 + index * 70; easing.type: Easing.InOutSine }
                                         NumberAnimation { to: 4; duration: 300 + index * 50; easing.type: Easing.InOutSine } } } } } }
                 Bit { shown: page.cfg.mascotEnabled
                       Row { id: eyes; spacing: 4; height: 20
                             property real open: 1
-                            SequentialAnimation on open { loops: Animation.Infinite; running: !page.sys.noMotion
+                            SequentialAnimation on open { loops: Animation.Infinite; running: page.visible && page.cfg.mascotEnabled && !page.sys.noMotion
                                 PauseAnimation { duration: 2600 }
                                 NumberAnimation { to: 0.15; duration: 80 }
                                 NumberAnimation { to: 1; duration: 140 } }
@@ -101,7 +101,7 @@ ColumnLayout {
                 Bit { shown: page.cfg.islBattery; Row { spacing: 3; height: 20; Glyph { name: "battery-high" } Ink { text: Math.max(0, page.sys.batteryPct) + "%" } } }
             }
             SequentialAnimation on drop {
-                running: page.cfg.pillAutoHide && !page.peek && !page.sys.noMotion
+                running: page.visible && page.cfg.pillAutoHide && !page.peek && !page.sys.noMotion
                 loops: Animation.Infinite
                 alwaysRunToEnd: true
                 PauseAnimation { duration: 1400 }

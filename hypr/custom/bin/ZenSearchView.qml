@@ -388,7 +388,7 @@ FocusScope {
                     placeholderText: view.claude ? "Send to AI: search or address" : view.activeTag ? "Search " + view.activeTag.name : view.newTab ? "New tab: search or address" : "Search or address  ·  @ for a site"
                     color: view.sys.colFg
                     placeholderTextColor: view.sys.colMuted
-                    selectionColor: view.sys.pk.selection
+                    selectionColor: view.sys.pk.selectionAccent
                     selectedTextColor: view.sys.colFg
                     font { family: view.sys.fontFam; pixelSize: 13 }
                     background: null

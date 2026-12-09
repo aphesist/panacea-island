@@ -23,13 +23,13 @@ Item {
     readonly property var others: (link ? link.bots || [] : []).filter(function (b) {
         return b !== p.lead && (b.attention || ["working", "thinking", "compute", "speaking"].indexOf(b.reaction) >= 0);
     })
-    implicitWidth: row.implicitWidth + 2 * t.pillPad(38, 24) + (needsDot.visible ? 22 : 0)
+    implicitWidth: row.implicitWidth + 2 * t.sidePad(38, 24) + (needsDot.visible ? 22 : 0)
     implicitHeight: 38
 
     // d6: orb, name, a quiet state word; a bot that needs you is told by one red dot at the right
     Row {
         id: row
-        x: p.width > p.implicitWidth + 4 ? 15 : p.t.pillPad(38, 24); anchors.verticalCenter: parent.verticalCenter; spacing: 10   // wider (a card hangs below): in line with it
+        x: p.width > p.implicitWidth + 4 ? 15 : p.t.sidePad(38, 24); anchors.verticalCenter: parent.verticalCenter; spacing: 10   // wider (a card hangs below): in line with it
         BotOrb { store: p.sys.orbs; size: 24; live: !!(p.lead && p.lead.reaction !== "idle" && p.lead.reaction !== "sleeping")
                  anchors.verticalCenter: parent.verticalCenter
                  botId: p.lead ? p.lead.id : ""; shape: p.lead ? p.lead.shape : "circle"

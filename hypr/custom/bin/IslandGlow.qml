@@ -1,5 +1,4 @@
 import QtQuick
-import "PkSquircle.js" as Sq
 
 // written by portal-patch.py (panacea-island) - the island's activity glow.
 //
@@ -55,31 +54,7 @@ Item {
     NumberAnimation { id: opening; target: glow; property: "grow"; from: 0.05; to: 1; duration: 900; easing.type: Easing.InOutCubic }
     FrameAnimation { running: glow.visible && !glow.still && !glow.paused; onTriggered: glow.time += Math.min(frameTime, 0.05) }
 
-    // the island's real outline, from the same geometry that draws it (PkSquircle's G2 corners at the
-    // same smoothing, the notch's quarter-circle flares), as 48 points for the shader
-    function sample(a, n) { var o = []; for (var i = 0; i < n; i++) o.push(a[Math.round(i * (a.length - 1) / (n - 1))]); return o; }
-    function arc(cx_, cy_, r, from, to, n) {
-        var o = [];
-        for (var i = 0; i < n; i++) { var t = (from + (to - from) * i / (n - 1)) * Math.PI / 180; o.push(Qt.point(cx_ + r * Math.cos(t), cy_ + r * Math.sin(t))); }
-        return o;
-    }
-    readonly property var pts: {
-        var x0 = pad, y0 = pad, w = Math.max(1, cw), h = Math.max(1, ch), f = attached ? Math.max(0, flare) : 0;
-        var c = Sq.corners(w, h, attached ? 0 : rTL, attached ? 0 : rTR, rBR, rBL, smoothing, x0, y0);
-        if (!attached)
-            return sample(c[0], 12).concat(sample(c[1], 12), sample(c[2], 12), sample(c[3], 12));
-        var below = q => Qt.point(q.x, Math.max(q.y, y0 + f));
-        return arc(x0 - f, y0 + f, f, -90, 0, 9).concat(sample(c[3].slice().reverse(), 15).map(below),
-                  sample(c[2].slice().reverse(), 15).map(below), arc(x0 + w + f, y0 + f, f, 180, 270, 9));
-    }
-    function mat(k) {
-        var q = pts.slice(k * 8, k * 8 + 8);
-        return Qt.matrix4x4(q[0].x, q[2].x, q[4].x, q[6].x,
-                            q[0].y, q[2].y, q[4].y, q[6].y,
-                            q[1].x, q[3].x, q[5].x, q[7].x,
-                            q[1].y, q[3].y, q[5].y, q[7].y);
-    }
-
+    // Analytic G2 squircle + flare SDF in PkGlow.frag: zero JS path/matrix allocations per morph frame
     Loader {
         anchors.fill: parent
         active: glow.visible
@@ -93,12 +68,8 @@ Item {
             property real count: Math.max(1, Math.min(4, glow.colors.length))
             property size size: Qt.size(width, height)
             property vector4d box: Qt.vector4d(glow.pad, glow.pad, glow.pad + glow.cw, glow.pad + glow.ch)
-            property matrix4x4 m0: glow.mat(0)
-            property matrix4x4 m1: glow.mat(1)
-            property matrix4x4 m2: glow.mat(2)
-            property matrix4x4 m3: glow.mat(3)
-            property matrix4x4 m4: glow.mat(4)
-            property matrix4x4 m5: glow.mat(5)
+            property vector4d radii: Qt.vector4d(glow.rTL, glow.rTR, glow.rBR, glow.rBL)
+            property real smoothing: glow.smoothing
             property color c0: glow.c0
             property color c1: glow.c1
             property color c2: glow.c2

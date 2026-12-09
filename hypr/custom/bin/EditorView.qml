@@ -211,7 +211,8 @@ Item {
                     background: null
                     leftPadding: 0; rightPadding: 8; topPadding: 0; bottomPadding: 40
                     color: view.t.fg
-                    selectionColor: view.t.selection; selectedTextColor: view.t.fg
+                    selectionColor: view.t.selectionAccent; selectedTextColor: view.t.fg
+                    cursorDelegate: Rectangle { width: 1.8; color: view.t.accentSubtle; visible: ta.cursorVisible }
                     selectByMouse: true; persistentSelection: true
                     textFormat: TextEdit.PlainText
                     wrapMode: view.wrap ? TextEdit.Wrap : TextEdit.NoWrap

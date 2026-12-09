@@ -151,7 +151,7 @@ FocusScope {
                         PkIcon { sys: view.sys; visible: person.muted && !person.deafened; name: "microphone-slash"; size: view.t.iSm
                                  color: person.serverMute ? view.t.accent : view.t.muted }
                         PkIcon { sys: view.sys; visible: person.deafened; name: "speaker-slash"; size: view.t.iSm; color: view.t.muted }
-                        PkIcon { sys: view.sys; visible: !person.me; name: person.open ? "caret-up" : "caret-down"; size: 13; active: rowMa.containsMouse
+                        PkIcon { sys: view.sys; visible: !person.me; name: person.open ? "caret-up" : "caret-down"; size: 14; active: rowMa.containsMouse
                                  color: person.open || rowMa.containsMouse ? view.t.fg : view.t.faint }
                     }
 

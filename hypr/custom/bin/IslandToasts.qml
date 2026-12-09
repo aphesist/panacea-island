@@ -12,6 +12,12 @@ Item {
     property var sys
     readonly property var t: sys.pk
     readonly property bool blocked: sys.recPickActive || sys.voxActive
+    // the island's width for each pill (SYSTEM.md 2.1, 3.3): the shell sizes the island from these
+    readonly property real pillH: sys.pillH
+    readonly property real labelX: t.pillPad(pillH, 22) + 22 + 8        // 38 (39 floating)
+    readonly property real btWidth: btLine.natW
+    readonly property real wifiWidth: wifiLine.natW
+    readonly property real acWidth: 240
     property real rTL: 0   // the capsule's corners, for the charging light
     property real rTR: 0
     property real rBL: 0
@@ -33,8 +39,10 @@ Item {
     // icon, a caption over a name, then (optional) something on the right
     // ---- Bluetooth device connected / disconnected / low battery
     PkToastLine {
+        id: btLine
         sys: tt.sys
         visible: tt.sys.btToastActive && !tt.blocked
+        trailOn: btRing.visible
         readonly property string kind: tt.sys.btToastType
         icon: tt.sys.btToastDisconnected ? "bluetooth-slash"
             : kind === "earbuds" ? "headphones" : kind === "mouse" ? "mouse"
@@ -47,6 +55,7 @@ Item {
                : tt.sys.btToastDisconnected ? "Disconnected" : "Connected"
         name: tt.sys.btToastName
         PkRing {
+            id: btRing
             sys: tt.sys
             visible: !tt.sys.btToastDisconnected && tt.sys.btConnectedBattery >= 0
             active: tt.sys.btToastActive
@@ -64,15 +73,9 @@ Item {
         icon: tt.sys.wifiToastDisconnected ? "wifi-slash" : q > 66 ? "wifi-high" : q > 33 ? "wifi-medium" : "wifi-low"
         iconFilled: !tt.sys.wifiToastDisconnected
         bad: tt.sys.wifiToastDisconnected
-        caption: tt.sys.wifiToastDisconnected ? "Disconnected" : "Connected"
+        caption: tt.sys.wifiToastDisconnected ? "Disconnected" : q >= 0 && q <= 33 ? "Weak signal" : "Connected"
         name: tt.sys.wifiToastSsid
-        PkRing {
-            sys: tt.sys
-            visible: !tt.sys.wifiToastDisconnected && wifiLine.q >= 0
-            active: tt.sys.wifiToastActive
-            level: Math.max(0, wifiLine.q) / 100
-            low: wifiLine.q >= 0 && wifiLine.q <= 25
-        }
+        // no ring: the level glyph shows the signal (SYSTEM.md 5)
     }
 
     // ---- charger plugged in / battery low (15 %): a liquid light fills the pill (ui/PkCharge.qml), the
@@ -88,28 +91,29 @@ Item {
         closed: tt.rTL > 0.5
         deepC: tt.t.chargeDeep; brightC: tt.t.chargeBright   // system accent (white in Monochrome)
     }
-    RowLayout {
+    Item {
         id: chargeRow
         readonly property bool low: tt.sys.acToastKind === "lowbatt"
         readonly property int pct: low ? tt.sys.batteryPct : Math.round(Math.min(charge.fill / charge.target, 1) * tt.sys.batteryPct)
         onVisibleChanged: if (visible && !tt.sys.noMotion) pop.restart()
-        anchors.centerIn: parent
-        spacing: tt.t.s2
+        anchors.fill: parent
         visible: tt.sys.acToastActive && !tt.blocked && !tt.critShown
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: tt.t.dFast } }
-        PkIcon { id: bolt; sys: tt.sys; Layout.alignment: Qt.AlignVCenter; filled: true; size: tt.t.iMd
-                 name: parent.low ? "battery-warning" : "lightning"
-                 color: parent.low ? tt.t.accentText : tt.t.fg
+        // lead: the 20 icon centred on the cap; label on x = 38; the % trailing at W - 16 (compact-pill grammar)
+        PkIcon { id: bolt; sys: tt.sys; filled: true; size: tt.t.iMd
+                 x: tt.t.pillPad(tt.pillH, size); anchors.verticalCenter: parent.verticalCenter
+                 name: chargeRow.low ? "battery-warning" : "lightning"
+                 color: chargeRow.low ? tt.t.accentText : tt.t.fg
                  NumberAnimation { id: pop; target: bolt; property: "scale"; from: 0.2; to: 1; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
-        Text { Layout.alignment: Qt.AlignVCenter
-               text: parent.low ? "Low battery" : "Charging"
-               color: parent.low ? tt.t.accentText : tt.t.fg
-               font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.DemiBold } }
-        Text { Layout.alignment: Qt.AlignVCenter
+        Text { x: tt.labelX; anchors.verticalCenter: parent.verticalCenter
+               text: chargeRow.low ? "Low battery" : "Charging"
+               color: chargeRow.low ? tt.t.accentText : tt.t.fg
+               font { family: tt.t.font; pixelSize: tt.t.tLabel; weight: Font.Bold } }
+        Text { x: parent.width - tt.t.s4 - implicitWidth; anchors.verticalCenter: parent.verticalCenter
                text: chargeRow.pct + "%"
-               color: parent.low ? tt.t.accentText : tt.t.fg
-               font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.DemiBold } }
+               color: chargeRow.low ? tt.t.accentText : tt.t.fg
+               font { family: tt.t.font; pixelSize: tt.t.tLabel; weight: Font.Bold; features: { "tnum": 1 } } }
     }
 
     // ---- critical battery (build 7): at 5 % on battery, once per discharge. It rides on the
@@ -162,10 +166,10 @@ Item {
             x: tt.t.pillPad(crit.height, size); anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-            anchors.left: critIcon.right; anchors.leftMargin: tt.t.s2; anchors.verticalCenter: parent.verticalCenter
-            text: tt.sys.batteryPct + "% battery"
-            color: tt.t.fg
-            font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.DemiBold }
+            x: tt.labelX; anchors.verticalCenter: parent.verticalCenter
+            text: "Battery " + tt.sys.batteryPct + "%"
+            color: tt.t.accentText   // same grammar as the 15 % low-battery pill (SYSTEM.md 4)
+            font { family: tt.t.font; pixelSize: tt.t.tLabel; weight: Font.Bold }
         }
         // the one white action; its round end runs with the pill's (pillPad mirrored for a pill)
         Rectangle {
@@ -191,63 +195,57 @@ Item {
     property bool osdHooked: false
     readonly property bool osdOn: osdHooked && tt.sys.osdActive && !tt.blocked && !tt.sys.toastActive
                                   && !tt.sys.btToastActive && !tt.sys.wifiToastActive && !tt.sys.acToastActive
-    readonly property real osdWidth: tt.sys.osdKind === "night" ? nightRow.implicitWidth : osdRow.implicitWidth
-    RowLayout {
+    // SYSTEM.md 3.3: the OSD pill is labelX + 150 + 12 + 40 + 16 wide (256 notch, 258 floating), everything on the axis grid
+    readonly property real osdWidth: Math.round((labelX + 150 + 12 + 40 + 16) / 2) * 2
+    Item {
         id: osdRow
-        anchors.centerIn: parent
-        spacing: 12
+        anchors.fill: parent
         visible: tt.osdOn && tt.sys.osdKind !== "night"
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: tt.t.dFast } }
         readonly property string k: tt.sys.osdKind
-        Item {
-            Layout.preferredWidth: 22; Layout.preferredHeight: 22; Layout.alignment: Qt.AlignVCenter
-            PkIcon {
-                // one family (Fluent Regular, the pill's 20 px), the glyph follows the level:
-                // speaker 0 / 1 / 2 waves, a small-rayed sun up to half, the full sun above
-                sys: tt.sys; anchors.centerIn: parent; size: tt.t.iMd; filled: true   // owner: status icons with no selected state are filled
-                readonly property real v: tt.sys.osdValue
-                color: tt.sys.osdMuted ? tt.t.muted : tt.t.fg
-                name: osdRow.k === "mic" ? (tt.sys.osdMuted ? "microphone-slash" : "microphone")
-                    : osdRow.k === "bright" ? (v > 0.5 ? "sun-full" : "sun-low")
-                    : tt.sys.osdMuted ? "speaker-x" : v < 0.01 ? "speaker-none" : v <= 0.5 ? "speaker-low" : "speaker-high"
-            }
+        PkIcon {
+            // one family (Fluent Regular, the pill's 20 px), the glyph follows the level:
+            // speaker 0 / 1 / 2 waves, a small-rayed sun up to half, the full sun above
+            sys: tt.sys; x: tt.t.pillPad(tt.pillH, size); anchors.verticalCenter: parent.verticalCenter
+            size: tt.t.iMd; filled: true   // owner: status icons with no selected state are filled
+            readonly property real v: tt.sys.osdValue
+            color: tt.sys.osdMuted ? tt.t.muted : tt.t.fg
+            name: osdRow.k === "mic" ? (tt.sys.osdMuted ? "microphone-slash" : "microphone")
+                : osdRow.k === "bright" ? (v > 0.5 ? "sun-full" : "sun-low")
+                : tt.sys.osdMuted ? "speaker-x" : v < 0.01 ? "speaker-none" : v <= 0.5 ? "speaker-low" : "speaker-high"
         }
-        Rectangle {
-            Layout.preferredWidth: 150; Layout.preferredHeight: 6; Layout.alignment: Qt.AlignVCenter
+        Rectangle {   // the 150 x 6 track, starting on the label column (x = 38)
+            x: tt.labelX; width: 150; height: 6; anchors.verticalCenter: parent.verticalCenter
             radius: 3; color: tt.t.track
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, tt.sys.osdValue)); height: parent.height; radius: 3
-                color: tt.sys.osdMuted ? tt.t.faint : tt.t.on
+                color: tt.sys.osdMuted ? tt.t.faint : tt.t.accentFullOn
                 Behavior on width { NumberAnimation { duration: tt.t.dFast; easing.type: Easing.BezierSpline; easing.bezierCurve: PkMotion.curve } }
                 Behavior on color { ColorAnimation { duration: tt.t.dFast } }
             }
         }
-        Text {
-            Layout.preferredWidth: osdNum.width; Layout.alignment: Qt.AlignVCenter
+        Text {   // the value is the state: 12 Bold, a 40 wide box, right edge at W - 16
+            x: parent.width - tt.t.s4 - 40; width: 40; anchors.verticalCenter: parent.verticalCenter
             horizontalAlignment: Text.AlignRight
             text: tt.sys.osdMuted ? "—" : Math.round(tt.sys.osdValue * 100) + "%"
             color: tt.t.fg
-            font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.Bold }
+            font { family: tt.t.font; pixelSize: tt.t.tLabel; weight: Font.Bold; features: { "tnum": 1 } }
         }
-        TextMetrics { id: osdNum; font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.Bold } text: "100%" }
     }
-    RowLayout {
+    Item {
         id: nightRow
-        anchors.centerIn: parent
-        spacing: 11
+        anchors.fill: parent
         visible: tt.osdOn && tt.sys.osdKind === "night"
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: tt.t.dFast } }
-        Item {
-            Layout.preferredWidth: 22; Layout.preferredHeight: 22; Layout.alignment: Qt.AlignVCenter
-            PkIcon { sys: tt.sys; anchors.centerIn: parent; size: tt.t.iMd; filled: true; name: "moon"; color: tt.t.fg }
-        }
+        PkIcon { sys: tt.sys; x: tt.t.pillPad(tt.pillH, size); anchors.verticalCenter: parent.verticalCenter
+                 size: tt.t.iMd; filled: true; name: "moon"; color: tt.t.fg }
         Text {
-            Layout.alignment: Qt.AlignVCenter
+            x: tt.labelX; anchors.verticalCenter: parent.verticalCenter
             text: tt.sys.osdValue > 0.5 ? "Night light on" : "Night light off"
             color: tt.t.fg
-            font { family: tt.t.font; pixelSize: tt.t.tEmph; weight: Font.Bold }
+            font { family: tt.t.font; pixelSize: tt.t.tLabel; weight: Font.Bold }
         }
     }
 }

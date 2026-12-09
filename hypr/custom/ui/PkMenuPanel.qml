@@ -2,8 +2,8 @@
 import QtQuick
 
 // Panacea kit - the pop-up menu surface every menu shares (PkMenuSelect, PkMenu; DESIGN.md
-// "Choices", BUILD-SPEC "POP-UP MENUS"): `raised`, G2 (PkSquircle), rows (PkMenuRow) 6 in with r8
-// and their content on the 12 padding; the current item = thick check + bold, the hover pill
+// "Choices", BUILD-SPEC "POP-UP MENUS"): `raised`, G2 (PkSquircle), rows (PkMenuRow) 6 in with r16
+// and their content on 10 from the panel edge (6 pad + 4 row edge); the current item = thick check + bold, the hover pill
 // only under the pointer (or the keys), a press adds nothing. Drawn in the window's own scene:
 // the consumer sets `parent` to the window's contentItem and `host` to itself.
 //
@@ -30,9 +30,9 @@ PkSquircle {
     property bool cornered: false        // snapped into an island corner
     property real cornerR: t.rIsland
     property bool typeAhead: true
-    readonly property int pad: 6
+    readonly property int pad: t.rowInset
     readonly property int sepH: 9
-    readonly property int textX: 6 + lead + (anyIcon ? 26 : 0)   // a row's text, from the row's x
+    readonly property int textX: 4 + lead + (anyIcon ? 26 : 0)   // a row's text, from the row's x
     readonly property bool anyIcon: { for (var i = 0; i < items.length; i++) if (items[i] && items[i].icon) return true; return false; }
     readonly property int nAll: items.length
     signal chosen(int index, string id)

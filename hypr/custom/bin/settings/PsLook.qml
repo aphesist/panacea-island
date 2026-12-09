@@ -14,7 +14,7 @@ ColumnLayout {
     property string show: "claude"       // whose glow the miniature shows
     readonly property var glowColours: ({ claude: ["#d97757", "#ffb089", "#c4502c"], vpn: ["#ffffff"], agents: ["#4cc2ff", "#a06bff", "#ff6fae", "#ffd166"] })
     property bool beat: false
-    Timer { interval: 1700; running: true; repeat: true; onTriggered: page.beat = !page.beat }
+    Timer { interval: 1700; running: page.visible && !page.sys.noMotion; repeat: true; onTriggered: page.beat = !page.beat }
 
     PsColour { sys: page.sys }
 

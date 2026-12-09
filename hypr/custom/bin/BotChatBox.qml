@@ -44,7 +44,7 @@ PkSquircle {
             Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: height / 2
             color: voxDropMa.containsMouse ? ch.t.hover : ch.t.veil(0)   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Behavior on color { ColorAnimation { duration: ch.t.dFast } }
-            PkIcon { sys: ch.sys; anchors.centerIn: parent; size: 18; name: "x"; active: voxDropMa.containsMouse
+            PkIcon { sys: ch.sys; anchors.centerIn: parent; size: ch.t.iMd; name: "x"; active: voxDropMa.containsMouse
                      color: voxDropMa.containsMouse ? ch.t.fg : ch.t.muted }
             MouseArea { id: voxDropMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: ch.sys.voxRun("cancel", "") }
@@ -72,7 +72,8 @@ PkSquircle {
                 TextEdit {
                     id: input; focus: true; width: inputScroll.width; y: Math.max(0, (inputScroll.height - contentHeight) / 2); height: contentHeight
                     color: marks.needed ? "transparent" : ch.sys.colFg; font { family: ch.sys.fontBody; pixelSize: 13 }
-                    cursorDelegate: Rectangle { width: 1.5; color: ch.sys.colFg; visible: input.cursorVisible }
+                    cursorDelegate: Rectangle { width: 1.5; color: ch.t.accentSubtle; visible: input.cursorVisible }
+                    selectionColor: ch.t.selectionAccent; selectedTextColor: ch.sys.colFg
                     wrapMode: TextEdit.Wrap; selectByMouse: true
                     onCursorRectangleChanged: {
                         if (cursorRectangle.y + cursorRectangle.height > inputScroll.contentY + inputScroll.height) inputScroll.contentY = cursorRectangle.y + cursorRectangle.height - inputScroll.height;
@@ -97,7 +98,7 @@ PkSquircle {
             color: rec ? (micMa.containsMouse ? Qt.darker(ch.t.on, 1.08) : ch.t.on)
                        : (micMa.containsMouse ? ch.t.hover : ch.t.veil(0))   // hover wash (BUILD-SPEC "HOVER vs SELECTED")
             Behavior on color { ColorAnimation { duration: ch.t.dFast } }
-            PkIcon { sys: ch.sys; anchors.centerIn: parent; size: 18
+            PkIcon { sys: ch.sys; anchors.centerIn: parent; size: ch.t.iMd
                      name: parent.rec || parent.wait ? "check" : "microphone"; active: parent.rec || micMa.containsMouse
                      color: parent.rec ? ch.t.onInk : micMa.containsMouse ? ch.t.fg : ch.t.muted
                      opacity: parent.wait ? 0.45 : 1 }

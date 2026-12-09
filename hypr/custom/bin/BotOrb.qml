@@ -61,7 +61,10 @@ Item {
     // ---- the Grok Bot avatar's engine (BotOrbGrok.js), for every shape and colour -----------------------------------
     // `grammar: true` plays the avatar of the real Grok Bot app: a sphere with two eye capsules on it, the app's own
     // keyframed clips, its expression machine (eye shapes, lids, blinks) and its state table, driven by `reaction`
-    // (idle = the still home pose, thinking = the typing-dots morph, working, answering, done). The body is the
+    // (idle = the still home pose, working = the working clips, answering, done). Each reaction is that state's
+    // clip bag, and the engine shuffles it. "thinking" (the chat line) picks one beat at random and moves on:
+    // reading, inspecting, curious, searching, scanning, or the dots. The approval card stays on its own bag.
+    // The body is the
     // shape's own rest body (so any shape works) moved by the engine's offset / squash / zoom; the eyes are drawn on a
     // sphere of the shape's equal-area radius. On top of the scheduler there are callable states (the vocabulary):
     //   orb.play("reading") / play("spin", { dir: "up" }) / mood("happy") / blink() / spin("left");  orb.vocabulary lists them.
@@ -69,8 +72,11 @@ Item {
     property bool grammar: false
     property bool _gLoaded: Gk.ready()                // the engine's private clip data is in (GrokData.qml); without it the grammar stays off
     readonly property bool _gOn: grammar && _gLoaded
+    // GrokData emits ready() from Component.onCompleted, which is before Loader.onLoaded connects.
+    // The first mark used to miss it and stay on the procedural face forever. Ask after the load too.
+    function _gDataIn() { if (Gk.ready()) _gLoaded = true; }
     Loader { active: orb.grammar && !orb._gLoaded; source: "GrokData.qml"
-             onLoaded: item.ready.connect(function () { orb._gLoaded = true; }) }
+             onLoaded: { if (Gk.ready()) orb._gDataIn(); else item.ready.connect(orb._gDataIn); } }
     property real eyeWide: 1.0
     property bool idleBlink: true                  // a blink every 2.8-6.5 s at rest (the app's own blink timer)
     readonly property var vocabulary: Gk.VOCAB
@@ -80,6 +86,10 @@ Item {
     property var _gPaths: []                       // the eyes on screen (SVG paths in px)
     property bool _gManual: false
     property string _gSeen: ""
+    property string _gBeat: ""
+    property real _gBeatHold: 0
+    property real _gBeatUntil: 0
+    property bool _gBodyReady: false
     property real _gBlinkAt: 3
     property real _gSpinMix: 0                     // 1 while orb2's bot-change spin plays (its recorded eyes show then)
     readonly property real _gMorphZoom: _gfr ? _gfr.morph.zoom : 1
@@ -95,22 +105,61 @@ Item {
         m.ke = Math.min(m.kk, 1.1 * rmin);               // the eye sphere: inside a star's or cloud's notches
         return m;
     }
-    function _gEnsure() { if (!_ge && _gOn) { _ge = Gk.Engine({ state: _gState(reaction), seed: 7, compact: size < 48 || small }); _gSeen = reaction; } }
+    function _gEnsure() {
+        if (!_ge && _gOn) {
+            _ge = Gk.Engine({ state: _gState(reaction), seed: 7, compact: size < 48 || small });
+            _gSeen = reaction;
+        }
+    }
     function _gState(r) {
-        return ({ idle: "rest", listening: "listening", thinking: "thinking", working: "working", compute: "working", speaking: "streaming",
+        // thinking is not this table: _gThinkPick owns it. working stays the shuffled bag (the approval card).
+        return ({ idle: "rest", listening: "listening", thinking: "working", working: "working", compute: "working", speaking: "streaming",
                   needs: "blocked", done: "finished", error: "failed", sleeping: "sleeping" })[r] || "rest";
+    }
+    function _gThinkDue() {
+        if (!_gManual) return true;
+        if (_clock < _gBeatHold) return false;                 // a failed pick retries, it does not spin every frame
+        return _clock >= _gBeatUntil;                          // leave before the clip wraps, so the next beat can bridge
+    }
+    // one random beat, never the same twice in a row. reading = side to side, inspecting = the bounce,
+    // curious and searching = the big eyes, scanning = the look-around, dots = the morph.
+    // durations sit under the clip length: play() bridges from the live pose. waiting for the clip to
+    // finish lets it snap back to its first frame, which is the hard cut.
+    function _gThinkPick() {
+        var beats = ["reading", "inspecting", "curious", "searching", "scanning", "dots"];
+        var n = beats.length, i = Math.floor(_rand() * n);
+        if (beats[i] === _gBeat) i = (i + 1 + Math.floor(_rand() * (n - 1))) % n;
+        var pick = beats[i];
+        // leave well before the clip ends. the bridge itself uses the first part of this time,
+        // and a one-shot holds its last frame instead of jumping back to the first.
+        var dur = { reading: 4.0, inspecting: 3.8, curious: 6.8, searching: 3.0, scanning: 4.0, dots: 2.6 };
+        // the recorded clips whip (reading's roll snaps back, curious dumps a frame).
+        // soften chases that rotation, and slows the dots morph, on this mark only.
+        _ge.soften(true);
+        if (pick === "dots") _ge.setState("thinking");
+        else _ge.play(pick, { loop: false, bridge: 0.75 });
+        _gBeat = pick; _gManual = true; _gBeatHold = _clock + 0.4; _gBeatUntil = _clock + dur[pick];
     }
     // the callable states
     function play(name, opts) { _gEnsure(); if (!_ge) return false; _gManual = true; return _ge.play(name, opts || {}); }
     function spin(dir) { return play("spin", { dir: dir || "right" }); }
     function mood(m) { _gEnsure(); if (_ge) _ge.mood(m); }
     function blink() { _gEnsure(); if (_ge) _ge.blink(); }
-    function release() { _gEnsure(); if (!_ge) return; _ge.mood(null); _gManual = false; _ge.setState(_gState(reaction)); }
+    function release() {
+        _gEnsure(); if (!_ge) return; _ge.mood(null); _gManual = false;
+        _ge.setState(_gState(reaction));
+    }
     function _gTick(dt) {
         _gEnsure();
-        if (reaction !== _gSeen) { _gSeen = reaction; _gManual = false; _ge.mood(null); _ge.setState(_gState(reaction)); }
+        if (!_ge) return;
+        if (!_gBodyReady) { _gBodyReady = true; if (_want() !== _shown) reactLater.restart(); }   // drop the procedural clip once
+        if (reaction !== _gSeen) {
+            _gSeen = reaction; _gManual = false; _ge.mood(null);
+            if (reaction !== "thinking") _ge.setState(_gState(reaction));
+        }
         if (idleBlink && !_gManual && _ge.state === "rest" && _clock >= _gBlinkAt) { _ge.blink(); _gBlinkAt = _clock + 2.8 + 3.7 * _rand(); }
         _ge.advance(dt);
+        if (reaction === "thinking" && _gThinkDue()) _gThinkPick();   // after advance, so a finished beat is replaced before it is drawn
         _gfr = _ge.frame();
         _gPaths = Gk.eyePaths(_gfr, size / _unit * _gm.ke * eyeWide);
         _gSpinMix += ((_spin ? 1 : 0) - _gSpinMix) * Math.min(1, dt * 14);
@@ -850,6 +899,11 @@ Item {
         x: -orb.width * 0.1; y: -orb.height * 0.1; width: orb.width * 1.2; height: orb.height * 1.2
         layer.enabled: orb.width > 0
         layer.smooth: true
+        // the grammar face is a few pixels across in the chat. Draw it at 2x and scale down, same as PkIcon,
+        // so a spin's edge does not crawl. An empty texture size keeps the default for every other orb.
+        layer.textureSize: orb._gOn
+            ? Qt.size(Math.max(1, width * Screen.devicePixelRatio * 2), Math.max(1, height * Screen.devicePixelRatio * 2))
+            : Qt.size(0, 0)
         Item {
         x: canvas.width / 2; y: canvas.height / 2
         Item {                                          // the morph's zoom (the typing dots grow the whole mark)

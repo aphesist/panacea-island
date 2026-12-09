@@ -2,7 +2,8 @@ import QtQuick
 
 // Panacea kit - a pill button. primary: white (the one main action on a screen);
 // secondary: a grey veil; ghost: bare text, the hover wash + white under the pointer; danger: red (confirming something
-// destructive). Optional icon (Phosphor name). small: 28 high.
+// destructive). Optional icon (Fluent name). Height ladder (SYSTEM.md 3.1): 34 standalone, small 30 (in a card), pill 26 (inside a
+// compact pill, h - 12). Side padding 14, icon 16 (14 when small / pill) + 6 gap.
 Rectangle {
     id: b
     property var sys
@@ -12,10 +13,11 @@ Rectangle {
     property url image: ""            // an image instead of an icon (e.g. the Claude logo)
     property string kind: "secondary"
     property bool small: false
+    property bool pill: false         // inside a compact pill (38): 26 high, concentric at d 6
     property bool enabled: true
     signal clicked()
-    implicitHeight: small ? 28 : 34
-    implicitWidth: row.implicitWidth + (small ? 22 : 30)
+    implicitHeight: pill ? 26 : small ? 30 : 34
+    implicitWidth: row.implicitWidth + 28
     radius: height / 2
     opacity: enabled ? 1 : 0.4
     readonly property color ink: kind === "primary" ? t.onInk : kind === "ghost" && !ma.containsMouse ? t.soft : t.fg
@@ -31,11 +33,11 @@ Rectangle {
         id: row
         anchors.centerIn: parent; spacing: 6
         PkIcon { sys: b.sys; visible: b.icon !== "" && b.image == ""; name: b.icon; filled: true
-                 size: b.small ? 14 : 16; color: b.ink; anchors.verticalCenter: parent.verticalCenter }
-        Image { visible: b.image != ""; source: b.image; width: b.small ? 13 : 15; height: width
+                 size: b.small || b.pill ? b.t.iXs : b.t.iSm; color: b.ink; anchors.verticalCenter: parent.verticalCenter }
+        Image { visible: b.image != ""; source: b.image; width: b.small || b.pill ? b.t.iXs : b.t.iSm; height: width
                 sourceSize: Qt.size(60, 60); smooth: true; mipmap: true; anchors.verticalCenter: parent.verticalCenter }
         PkText { sys: b.sys; visible: b.text !== ""; text: b.text; color: b.ink; anchors.verticalCenter: parent.verticalCenter
-                 font.pixelSize: b.small ? b.t.tCaption : b.t.tLabel; font.weight: Font.DemiBold }
+                 font.pixelSize: b.t.tLabel; font.weight: Font.DemiBold }
     }
     MouseArea { id: ma; anchors.fill: parent; enabled: b.enabled; hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }

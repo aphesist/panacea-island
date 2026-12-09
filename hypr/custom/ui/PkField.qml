@@ -1,7 +1,7 @@
 import QtQuick
 
 // Panacea kit - a text field: a pill like PkSearch without the glass. `password` hides the text.
-// Side rule: it spans to the 12 inset; its text starts on the content edge (12 in = 24 from the island).
+// Side rule: it spans to the 10 inset; its text starts on the content edge (10 in = 20 from the island).
 Rectangle {
     id: fd
     property var sys
@@ -10,7 +10,7 @@ Rectangle {
     property alias input: input
     property string placeholder: ""
     property bool password: false
-    property bool tinted: false   // Settings: focus ring + selection take the system accent
+    property bool tinted: true    // focus ring + selection take the system accent
     signal accepted()
     implicitHeight: 38; implicitWidth: 240
     radius: height / 2

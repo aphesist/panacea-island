@@ -18,19 +18,19 @@ QtObject {
     function concentric(outer, inset) { return Math.max(6, outer - inset); }   // anything else: r = outer - inset
     readonly property real smooth: 0.6                              // PkSquircle corner smoothing (clothoid G2)
 
-    // ---- the side rule (BUILD-SPEC "UNIVERSAL ISLAND SIDE RULE", DESIGN "The side rule"): nothing
-    // hugs the island side. Content (icons, titles, section labels, subtitles, toggles, trailing
-    // text) sits on island side + inset + 12 = 24, mirrored on the right; surfaces (tiles, fields,
-    // hover wash, menus, white main-action pills) reach out to the 12 inset and pad 12 inside, so
-    // their own content lands back on 24. Rows: icon column at 24, text column at 56.
-    readonly property int contentInset: 2 * inset                   // island side -> content edge (24)
+    // ---- the side rule (SYSTEM.md 1.3): nothing hugs the island side. Content (titles, section labels,
+    // subtitles, toggles, trailing text) sits on island side + inset + 10 = 20, mirrored on the right;
+    // surfaces (tiles, fields, hover wash, menus) reach out to the 10 inset and pad 10 inside, so their
+    // own content lands back on 20. Rows: icon on the lead axis (centre x 28), text column at 56.
+    readonly property int contentInset: 2 * inset                   // island side -> content edge (20)
     readonly property int side: contentInset - inset                // the same edge inside a page / surface (pages sit at the inset): 10
     readonly property int textCol: 56                               // island side -> a row's text column
-    readonly property int rowText: textCol - contentInset           // icon column -> text column (32: a 20 px icon + 12)
-    // compact pill (the collapsed island's toasts and prompts, ~38 high): the lead icon sits under
-    // the pill's round end, its centre a touch inside the end cap's centre (h / 2), so it reads
-    // centred in the cap and never hugs the side; trailing action text mirrored.
-    function pillPad(h, icon) { return Math.round(h / 2 - icon / 2 + 3); }
+    readonly property int rowText: textCol - contentInset           // lead axis edge -> text column (36)
+    // compact pill (SYSTEM.md 2.1): an icon of size `icon` is centred on the end cap's centre (x = h / 2):
+    // its box starts at h / 2 - icon / 2 (20 -> 9, the 22 slot -> 8, a 26 ring or art -> 6; floating h 40: 10 / 9 / 7).
+    function pillPad(h, icon) { return Math.round(h / 2 - icon / 2); }
+    // the older inset (cap centre + 3) that BotsPill, the split halves and MpvBar still lay out on (not the compact-pill grammar)
+    function sidePad(h, icon) { return Math.round(h / 2 - icon / 2 + 3); }
 
     // ---- colour: black, white, greys, one red
     readonly property color fg: "#ffffff"
@@ -80,8 +80,8 @@ QtObject {
     property real blendFull: levelIndex >= 2 ? 1 : 0
     Behavior on blendSub { NumberAnimation { duration: t.still ? 0 : 280; easing.type: Easing.OutCubic } }
     Behavior on blendFull { NumberAnimation { duration: t.still ? 0 : 280; easing.type: Easing.OutCubic } }
-    readonly property PkColorTween accTween: PkColorTween { to: t.prefs.adapter.accentColor; duration: t.still ? 0 : 280 }
-    readonly property PkColorTween hlTween: PkColorTween { to: t.prefs.adapter.highlightColor; duration: t.still ? 0 : 280 }
+    readonly property PkColorTween accTween: PkColorTween { to: t.prefs.adapter.accentColor; live: t.prefs.ready; duration: t.still ? 0 : 280 }
+    readonly property PkColorTween hlTween: PkColorTween { to: t.prefs.adapter.highlightColor; live: t.prefs.ready; duration: t.still ? 0 : 280 }
     readonly property color sysAccent: accTween.shown          // the chosen colour itself (swatches, previews)
     readonly property color sysHighlight: hlTween.shown
     function mixc(a, b, k) { var r = Ok.blend(Qt.color(a), Qt.color(b), k); return Qt.rgba(r[0], r[1], r[2], 1); }
@@ -93,6 +93,8 @@ QtObject {
     readonly property color accentFull: mixc(fg, sysAccent, blendFull)
     readonly property color accentFullOn: mixc(on, sysAccent, blendFull)
     readonly property color selectionAccent: { var c = mixc("#ffffff", sysHighlight, blendSub); return Qt.rgba(c.r, c.g, c.b, 0.25 + 0.10 * blendSub); }
+    readonly property color codeAccent: mixc(fg, Qt.lighter(sysAccent, 1.24), blendSub)   // inline code & code blocks on black (white in Monochrome)
+    readonly property color accentFullInk: mixc(onInk, "#ffffff", blendFull)               // legible ink inside Full-accent filled controls (PkVSlider)
     readonly property color chargeDeep: mixc("#4a4a4a", Qt.darker(sysAccent, 2.0), blendSub)
     readonly property color chargeBright: mixc("#f4f4f4", Qt.lighter(sysAccent, 1.2), blendSub)
     // the plug-in glow round the island: a premium three-hue sweep around the accent (like the old green / teal / lime),
@@ -109,6 +111,7 @@ QtObject {
     readonly property int pad: inset           // the island's inset for pages (= inset, 10)
     readonly property int gap: Math.round(0.75 * inset)   // between cards in a grid (8)
     readonly property int groupGap: 16         // between groups
+    readonly property int rowInset: 6          // a row's inset inside a PkSection / menu panel (row wash r = concentric(rSurface, rowInset) = 16)
     readonly property int rowH: 44
     readonly property int rowH2: 52            // a row with a subtitle
 
@@ -135,11 +138,14 @@ QtObject {
     readonly property string iconFill: fillFont.status === FontLoader.Ready ? fillFont.name : "Phosphor-Fill"
     readonly property string iconReg: fluentRegFont.status === FontLoader.Ready ? fluentRegFont.name : "FluentSystemIcons-Regular"
     readonly property string iconFilled: fluentFillFont.status === FontLoader.Ready ? fluentFillFont.name : "FluentSystemIcons-Filled"
+    // PkCritter cells: 2 px in a pill, 3 px in a card
+    readonly property int critterPill: 2
+    readonly property int critterCard: 3
     readonly property int iXs: 14
-    readonly property int iSm: 17
+    readonly property int iSm: 16
     readonly property int iMd: 20
     readonly property int iLg: 24
-    readonly property int iXl: 30
+    readonly property int iXl: 28
 
     // ---- motion (follows Reduce motion)
     readonly property bool still: sys ? !!sys.noMotion : false

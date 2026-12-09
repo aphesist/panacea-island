@@ -10,7 +10,7 @@ ColumnLayout {
     spacing: 22
     function set(k, v) { sys.cfg[k] = v; sys.saveCfg(); }
     property int dots: 0
-    Timer { interval: 220; running: !page.sys.noMotion; repeat: true; onTriggered: page.dots = (page.dots + 1) % 16 }
+    Timer { interval: 220; running: page.visible && !page.sys.noMotion; repeat: true; onTriggered: page.dots = (page.dots + 1) % 16 }
 
     PsScreen {
         sys: page.sys

@@ -1,5 +1,8 @@
 # Panacea design system
 
+**Numbers live in `SYSTEM.md` (the design law: inset 10, radii 32 / 22 / 12, content edge 20, lead axis 28, text column 56, gap 8,
+icon ladder 16 / 20 / 24 / 28); this file describes the kit's components and how to use them. Where a number here ever differs, SYSTEM.md wins.**
+
 The island's look in one place. Tokens live in `PkTheme.qml`; the shell holds one instance as
 `sys.pk` (wired by portal-patch.py, which copies every `Pk*` file next to shell.qml). Every page
 builds from the `Pk*` components in this folder. If a page needs something the kit doesn't have,
@@ -35,13 +38,14 @@ shapes; no chrome, no outlines, no icons in circles.
   `smooth` 0.6 (corner smoothing).
 - Colour: `fg`, `soft` .7, `muted` .45, `faint` .28 (text); `on` / `onInk` / `onSub` (white state);
   surfaces and states (see "Colour" below); `track` .14, `dotOff` .14, `scrim`, `accent`, `accentText`.
-- Side rule: `contentInset` 24 (island side -> content), `side` (= inset, the same edge inside a page or a
-  surface, which already sit at the inset), `textCol` 56, `rowText` 32 (icon column -> text column),
-  `pillPad(h, icon)` (a compact pill's lead / trail padding). See "The side rule".
+- Side rule: `contentInset` 20 (island side -> content = 2 x inset), `side` (= inset 10, the same edge inside a page or a
+  surface, which already sit at the inset), `textCol` 56, `rowText` 36 (content edge -> text column),
+  `pillPad(h, icon)` = round(h / 2 - icon / 2) (a compact pill's lead / trail padding: the icon centre on the cap centre).
+  See "The side rule".
 - Spacing: `s1`..`s5` = 4 / 8 / 12 / 16 / 20; `pad` = `inset` 10 (page inset), `gap` 8
   (= round(0.75 × inset), between cards), `groupGap` 16 (between groups); rows `rowH` 44, `rowH2` 52.
 - Type: `tCaption` 11, `tLabel` 12, `tBody` 13, `tEmph` 14, `tTitle` 20, `tDisplay` 42.
-- Icons: `iXs` 14, `iSm` 17, `iMd` 20, `iLg` 24, `iXl` 30; fonts `iconReg` / `iconFilled` (Fluent),
+- Icons: `iXs` 14, `iSm` 16, `iMd` 20, `iLg` 24, `iXl` 28 (Fluent masters 16 / 20 / 24 / 28, SYSTEM.md 1.7 and O4); fonts `iconReg` / `iconFilled` (Fluent),
   `iconBold` / `iconFill` (Phosphor, brand marks only).
 - Motion: `dFast` 120 (hover, press, colour), `dBase` 200 (state), `dSlow` 320; shapes use
   `PkMorph` with `sys.animMs` (below). All of it follows Reduce motion (`still`).
@@ -109,8 +113,8 @@ squircle's own (`outlined: true`) so stroke and fill share one curve.
 
 ## Corners and insets
 
-1. One inset everywhere: **12 px** (`inset`) between any container's edge and the surfaces inside
-   it: the island's sides and bottom around every page (the shell lays pages out 12 px in; tab
+1. One inset everywhere: **10 px** (`inset`) between any container's edge and the surfaces inside
+   it: the island's sides and bottom around every page (the shell lays pages out 10 px in; tab
    pages start below the tab strip at 55), the chat's composer and boxes, the Bots stage, Settings
    (the detached island), cards inside a sheet. A page never adds its own side padding on top.
 2. Concentric: a surface's radius is its container's minus the inset. The island is `rIsland`
@@ -122,8 +126,8 @@ squircle's own (`outlined: true`) so stroke and fill share one curve.
 5. Gap between tiles/cards in a grid: `gap` = round(0.75 × inset) = **8**: visibly less than the
    edge inset, so a grid reads as one block inside the island. Between groups: `groupGap` 16.
 6. The Zen bar: idle it is the collapsed pill (field invisible, 5 px in, corner pillH / 2); hovered,
-   its 28 px field (r 14) sits one inset from the sides and bottom and the island's corner becomes
-   14 + 10 = 24 (concentric with its field; the open island is 32).
+   its field (a capsule) sits one inset from the sides and bottom and the island's corner follows it
+   concentrically (field radius + 10; the open island is 32).
 7. Continuous corners, one shape everywhere. The corner is Figma's / Apple's corner smoothing 60%
    (figma-squircle: edge, Bezier, 36 degree arc of radius r, Bezier, edge; starts `(1 + s) r` = 1.6 r from
    the vertex; checked against the figma-squircle package, max deviation 0.5 px at r 100). `PkSquircle`
@@ -141,48 +145,42 @@ squircle's own (`outlined: true`) so stroke and fill share one curve.
      the icon grid whenever an icon sits one inset inside a rounded surface. `PkShape.glsl` (the charging light's mask) draws the island's corner with the same
      curve (`figCorner`); Panacea's own views get PkSquircle through `bin/screens/mod_zcorners.py`.
    A surface that sits one inset inside a G2 container (the chat's composer in the island) sets
-   `outerInset: inset` (12): its corners are then the exact parallel curve 12 px inside the
-   container's corner of radius r + 12, so the gap stays 12 all round the corner (a plain r14 G2
-   corner starts 1.5 x 14 from its vertex, the container's 1.5 x 26 - 12 further out, and the gap
+   `outerInset: inset` (10): its corners are then the exact parallel curve 10 px inside the
+   container's corner of radius r + 10, so the gap stays 10 all round the corner (a plain G2
+   corner of the smaller radius starts earlier along the edge than the container's, and the gap
    swells there). An `outlined` hairline lies on the fill's own curve, half its width inside. Below r ≈ 8 G2 is invisible: dots, bars, small
    chips and pills stay plain `Rectangle`s (cheaper), as does anything that animates its height
    every frame inside a list.
 
 ## The side rule
 
-One content column for every island state (BUILD-SPEC "UNIVERSAL ISLAND SIDE RULE", owner
-feedback-r4 side-rule.png, subtitles-random.png, white-pill-edge.png, compact-pill-key.png). Nothing
-hugs the island side.
+One content column for every island state (SYSTEM.md 1.3 and 2). Nothing hugs the island side.
 
-- **Content edge = island side + inset 12 + 12 = 24**, mirrored: content ends on w - 24. Icons,
-  titles, section labels, page subtitles, toggles, trailing text, line numbers all sit inside it. It
-  is the x an icon has inside a Home tile (tile at 12 + its own 12 padding).
-- **Rows**: the icon column at 24 (20 px icon; a 24 px monogram / app icon fits it too), the text
-  column at **56** (`textCol`, `rowText` = 32 after the icon column). Rows without an icon start
-  their text on 24. A 36 px tile (a notification's app icon) sits at the 12 inset and its text at 56
-  (12 + 36 + 8).
-- **Section labels and subtitles** sit on 24 (the icons' x), never indented to the text column.
-- **Headers**: the back caret or a leading icon in the icon column, the title on 56 after one (else on
-  24), the subtitle under the title; the trailing control (toggle, icon button) on the title line,
-  its glyph ending on w - 24.
-- **Surfaces** (tiles, cards, fields, wells, menus, the hover wash of a flush row) reach out to the 12
-  inset and pad 12 inside, so their own content lands back on 24. A flush row's wash is `rSurface`
-  (14); rows inside a `PkSection` card are 6 in with `rControl` (8) and keep the same columns.
-- **White main-action pills** (Pair, Update all, Allow once, Open, Save...) reach **out** to the 12
-  inset: right edge on w - 12 and, in a bottom footer, bottom edge 12 from the island's bottom, so
-  their round end runs with the island's corner. Cancel / secondary actions are text buttons
-  (`PkTextButton`) to the left of it. Inside a card a pill keeps the card's 12 padding.
-- **Compact pills** (the collapsed island's states: toasts, prompts, mpv, the split halves, Bots):
-  the lead icon sits under the pill's round end, its centre 3 px inside the end cap's centre:
-  `pillPad(h, icon)` = round(h / 2 - icon / 2 + 3) (13 for an 18 px icon in a 38 px pill); trailing
-  action text mirrored. Once the pill grows into a card or page, the 24 rule applies.
+- **Content edge = island side + inset 10 + 10 = 20** (`contentInset`), mirrored: content ends on w - 20. Titles, section
+  labels, page subtitles, toggles, trailing text, line numbers all sit inside it. A 20 icon box spans 18..38 (its visible
+  edge ~20).
+- **Lead axis = 28** (inset + 36 / 2): the centre line of a 36 tile and of a 20 icon box. **Rows**: the icon at the axis, the
+  text column at **56** (`textCol`; after a 56 art: 76). Rows without an icon start their text on 20. A 36 tile (a
+  notification's app icon) sits at the 10 inset and its text at 56 (10 + 36 + 10).
+- **Section labels and subtitles** sit on 20, never indented to the text column.
+- **Headers**: the back caret or a leading icon on the axis, the title on 56 after one (else on 20), the subtitle under
+  the title; the trailing control (toggle, icon button) on the title line, its glyph ending on w - 20.
+- **Surfaces** (tiles, cards, fields, wells, menus, the hover wash of a flush row) reach out to the 10 inset and pad 10
+  inside, so their own content lands back on 20. A flush row's wash is `rSurface` (22); rows inside a `PkSection` card are
+  6 in (`rowInset`) with `concentric(22, 6)` = 16 and keep the same columns.
+- **White main-action pills** (Pair, Update all, Allow once, Open, Save...): concentric with the island's corner,
+  `d = R - h / 2` from the right and bottom edges (30 in R32: 17; 26 in a compact pill: 6). Cancel / secondary actions are
+  text buttons (`PkTextButton`) on the content edge x = 20.
+- **Compact pills** (the collapsed island's states: toasts, prompts, mpv, the split halves, Bots): the lead icon (20 in a 22
+  slot) is centred on the end cap's centre (x = h / 2): `pillPad(h, icon)` = round(h / 2 - icon / 2); trailing text ends
+  on W - 16, trailing round elements centre on W - h / 2. Once the pill grows into a card or page, the 20 rule applies.
 
-Built once in the kit: pages sit at the 12 inset (the shell), so inside a page the content edge is
-`pk.side` (12). `PkRow` (fixed icon column, `leadX` / `textX`; it finds a `pkShift` on its parent to
+Built once in the kit: pages sit at the 10 inset (the shell), so inside a page the content edge is
+`pk.side` (10). `PkRow` (fixed icon column, `leadX` / `textX`; it finds a `pkShift` on its parent to
 know it is inside a card), `PkHeader` (icon / caret column, trailing control on the title line,
 `trailPad`), `PkSection` / `PkFlatSection` (caption and note on the edge, the card at the inset),
-`PkField` / `PkSearch` (span to the inset; text / magnifier on 24, search text on 56), `PkTile`
-(icon and text at its 12 padding), `PkNotifCard` (text on 56), `SetCard` (12 padding). A page never
+`PkField` / `PkSearch` (span to the inset; text on 20, magnifier on the axis, search text on 56), `PkTile`
+(icon and text at its 10 padding), `PkNotifCard` (text on 56), `SetCard` (10 padding). A page never
 adds a side margin of its own beyond `pk.side` for bare content (a caption, a status line).
 
 ## Morphing
@@ -294,8 +292,8 @@ of two controls:
   the thick check (16, in a 22 px lead column) + a bold label, **no** pill; the hover pill (`hoverPill`:
   `hover` doesn't read on the raised grey) only under the pointer or the keys; a press adds nothing;
   `danger` rows in `accentText`. Placement, once for all: inside the island (the outermost clipping
-  ancestor, or `bounds`), 12 from its edges; a menu that would open within ~18 px of an island corner
-  snaps into it, 12 from both edges, r = the island's corner r - 12 (14) on the parallel curve
+  ancestor, or `bounds`), 10 from its edges; a menu that would open within ~18 px of an island corner
+  snaps into it, 10 from both edges, r = the island's corner r - 10 (22) on the parallel curve
   (`outerInset`), concentric with the island's corner; elsewhere r = `rSurface`. `PkMenu` is the
   context (right-click) menu on it: `items` [{ id, text, icon, checked, danger, enabled, hint } or
   { separator: true }], `popup(item, x, y)`, `triggered(id)`, `closed()`. `PkEditMenu` (text fields)
@@ -325,7 +323,7 @@ of two controls:
 - `PkIconButton`: a bare white icon, no veil: hover / `selected` fill it, pressed shrinks it; `dot` adds the red dot.
 - `PkMenuSelect`, `PkPictureChoice`: choices (see "Choices"); `PkMenu`: a context menu; `PkMenuPanel` the
   menu surface both use, `PkMenuRow` a menu row.
-- `PkSegmented`: deprecated (see "Choices"); nothing uses it.
+- `PkSegmented`: removed (owner); use `PkMenuSelect` or `PkPictureChoice` (see "Choices").
 - `PkChip`: a bare filter word (no capsule); `selected` = bold white with a filled icon.
 - `PkSearch`: a search pill with clear; `text`, `placeholder`, `accepted()`.
 - `PkHeader`: back chevron or `icon` in the icon column, title (+ `dirty` dot) on 56 after one, subtitle,
@@ -341,8 +339,8 @@ of two controls:
 - `PkMorph`: the shape spring (see Morphing).
 - `PkNotifCard`: every notification card: app tile, "App · time" (red dot when urgent), title,
   up to `lines` of body; `clicked()`, `closed()` (x on hover). The island's toast copies its order.
-- `PkAppTile`: a notification's app icon, concentric with its holder (card r26: 36 px r14 at the 12
-  inset; pill: a 22 px circle at the 8 inset), the image clipped to it; `kind` "claude" = the real
+- `PkAppTile`: a notification's app icon, concentric with its holder (card R32: a 36 px tile r22 (a circle) at the 10
+  inset; floating card d 14; pill: a 22 px circle at the 8 inset), the image clipped to it; `kind` "claude" = the real
   Claude logo (Claude Code, other sessions), "critter" = the island chat's own pixel Claude.
   `PkNotif.js` names the sender: never "Panacea" ("Panacea Claude" = "Claude", the critter).
 - `PkCritter`: the pixel Claude (island chat only), integer cells: 2 px in a pill, 3 in a card; no disc;
@@ -355,8 +353,8 @@ of two controls:
 - `PkHoverWash`: the hover wash behind anything clickable (`hovered`, `radius`; `pressed` is accepted and
   shows the same wash: no grey press). The island's tab strip uses it on hover, never on the current tab.
 - The island's toast stack (`bin/NotifStack.qml`): waiting toasts peek under the card as up to two
-  black layers scaled 0.94 / 0.88 (8 / 7 px), receding by opacity (66 / 36 %), the second masked by
-  the first; "Show N more" opens them as r14 blocks.
+  black layers as translated copies of the card's outline (inset 8n, 8n lower, radius R - 8n), receding by opacity
+  (.78 / .45), the second masked by the first; "Show N more" opens them as r22 blocks (SYSTEM.md 3.7).
 - `PkToastLine`: a collapsed-island status toast: bare icon, caption over a name, trailing children;
   `bad` turns icon and caption red. `PkRing`: a level ring (track, white arc, red when `low`).
   Used by `IslandToasts.qml` (Bluetooth, Wi-Fi, charger); approvals use `PkButton`.

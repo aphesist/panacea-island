@@ -1,6 +1,6 @@
 import QtQuick
 
-// Panacea kit - a chip: a filter or tag, bare (no capsule at rest, BUILD-SPEC): selected = white bold
+// Panacea kit - a chip (30 high, the card-action height; icon 14): a filter or tag, bare (no capsule at rest, BUILD-SPEC): selected = white bold
 // text and a filled icon, no pill; hover = the wash (a pill), white text, a heavier icon.
 Item {
     id: ch
@@ -10,7 +10,7 @@ Item {
     property string icon: ""
     property bool selected: false
     signal clicked()
-    implicitHeight: 32; implicitWidth: chRow.implicitWidth + 12
+    implicitHeight: 30; implicitWidth: chRow.implicitWidth + 12
     PkHoverWash { sys: ch.sys; radius: height / 2; hovered: ma.containsMouse; pressed: ma.pressed }
     Row {
         id: chRow; anchors.centerIn: parent; spacing: 6
