@@ -37,6 +37,8 @@ PkSquircle {
     readonly property int nAll: items.length
     signal chosen(int index, string id)
     signal closed()
+    signal backed()                 // Esc while escapeBack: the menu stays, the caller steps back
+    property bool escapeBack: false // a row with stay keeps the menu open (a lab opening its models)
 
     function idOf(o) { return typeof o === "string" ? o : String(o.id !== undefined ? o.id : o.text); }
     function textOf(o) { return typeof o === "string" ? o : String(o.text !== undefined ? o.text : o.id); }
@@ -119,8 +121,8 @@ PkSquircle {
     }
     function choose(i) {
         if (!usable(i)) return;
-        var id = idOf(items[i]);
-        menu.shown = false;
+        var o = items[i], id = idOf(o);
+        if (!(o && o.stay)) menu.shown = false;   // stay: the row opens another list, the menu stays up
         menu.chosen(i, id);
     }
     function step(d) {
@@ -135,7 +137,7 @@ PkSquircle {
     property string typed: ""
     Timer { id: typeReset; interval: 800; onTriggered: menu.typed = "" }
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) { menu.dismiss(); e.accepted = true; }
+        if (e.key === Qt.Key_Escape) { if (menu.escapeBack) menu.backed(); else menu.dismiss(); e.accepted = true; }
         else if (e.key === Qt.Key_Down) { menu.step(1); e.accepted = true; }
         else if (e.key === Qt.Key_Up) { menu.step(-1); e.accepted = true; }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {

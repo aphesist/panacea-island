@@ -47,9 +47,39 @@ Item {
     property real swT: 0           // sheen / drift time (runs while ww > 0)
     property real doneT: -1        // the done pop, 0..0.7 s
     onStateChanged: if (state === "done") doneT = 0
-    readonly property real period: kind === "gemini" ? 3.4 : 3.2
+    readonly property real period: kind === "gemini" ? 2.1 : 3.2
     function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
     function q(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }
+    function gemEase(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 8 * x * x * x * x : 1 - 8 * Math.pow(1 - x, 4); }
+    function gemSwing(x, s) {
+        x = Math.max(0, Math.min(1, x));
+        var c2 = (s === undefined ? 0.9 : s) * 1.525;
+        return x < 0.5
+            ? (Math.pow(2 * x, 2) * ((c2 + 1) * 2 * x - c2)) / 2
+            : (Math.pow(2 * x - 2, 2) * ((c2 + 1) * (2 * x - 2) + c2) + 2) / 2;
+    }
+    function gemAngleAt(p) {
+        var idx = Math.floor(p), b = ((idx % 4) + 4) % 4, f = p - idx;
+        if (b === 0) return 180 * gemSwing(Math.min(1, f / 0.72), 0.85);
+        if (b === 1) return 180 + 360 * gemEase(Math.min(1, f / 0.78));
+        if (b === 2) {
+            if (f < 0.34) return 540 + 90 * gemSwing(f / 0.34, 0.75);
+            if (f < 0.46) return 630;
+            return 630 + 90 * gemSwing(Math.min(1, (f - 0.46) / 0.36), 0.75);
+        }
+        return 720 - 360 * gemSwing(Math.max(0, Math.min(1, (f - 0.06) / 0.76)), 0.7);
+    }
+    function gemSpinAt(p) {
+        var idx = Math.floor(p), b = ((idx % 4) + 4) % 4, f = p - idx;
+        if (b === 0) return f < 0.72 ? Math.sin(Math.PI * f / 0.72) : 0;
+        if (b === 1) return f < 0.78 ? Math.sin(Math.PI * f / 0.78) : 0;
+        if (b === 2) {
+            if (f < 0.34) return Math.sin(Math.PI * f / 0.34);
+            if (f >= 0.46 && f < 0.82) return Math.sin(Math.PI * (f - 0.46) / 0.36);
+            return 0;
+        }
+        return (f > 0.06 && f < 0.82) ? Math.sin(Math.PI * (f - 0.06) / 0.76) : 0;
+    }
     function step(dt) {
         tm += dt;
         ww += ((busy ? 1 : 0) - ww) * Math.min(1, dt / (busy ? 0.2 : 0.25));
@@ -63,10 +93,10 @@ Item {
 
     readonly property real tick: doneT >= 0 ? Math.sin(Math.PI * doneT / 0.7) : 0
     readonly property real fl: pp - Math.floor(pp)
-    readonly property real angle: kind === "gemini" ? 90 * (fl < 0.5 ? q(fl * 2) : q(2 - fl * 2))
-                                  : 60 * (Math.floor(pp) + q(fl))
-    readonly property real breath: 0.5 + 0.5 * Math.sin(2 * Math.PI * swT / (kind === "gemini" ? 3.4 : 3.2) - 1.57)
-    readonly property real sc: (1 - (kind === "gemini" ? 0.03 : 0.06) * ww * breath) * (1 + 0.08 * tick)
+    readonly property real gemPulse: kind === "gemini" ? gemSpinAt(pp) : 0
+    readonly property real angle: kind === "gemini" ? gemAngleAt(pp) : 60 * (Math.floor(pp) + q(fl))
+    readonly property real breath: 0.5 + 0.5 * Math.sin(2 * Math.PI * swT / (kind === "gemini" ? 2.1 : 3.2) - 1.57)
+    readonly property real sc: (kind === "gemini" ? (1 - 0.04 * ww * breath + 0.075 * ww * gemPulse) : (1 - 0.06 * ww * breath)) * (1 + 0.08 * tick)
     readonly property real dimOp: state === "error" ? 0.45 : state === "needs" ? 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(2 * Math.PI * tm / 2.4)) : 1
 
     // ================================================================= claude
@@ -132,40 +162,65 @@ Item {
         { c: "#FFEE48", x: 13.6, y: 46.8, ax: 41.7, ay: 24.2, r: 36, a: [0.709, 0.657, 0.518, 0.342, 0.184, 0.079, 0.027, 0.007, 0.0] }
     ]
     readonly property real gs: Math.round(size * 0.83)
-    Item { id: gemMask; visible: false; width: lm.gs; height: lm.gs; layer.enabled: lm.kind === "gemini"; layer.smooth: true; layer.samples: 4
-        Shape { width: 65; height: 65; scale: lm.gs / 65; transformOrigin: Item.TopLeft; preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; strokeColor: "transparent"; fillColor: "white"
-                PathSvg { path: "M32.447 0c.68 0 1.273.465 1.439 1.125a38.904 38.904 0 001.999 5.905c2.152 5 5.105 9.376 8.854 13.125 3.751 3.75 8.126 6.703 13.125 8.855a38.98 38.98 0 005.906 1.999c.66.166 1.124.758 1.124 1.438 0 .68-.464 1.273-1.125 1.439a38.902 38.902 0 00-5.905 1.999c-5 2.152-9.375 5.105-13.125 8.854-3.749 3.751-6.702 8.126-8.854 13.125a38.973 38.973 0 00-2 5.906 1.485 1.485 0 01-1.438 1.124c-.68 0-1.272-.464-1.438-1.125a38.913 38.913 0 00-2-5.905c-2.151-5-5.103-9.375-8.854-13.125-3.75-3.749-8.125-6.702-13.125-8.854a38.973 38.973 0 00-5.905-2A1.485 1.485 0 010 32.448c0-.68.465-1.272 1.125-1.438a38.903 38.903 0 005.905-2c5-2.151 9.376-5.104 13.125-8.854 3.75-3.749 6.703-8.125 8.855-13.125a38.972 38.972 0 001.999-5.905A1.485 1.485 0 0132.447 0z" } } } }
-    Item { id: gemSrc; visible: false; width: lm.gs; height: lm.gs; layer.enabled: lm.kind === "gemini"; layer.smooth: true
-        Item { width: 65; height: 65; scale: lm.gs / 65; transformOrigin: Item.TopLeft
-            Item { id: field; width: 65; height: 65
-                transform: Rotation { origin.x: 32.5; origin.y: 32.5; angle: lm.ww * 14 * Math.sin(0.55 * lm.swT) }
-                Repeater { model: lm.kind === "gemini" ? lm.blobs : []
-                    Item { id: bl; required property var modelData; required property int index
-                        readonly property real ph: index * 1.7
-                        x: modelData.x + lm.ww * 4.5 * Math.sin(0.62 * lm.swT + ph)
-                        y: modelData.y + lm.ww * 4.5 * Math.cos(0.47 * lm.swT + ph * 1.3)
-                        rotation: modelData.r
-                        Shape { x: -50; y: -50; width: 100; height: 100
-                            transform: Scale { origin.x: 50; origin.y: 50; xScale: bl.modelData.ax / 50; yScale: bl.modelData.ay / 50 }
-                            ShapePath { strokeWidth: -1; strokeColor: "transparent"
-                                fillGradient: RadialGradient {
-                                    centerX: 50; centerY: 50; focalX: 50; focalY: 50; centerRadius: 50; focalRadius: 0
-                                    GradientStop { position: 0; color: Qt.alpha(bl.modelData.c, bl.modelData.a[0]) }
-                                    GradientStop { position: 0.125; color: Qt.alpha(bl.modelData.c, bl.modelData.a[1]) }
-                                    GradientStop { position: 0.25; color: Qt.alpha(bl.modelData.c, bl.modelData.a[2]) }
-                                    GradientStop { position: 0.375; color: Qt.alpha(bl.modelData.c, bl.modelData.a[3]) }
-                                    GradientStop { position: 0.5; color: Qt.alpha(bl.modelData.c, bl.modelData.a[4]) }
-                                    GradientStop { position: 0.625; color: Qt.alpha(bl.modelData.c, bl.modelData.a[5]) }
-                                    GradientStop { position: 0.75; color: Qt.alpha(bl.modelData.c, bl.modelData.a[6]) }
-                                    GradientStop { position: 0.875; color: Qt.alpha(bl.modelData.c, bl.modelData.a[7]) }
-                                    GradientStop { position: 1; color: Qt.alpha(bl.modelData.c, bl.modelData.a[8]) } }
-                                PathMove { x: 0; y: 0 } PathLine { x: 100; y: 0 } PathLine { x: 100; y: 100 } PathLine { x: 0; y: 100 } } } } } } } }
-    MultiEffect { visible: lm.kind === "gemini"; opacity: lm.dimOp
-        anchors.centerIn: parent; width: lm.gs; height: lm.gs; source: gemSrc
-        maskEnabled: true; maskSource: gemMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
-        transform: Rotation { origin.x: lm.gs / 2; origin.y: lm.gs / 2; angle: lm.angle }
-        scale: lm.sc }
+    readonly property real gemPad: Math.max(14, Math.round(gs * 0.9))
+    // Load Gemini's MultiEffect only once kind === "gemini" so its source/mask layers are enabled from birth;
+    // toggling layer.enabled false -> true after MultiEffect initializes leaves the effect blank.
+    Loader {
+        active: lm.kind === "gemini"
+        anchors.centerIn: parent; width: lm.gs; height: lm.gs
+        sourceComponent: Item {
+            width: lm.gs; height: lm.gs
+            Item { id: gemMask; visible: false; width: lm.gs; height: lm.gs; layer.enabled: true; layer.smooth: true; layer.samples: 4
+                Shape { width: 65; height: 65; scale: lm.gs / 65; transformOrigin: Item.TopLeft; preferredRendererType: Shape.CurveRenderer
+                    ShapePath { strokeWidth: -1; strokeColor: "transparent"; fillColor: "white"
+                        PathSvg { path: "M32.447 0c.68 0 1.273.465 1.439 1.125a38.904 38.904 0 001.999 5.905c2.152 5 5.105 9.376 8.854 13.125 3.751 3.75 8.126 6.703 13.125 8.855a38.98 38.98 0 005.906 1.999c.66.166 1.124.758 1.124 1.438 0 .68-.464 1.273-1.125 1.439a38.902 38.902 0 00-5.905 1.999c-5 2.152-9.375 5.105-13.125 8.854-3.749 3.751-6.702 8.126-8.854 13.125a38.973 38.973 0 00-2 5.906 1.485 1.485 0 01-1.438 1.124c-.68 0-1.272-.464-1.438-1.125a38.913 38.913 0 00-2-5.905c-2.151-5-5.103-9.375-8.854-13.125-3.75-3.749-8.125-6.702-13.125-8.854a38.973 38.973 0 00-5.905-2A1.485 1.485 0 010 32.448c0-.68.465-1.272 1.125-1.438a38.903 38.903 0 005.905-2c5-2.151 9.376-5.104 13.125-8.854 3.75-3.749 6.703-8.125 8.855-13.125a38.972 38.972 0 001.999-5.905A1.485 1.485 0 0132.447 0z" } } } }
+            Item { id: gemSrc; visible: false; width: lm.gs; height: lm.gs; layer.enabled: true; layer.smooth: true
+                Item { width: 65; height: 65; scale: lm.gs / 65; transformOrigin: Item.TopLeft
+                    Item { id: field; width: 65; height: 65
+                        transform: Rotation { origin.x: 32.5; origin.y: 32.5; angle: lm.ww * 22 * Math.sin(0.65 * lm.swT) }
+                        Repeater { model: lm.blobs
+                            Item { id: bl; required property var modelData; required property int index
+                                readonly property real ph: index * 1.7
+                                x: modelData.x + lm.ww * 5.5 * Math.sin(0.72 * lm.swT + ph)
+                                y: modelData.y + lm.ww * 5.5 * Math.cos(0.54 * lm.swT + ph * 1.3)
+                                rotation: modelData.r
+                                Shape { x: -50; y: -50; width: 100; height: 100
+                                    transform: Scale { origin.x: 50; origin.y: 50; xScale: bl.modelData.ax / 50; yScale: bl.modelData.ay / 50 }
+                                    ShapePath { strokeWidth: -1; strokeColor: "transparent"
+                                        fillGradient: RadialGradient {
+                                            centerX: 50; centerY: 50; focalX: 50; focalY: 50; centerRadius: 50; focalRadius: 0
+                                            GradientStop { position: 0; color: Qt.alpha(bl.modelData.c, bl.modelData.a[0]) }
+                                            GradientStop { position: 0.125; color: Qt.alpha(bl.modelData.c, bl.modelData.a[1]) }
+                                            GradientStop { position: 0.25; color: Qt.alpha(bl.modelData.c, bl.modelData.a[2]) }
+                                            GradientStop { position: 0.375; color: Qt.alpha(bl.modelData.c, bl.modelData.a[3]) }
+                                            GradientStop { position: 0.5; color: Qt.alpha(bl.modelData.c, bl.modelData.a[4]) }
+                                            GradientStop { position: 0.625; color: Qt.alpha(bl.modelData.c, bl.modelData.a[5]) }
+                                            GradientStop { position: 0.75; color: Qt.alpha(bl.modelData.c, bl.modelData.a[6]) }
+                                            GradientStop { position: 0.875; color: Qt.alpha(bl.modelData.c, bl.modelData.a[7]) }
+                                            GradientStop { position: 1; color: Qt.alpha(bl.modelData.c, bl.modelData.a[8]) } }
+                                        PathMove { x: 0; y: 0 } PathLine { x: 100; y: 0 } PathLine { x: 100; y: 100 } PathLine { x: 0; y: 100 } } } } } } } }
+            Item { id: gemAuraSrc; visible: false; width: lm.gs + 2 * lm.gemPad; height: lm.gs + 2 * lm.gemPad
+                layer.enabled: true; layer.smooth: true
+                MultiEffect { anchors.centerIn: parent; width: lm.gs; height: lm.gs; source: gemSrc
+                    maskEnabled: true; maskSource: gemMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
+            Item { anchors.fill: parent
+                transform: Rotation { origin.x: lm.gs / 2; origin.y: lm.gs / 2; angle: lm.angle }
+                scale: lm.sc
+                MultiEffect { visible: lm.ww > 0.001
+                    anchors.centerIn: parent; width: lm.gs + 2 * lm.gemPad; height: lm.gs + 2 * lm.gemPad
+                    scale: 1.18 + 0.08 * lm.gemPulse
+                    source: gemAuraSrc; blurEnabled: true; blur: 0.85; blurMax: Math.round(lm.gs * 1.15); brightness: 0.3; saturation: 0.35
+                    opacity: lm.ww * lm.dimOp * (0.52 + 0.20 * lm.breath + 0.28 * lm.gemPulse) }
+                MultiEffect { visible: lm.ww > 0.001
+                    anchors.centerIn: parent; width: lm.gs + 2 * lm.gemPad; height: lm.gs + 2 * lm.gemPad
+                    scale: 1.08
+                    source: gemAuraSrc; blurEnabled: true; blur: 0.45; blurMax: Math.round(lm.gs * 0.55); brightness: 0.32; saturation: 0.25
+                    opacity: lm.ww * lm.dimOp * (0.62 + 0.22 * lm.breath + 0.16 * lm.gemPulse) }
+                MultiEffect { opacity: lm.dimOp
+                    anchors.fill: parent; source: gemSrc
+                    maskEnabled: true; maskSource: gemMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
+        }
+    }
 
     // ================================================================= unknown labs
     Rectangle { visible: lm.kind === "other"; anchors.centerIn: parent; width: Math.round(lm.size * 0.36); height: width; radius: width / 2

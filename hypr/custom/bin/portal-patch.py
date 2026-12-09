@@ -281,7 +281,7 @@ SHELL = [
      '    property bool claudeWorking: false\n'
      '    property string claudeLab: ""         // the lab that is answering (live.json): the edge glows in ITS colours, never Claude\'s orange for another model\n'
      '    readonly property var claudeGlowColors: ["#f4b28f", "#d97757", "#a8492a"]\n'
-     '    readonly property var labGlowColors: ({ gemini: ["#8ab4ff", "#3186ff", "#1a5fd0"] })\n'
+     '    readonly property var labGlowColors: ({ gemini: ["#fc413d", "#fbbc04", "#00b95c", "#3186ff"] })\n'
      '    FileView { id: glowClaudeFile; path: Quickshell.env("HOME") + "/.cache/panacea-claude/live.json"; printErrors: false\n'
      '        onLoaded: { try { var cj = JSON.parse(text()); root.claudeWorking = !!cj.busy; root.claudeLab = String(cj.lab || ""); } catch (e) {} } }\n'
      '    Timer { interval: 900; repeat: true; triggeredOnStart: true; running: root.cfg.glowEnabled && root.cfg.glowClaude\n'
